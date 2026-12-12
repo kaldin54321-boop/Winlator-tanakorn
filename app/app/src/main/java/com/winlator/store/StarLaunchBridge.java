@@ -76,6 +76,18 @@ public final class StarLaunchBridge {
                                      String gameName,
                                      String exePath,
                                      String coverArtUrl) {
+        addToLauncher(activity, gameName, exePath, coverArtUrl, null);
+    }
+
+    /**
+     * Same as the four-argument overload, with extra [Extra Data] entries written into the shortcut
+     * (used by the Xbox integration: storeSource and xboxProductId).
+     */
+    public static void addToLauncher(Activity activity,
+                                     String gameName,
+                                     String exePath,
+                                     String coverArtUrl,
+                                     java.util.Map<String, String> extraData) {
         Handler h = new Handler(Looper.getMainLooper());
         new Thread(() -> {
             try {
@@ -99,7 +111,7 @@ public final class StarLaunchBridge {
                         .setTitle(activity.getString(R.string.store_add_to, gameName))
                         .setItems(names, (dialog, which) ->
                                 writeShortcut(activity, containers.get(which),
-                                        gameName, exePath, coverArtUrl, h))
+                                        gameName, exePath, coverArtUrl, extraData, h))
                         .setNegativeButton(activity.getString(R.string.store_cancel), null)
                         .show());
 
@@ -126,6 +138,7 @@ public final class StarLaunchBridge {
                                       String gameName,
                                       String exePath,
                                       String coverArtUrl,
+                                      java.util.Map<String, String> extraData,
                                       Handler h) {
         new Thread(() -> {
             try {
@@ -153,15 +166,24 @@ public final class StarLaunchBridge {
                 // Native Winlator shortcut format: quoted + single-escaped DOS path so
                 // Shortcut's one-pass unescapeDOSPath() yields a valid Z:\... path.
                 String dosPath = StorePaths.toWinePath(activity, exePath);
-                String content = "[Desktop Entry]\n"
-                        + "Name=" + gameName + "\n"
-                        + "Exec=wine \"" + StringUtils.escapeDOSPath(dosPath) + "\"\n"
-                        + "Icon=" + iconName + "\n"
-                        + "Type=Application\n"
-                        + "StartupWMClass=explorer\n";
+                StringBuilder contentBuilder = new StringBuilder();
+                contentBuilder.append("[Desktop Entry]\n")
+                        .append("Name=").append(gameName).append("\n")
+                        .append("Exec=wine \"").append(StringUtils.escapeDOSPath(dosPath)).append("\"\n")
+                        .append("Icon=").append(iconName).append("\n")
+                        .append("Type=Application\n")
+                        .append("StartupWMClass=explorer\n");
+                if (extraData != null && !extraData.isEmpty()) {
+                    contentBuilder.append("\n[Extra Data]\n");
+                    for (java.util.Map.Entry<String, String> entry : extraData.entrySet()) {
+                        if (entry.getKey() == null || entry.getValue() == null) continue;
+                        contentBuilder.append(entry.getKey()).append("=")
+                                .append(entry.getValue().replace("\n", " ").replace("\r", " ")).append("\n");
+                    }
+                }
 
                 try (FileWriter fw = new FileWriter(shortcutFile)) {
-                    fw.write(content);
+                    fw.write(contentBuilder.toString());
                 }
 
                 Log.d(TAG, "Wrote shortcut: " + shortcutFile.getPath());

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/radio_station_name" />
+
+    <EditText
+        android:id="@+id/ETStationName"
+        style="@style/EditText"
+        android:layout_width="300dp"
+        android:layout_height="42dp"
+        android:hint="@string/radio_station_name"
+        android:inputType="text" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="@string/radio_station_url" />
+
+    <EditText
+        android:id="@+id/ETStationUrl"
+        style="@style/EditText"
+        android:layout_width="300dp"
+        android:layout_height="42dp"
+        android:hint="https://"
+        android:inputType="textUri" />
+</LinearLayout>

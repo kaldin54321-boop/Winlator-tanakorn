@@ -13,6 +13,8 @@ import com.winlator.xserver.events.ConfigureRequest;
 import com.winlator.xserver.events.DestroyNotify;
 import com.winlator.xserver.events.Event;
 import com.winlator.xserver.events.Expose;
+import com.winlator.xserver.events.FocusIn;
+import com.winlator.xserver.events.FocusOut;
 import com.winlator.xserver.events.MapNotify;
 import com.winlator.xserver.events.MapRequest;
 import com.winlator.xserver.events.ResizeRequest;
@@ -148,8 +150,18 @@ public class WindowManager extends XResourceManager {
     }
 
     public void setFocus(Window focusedWindow, FocusRevertTo focusRevertTo) {
+        Window previousWindow = this.focusedWindow;
         this.focusedWindow = focusedWindow;
         this.focusRevertTo = focusRevertTo;
+
+        // X11 delivers FocusOut/FocusIn to clients that selected FocusChange on
+        // the old and new focus windows. Wine drives its foreground-window and
+        // WM_ACTIVATEAPP logic from these events; without them games that wait
+        // for activation never start their render loop.
+        if (previousWindow != null && previousWindow != focusedWindow)
+            previousWindow.sendEvent(Event.FOCUS_CHANGE, new FocusOut(previousWindow));
+        if (focusedWindow != null && focusedWindow != previousWindow)
+            focusedWindow.sendEvent(Event.FOCUS_CHANGE, new FocusIn(focusedWindow));
     }
 
     public FocusRevertTo getFocusRevertTo() {
@@ -246,6 +258,11 @@ public class WindowManager extends XResourceManager {
                 break;
         }
         triggerOnChangeWindowZOrder(window);
+    }
+
+    public void resizeWindow(Window window, short width, short height) {
+        if (width <= 0 || height <= 0) return;
+        changeWindowGeometry(window, window.getX(), window.getY(), width, height);
     }
 
     public void configureWindow(Window window, Bitmask valueMask, XInputStream inputStream) throws XRequestError {

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material-style checkbox button matching the Compose Material3 Checkbox
+     used in Settings / container settings: hollow rounded outline when
+     unchecked, accent-filled rounded square with a white check when checked.
+     Colours resolve from the dialog context theme. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <corners android:radius="2dp" />
+                    <solid android:color="?attr/colorControlActivated" />
+                    <size
+                        android:width="18dp"
+                        android:height="18dp" />
+                </shape>
+            </item>
+            <item android:gravity="center">
+                <vector
+                    android:width="18dp"
+                    android:height="18dp"
+                    android:viewportWidth="24"
+                    android:viewportHeight="24">
+                    <path
+                        android:fillColor="#FFFFFF"
+                        android:pathData="M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z" />
+                </vector>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
+            <solid android:color="@android:color/transparent" />
+            <stroke
+                android:width="2dp"
+                android:color="?attr/colorControlNormal" />
+            <size
+                android:width="18dp"
+                android:height="18dp" />
+        </shape>
+    </item>
+</selector>

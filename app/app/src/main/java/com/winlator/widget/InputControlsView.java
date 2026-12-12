@@ -40,6 +40,7 @@ import java.util.TimerTask;
 public class InputControlsView extends View {
     public static final float DEFAULT_OVERLAY_OPACITY = 0.4f;
     private boolean editMode = false;
+    private boolean inGameEditor = false;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private ColorFilter lightColorFilter;
     private ColorFilter darkColorFilter;
@@ -62,6 +63,7 @@ public class InputControlsView extends View {
     private Timer mouseMoveTimer;
     private final PointF mouseMoveOffset = new PointF();
     private boolean showTouchscreenControls = true;
+    private boolean controllerHidden = false;
 
     public InputControlsView(Context context) {
         super(context);
@@ -78,6 +80,19 @@ public class InputControlsView extends View {
 
     public boolean isEditMode() {
         return editMode;
+    }
+
+    public void setInGameEditor(boolean inGameEditor) {
+        this.inGameEditor = inGameEditor;
+        if (inGameEditor && snappingSize > 0) {
+            cursor.set((int)Mathf.roundTo(getWidth() * 0.5f, snappingSize), (int)Mathf.roundTo(getHeight() * 0.5f, snappingSize));
+        }
+        invalidate();
+    }
+
+    public synchronized void clearSelection() {
+        deselectAllElements();
+        invalidate();
     }
 
     public void setOverlayOpacity(float overlayOpacity) {
@@ -106,7 +121,8 @@ public class InputControlsView extends View {
         readyToDraw = true;
 
         if (editMode) {
-            drawGrid(canvas);
+            if (inGameEditor) drawEditorBackground(canvas);
+            else drawGrid(canvas);
             drawCursor(canvas);
         }
 
@@ -114,7 +130,7 @@ public class InputControlsView extends View {
             if (!profile.isElementsLoaded()) profile.loadElements(this);
             List<ControlElement> elements = profile.getElements();
             if (touchpadView != null && elements.isEmpty()) touchpadView.setPointerButtonRightEnabled(true);
-            if (showTouchscreenControls) for (ControlElement element : elements) element.draw(canvas);
+            if (showTouchscreenControls && !controllerHidden) for (ControlElement element : elements) element.draw(canvas);
         }
 
         super.onDraw(canvas);
@@ -147,6 +163,12 @@ public class InputControlsView extends View {
         }
 
         paint.setAntiAlias(true);
+    }
+
+    private void drawEditorBackground(Canvas canvas) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xA6000000);
+        canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
     }
 
     private void drawCursor(Canvas canvas) {
@@ -223,6 +245,21 @@ public class InputControlsView extends View {
 
     public void setShowTouchscreenControls(boolean showTouchscreenControls) {
         this.showTouchscreenControls = showTouchscreenControls;
+    }
+
+    public boolean isControllerHidden() {
+        return controllerHidden;
+    }
+
+    public void setControllerHidden(boolean controllerHidden) {
+        this.controllerHidden = controllerHidden;
+        invalidate();
+    }
+
+    public boolean isPointOnElement(float x, float y) {
+        if (editMode || controllerHidden || !showTouchscreenControls || profile == null) return false;
+        if (!profile.isElementsLoaded()) return false;
+        return intersectElement(x, y) != null;
     }
 
     private synchronized ControlElement intersectElement(float x, float y) {
@@ -371,6 +408,13 @@ public class InputControlsView extends View {
         }
 
         if (!editMode && profile != null) {
+            if (controllerHidden) {
+                if (touchpadView != null) {
+                    touchpadView.setPointerButtonLeftEnabled(true);
+                    touchpadView.onTouchEvent(event);
+                }
+                return true;
+            }
             int actionIndex = event.getActionIndex();
             int pointerId = event.getPointerId(actionIndex);
             int actionMasked = event.getActionMasked();

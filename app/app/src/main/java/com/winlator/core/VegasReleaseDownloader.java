@@ -85,6 +85,15 @@ public class VegasReleaseDownloader {
     }
 
     public static void showVegasVersionDownloadDialog(Activity activity, Spinner spinner, String defaultItem) {
+        showVegasVersionDownloadDialog(activity, (identifier) -> {
+            if (spinner != null) {
+                GeneralComponents.loadSpinner(GeneralComponents.Type.VEGAS, spinner, identifier, defaultItem);
+            }
+        });
+    }
+
+    /** Downloads a Vegas package into the component store; [onInstalled] gets its identifier. */
+    public static void showVegasVersionDownloadDialog(Activity activity, Callback<String> onInstalled) {
         fetchReleases(activity, (releases) -> {
             if (releases.isEmpty()) {
                 AppUtils.showToast(activity, R.string.there_are_no_items_to_download);
@@ -128,7 +137,7 @@ public class VegasReleaseDownloader {
                     HttpUtils.download(activity, selectedAsset.downloadUrl, destination, (success) -> {
                         if (success) {
                             String identifier = selectedAsset.name.replace("vegas-", "").replace("vegas_", "").replace(".wcp", "");
-                            GeneralComponents.loadSpinner(GeneralComponents.Type.VEGAS, spinner, identifier, defaultItem);
+                            onInstalled.call(identifier);
                         }
                         else {
                             AppUtils.showToast(activity, R.string.a_network_error_occurred);

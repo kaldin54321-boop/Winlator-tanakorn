@@ -80,7 +80,7 @@ public class StorageInfoDialog extends ContentDialog {
             onAddSize.call(size);
         });
 
-        ((TextView)findViewById(R.id.BTCancel)).setText(R.string.clear_cache);
+        setCancelText(R.string.clear_cache);
         setOnCancelCallback(() -> {
             FileUtils.clear(containerCacheDir);
             FileUtils.clear(globalCacheDir);

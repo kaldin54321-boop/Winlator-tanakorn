@@ -25,6 +25,7 @@
         android:isGame="true"
         android:extractNativeLibs="true"
         android:allowAudioPlaybackCapture="true"
+        android:usesCleartextTraffic="true"
         android:label="@string/app_name">
 
         <activity android:name="com.winlator.MainActivity"
@@ -71,7 +72,7 @@
             android:exported="false"
             android:screenOrientation="sensor" />
 
-        <!-- Game Stores hub (Steam / GOG / Epic / Amazon): login, library, download
+        <!-- Game Stores hub (Steam / GOG / Epic / Amazon / Xbox): login, library, download
              and shortcut creation. All UIs are built programmatically. -->
         <activity android:name="com.winlator.store.GogMainActivity"
             android:theme="@style/AppThemeDark"
@@ -125,6 +126,25 @@
             android:theme="@style/AppThemeDark"
             android:exported="false"
             android:screenOrientation="fullSensor" />
+        <activity android:name="com.winlator.store.xbox.XboxMainActivity"
+            android:theme="@style/AppThemeDark"
+            android:exported="false"
+            android:screenOrientation="fullSensor" />
+        <activity android:name="com.winlator.store.xbox.XboxGamesActivity"
+            android:theme="@style/AppThemeDark"
+            android:exported="false"
+            android:screenOrientation="fullSensor" />
+        <activity android:name="com.winlator.store.xbox.XboxGameDetailActivity"
+            android:theme="@style/AppThemeDark"
+            android:exported="false"
+            android:screenOrientation="fullSensor" />
+        <!-- Microsoft sign-in runs in its own process so its WebView data never touches the other stores. -->
+        <activity android:name="com.winlator.store.xbox.XboxLoginActivity"
+            android:theme="@style/AppThemeDark"
+            android:exported="false"
+            android:process=":xboxlogin"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|navigation"
+            android:screenOrientation="fullSensor" />
         <activity android:name="com.winlator.store.FolderPickerActivity"
             android:theme="@style/AppThemeDark"
             android:exported="false"
@@ -162,6 +182,12 @@
             android:foregroundServiceType="mediaPlayback"
             android:stopWithTask="false">
         </service>
+
+        <!-- Runs the frame generation optical-flow compute off the GL thread. -->
+        <service
+            android:name="com.winlator.renderer.FrameGenService"
+            android:process=":framegen"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -14,28 +14,48 @@ static VkBool32 debugReportCallback(VkDebugReportFlagsEXT flags, VkDebugReportOb
 }
 #endif
 
-static bool isExternalMemoryHandleTypeSupported(VkPhysicalDevice physicalDevice, VkExternalMemoryHandleTypeFlagBits handleType) {
+static bool isExternalMemoryHandleTypeSupported(VulkanWrapper* wrapper, VkPhysicalDevice physicalDevice, VkExternalMemoryHandleTypeFlagBits handleType) {
     VkPhysicalDeviceExternalBufferInfo bufferInfo = {0};
     bufferInfo.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_BUFFER_INFO;
     bufferInfo.handleType = handleType;
 
     VkExternalBufferProperties bufferProperties = {0};
     bufferProperties.sType = VK_STRUCTURE_TYPE_EXTERNAL_BUFFER_PROPERTIES;
-    vulkanWrapper.vkGetPhysicalDeviceExternalBufferProperties(physicalDevice, &bufferInfo, &bufferProperties);
+    wrapper->vkGetPhysicalDeviceExternalBufferProperties(physicalDevice, &bufferInfo, &bufferProperties);
     VkExternalMemoryProperties* memoryProperties = &bufferProperties.externalMemoryProperties;
 
     return (memoryProperties->externalMemoryFeatures & (VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT | VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT)) != 0 &&
            (memoryProperties->compatibleHandleTypes & handleType) != 0;
 }
 
-static void setupExposedDeviceExtensions(VkContext* context) {
-    if (!context->engineName) return;
+static void appendDisabledDeviceExtensions(VkContext* context, const char* const* extensions, int count) {
+    if (!context->disabledDeviceExtensions) context->disabledDeviceExtensions = calloc(1, sizeof(ArrayList));
 
+    for (int i = 0; i < count; i++) {
+        bool found = false;
+        for (int j = 0; j < context->disabledDeviceExtensions->size; j++) {
+            if (strcmp((char*)context->disabledDeviceExtensions->elements[j], extensions[i]) == 0) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) ArrayList_add(context->disabledDeviceExtensions, strdup(extensions[i]));
+    }
+}
+
+static void setupExposedDeviceExtensions(VkContext* context) {
     ArrayList_free(context->disabledDeviceExtensions, true);
     context->disabledDeviceExtensions = NULL;
 
-    if (strcmp(context->engineName, "DXVK") == 0) {
-        bool isMaliDevice = context->driverID == VK_DRIVER_ID_ARM_PROPRIETARY;
+    if (context->engineName && strcmp(context->engineName, "DXVK") == 0) {
+        // PanVK-on-kbase mods (e.g. FristOneRR Panvk-Mali-G57) report
+        // VK_DRIVER_ID_MESA_PANVK, not ARM_PROPRIETARY, but they drive the
+        // same Mali hardware quirks. Treat them as Mali so DXVK 1.x gets the
+        // same conservative extension mask as the proprietary Mali driver
+        // (hiding ext_dynamic_state the mod may not fully support is
+        // harmless; exposing it when unsupported crashes pipelines).
+        bool isMaliDevice = context->driverID == VK_DRIVER_ID_ARM_PROPRIETARY
+            || context->driverID == VK_DRIVER_ID_MESA_PANVK;
         bool isXclipseDevice = context->driverID == VK_DRIVER_ID_SAMSUNG_PROPRIETARY;
         bool isAdrenoDevice = context->driverID == VK_DRIVER_ID_QUALCOMM_PROPRIETARY;
 
@@ -52,30 +72,61 @@ static void setupExposedDeviceExtensions(VkContext* context) {
             context->disabledDeviceExtensions = ArrayList_fromStrings(disabledDeviceExtensions, ARRAY_SIZE(disabledDeviceExtensions));
         }
     }
-    else if (strcmp(context->engineName, "mesa zink") == 0) {
+    else if (context->engineName && strcmp(context->engineName, "mesa zink") == 0) {
         const char* disabledDeviceExtensions[] = {"VK_EXT_extended_dynamic_state", "VK_EXT_extended_dynamic_state2", "VK_EXT_extended_dynamic_state3", "VK_EXT_color_write_enable", "VK_KHR_push_descriptor"};
         context->disabledDeviceExtensions = ArrayList_fromStrings(disabledDeviceExtensions, ARRAY_SIZE(disabledDeviceExtensions));
         ArrayList_free(context->exposedDeviceExtensions, true);
         context->exposedDeviceExtensions = ArrayList_fromStrings(globalExposedDeviceExtensions, ARRAY_SIZE(globalExposedDeviceExtensions));
+    }
+
+    if (context->driverID == VK_DRIVER_ID_MESA_PANVK && !context->fristonerrWrapper) {
+        // Parity with FristOneRR-Wrapper 3.0, which is the only wrapper the
+        // FristOneRR PanVK driver is validated against. The wrapper exposes
+        // KHR_dynamic_rendering/present_id/present_wait as false and filters
+        // the WSI-only extensions below; Vortek's AHardwareBuffer transport
+        // likewise implements none of them. Keep this applied for every
+        // engine (not just DXVK) so no guest can select an unimplemented path.
+        const char* disabledDeviceExtensions[] = {
+            "VK_KHR_dynamic_rendering",
+            "VK_KHR_present_id",
+            "VK_KHR_present_wait",
+            "VK_EXT_hdr_metadata",
+            "VK_GOOGLE_display_timing",
+            "VK_KHR_shared_presentable_image",
+            "VK_EXT_image_compression_control_swapchain",
+            "VK_EXT_swapchain_maintenance1"
+        };
+        appendDisabledDeviceExtensions(context, disabledDeviceExtensions, ARRAY_SIZE(disabledDeviceExtensions));
     }
 }
 
 void initVulkanInstance(VkContext* context, VkInstance instance, const VkApplicationInfo* applicationInfo) {
     VkResult result;
 
-    loadVulkanInstanceFuncs(&vulkanWrapper, instance);
+    loadVulkanInstanceFuncs(context->wrapper, instance);
+
+    // ICD-only drivers (vk_icdGetInstanceProcAddr) can only resolve
+    // vkGetDeviceProcAddr once a real VkInstance exists.
+    if (!context->wrapper->vkGetDeviceProcAddr && context->wrapper->vkGetInstanceProcAddr)
+        context->wrapper->vkGetDeviceProcAddr = (PFN_vkGetDeviceProcAddr)context->wrapper->vkGetInstanceProcAddr(instance, "vkGetDeviceProcAddr");
 
     uint32_t physicalDeviceCount = 1;
-    result = vulkanWrapper.vkEnumeratePhysicalDevices(instance, &physicalDeviceCount, NULL);
-    if (result != VK_SUCCESS) return;
+    result = context->wrapper->vkEnumeratePhysicalDevices(instance, &physicalDeviceCount, NULL);
+    if (result != VK_SUCCESS) {
+        println("vortek: vkEnumeratePhysicalDevices failed result=%d", result);
+        return;
+    }
 
     VkPhysicalDevice physicalDevices[physicalDeviceCount];
-    result = vulkanWrapper.vkEnumeratePhysicalDevices(instance, &physicalDeviceCount, physicalDevices);
-    if (result != VK_SUCCESS || physicalDeviceCount == 0) return;
+    result = context->wrapper->vkEnumeratePhysicalDevices(instance, &physicalDeviceCount, physicalDevices);
+    if (result != VK_SUCCESS || physicalDeviceCount == 0) {
+        println("vortek: no physical devices (result=%d count=%u)", result, physicalDeviceCount);
+        return;
+    }
 
     if (deviceMemoryInfo.memoryTypeCount == 0) {
         VkPhysicalDeviceMemoryProperties memoryProperties;
-        vulkanWrapper.vkGetPhysicalDeviceMemoryProperties(physicalDevices[0], &memoryProperties);
+        context->wrapper->vkGetPhysicalDeviceMemoryProperties(physicalDevices[0], &memoryProperties);
 
         deviceMemoryInfo.memoryTypes = malloc(memoryProperties.memoryTypeCount * sizeof(VkMemoryType));
         memcpy(deviceMemoryInfo.memoryTypes, memoryProperties.memoryTypes, memoryProperties.memoryTypeCount * sizeof(VkMemoryType));
@@ -91,11 +142,20 @@ void initVulkanInstance(VkContext* context, VkInstance instance, const VkApplica
     VkPhysicalDeviceProperties2 properties2 = {0};
     properties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     properties2.pNext = &driverProperties;
-    vulkanWrapper.vkGetPhysicalDeviceProperties2(physicalDevices[0], &properties2);
+    context->wrapper->vkGetPhysicalDeviceProperties2(physicalDevices[0], &properties2);
     context->driverID = driverProperties.driverID;
-
-    context->hasExternalMemoryFd = isExternalMemoryHandleTypeSupported(physicalDevices[0], VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT);
-    context->hasExternalMemoryDMABuf = isExternalMemoryHandleTypeSupported(physicalDevices[0], VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT);
+    // Definitive runtime signal for custom-driver diagnosis (logcat tag
+    // System.out): 9=ARM proprietary (system Mali), 20=MESA_PANVK (e.g.
+    // FristOneRR mod loaded), 8=Qualcomm proprietary (system Adreno).
+    // NOTE: hook_impl falls back to the system driver per-dlopen if the
+    // custom .so fails to load, so "custom requested" in main.c plus
+    // driverID=9 here means the PanVK .so failed to load -- check the
+    // hook_impl log lines for the dlerror.
+    println("vortek: underlying driver driverID=%d device=%s driver=%s info=%s",
+        (int)driverProperties.driverID, properties2.properties.deviceName,
+        driverProperties.driverName, driverProperties.driverInfo);
+    context->hasExternalMemoryFd = isExternalMemoryHandleTypeSupported(context->wrapper, physicalDevices[0], VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT);
+    context->hasExternalMemoryDMABuf = isExternalMemoryHandleTypeSupported(context->wrapper, physicalDevices[0], VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT);
 
     MEMFREE(context->engineName);
     context->engineVersion = 0;
@@ -113,18 +173,18 @@ void initVulkanInstance(VkContext* context, VkInstance instance, const VkApplica
     debugCreateInfo.flags = VK_DEBUG_REPORT_ERROR_BIT_EXT | VK_DEBUG_REPORT_WARNING_BIT_EXT | VK_DEBUG_REPORT_PERFORMANCE_WARNING_BIT_EXT;
     debugCreateInfo.pfnCallback = debugReportCallback;
 
-    vulkanWrapper.vkCreateDebugReportCallback(instance, &debugCreateInfo, NULL, &context->debugReportCallback);
+    context->wrapper->vkCreateDebugReportCallback(instance, &debugCreateInfo, NULL, &context->debugReportCallback);
 #endif
 }
 
 void initVulkanDevice(VkContext* context, VkPhysicalDevice physicalDevice, VkDevice device) {
-    loadVulkanDeviceFuncs(&vulkanWrapper, device);
+    loadVulkanDeviceFuncs(context->wrapper, device);
 
     uint32_t queueFamilyCount = 0;
-    vulkanWrapper.vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &queueFamilyCount, NULL);
+    context->wrapper->vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &queueFamilyCount, NULL);
 
     VkQueueFamilyProperties queueFamilies[queueFamilyCount];
-    vulkanWrapper.vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &queueFamilyCount, queueFamilies);
+    context->wrapper->vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &queueFamilyCount, queueFamilies);
 
     context->graphicsQueueIndex = 0;
     for (uint32_t i = 0; i < queueFamilyCount; i++) {
@@ -135,19 +195,27 @@ void initVulkanDevice(VkContext* context, VkPhysicalDevice physicalDevice, VkDev
     }
 
     VkPhysicalDeviceFeatures supportedFeatures = {0};
-    vulkanWrapper.vkGetPhysicalDeviceFeatures(physicalDevice, &supportedFeatures);
+    context->wrapper->vkGetPhysicalDeviceFeatures(physicalDevice, &supportedFeatures);
 
-    if (!context->textureDecoder) context->textureDecoder = TextureDecoder_create(context, physicalDevice, device, &supportedFeatures);
+    // The FristOneRR wrapper converts BC images to ASTC/S3TC itself; keeping
+    // Vortek's decoder active would intercept those images before the wrapper
+    // sees them and run a second, redundant conversion.
+    if (!context->fristonerrWrapper && !context->textureDecoder) context->textureDecoder = TextureDecoder_create(context, physicalDevice, device, &supportedFeatures);
     if (!context->shaderInspector) context->shaderInspector = ShaderInspector_create(context, physicalDevice, &supportedFeatures);
     if (context->textureDecoder) context->textureDecoder->threadPool = context->threadPool;
 }
 
+// Returns MEMORY_TYPE_INDEX_INVALID when nothing matches. Silently returning 0 used
+// to hand DEVICE_LOCAL memory to vkMapMemory on drivers whose memory type 0 is not
+// host visible (Mali), producing an unmapped pointer and a SIGSEGV in the BC
+// decode workers.
 uint32_t getMemoryTypeIndex(uint32_t typeBits, VkFlags properties) {
+    if (deviceMemoryInfo.memoryTypeCount == 0) return MEMORY_TYPE_INDEX_INVALID;
     for (uint32_t i = 0; i < deviceMemoryInfo.memoryTypeCount; i++) {
         if ((typeBits & 1) && (deviceMemoryInfo.memoryTypes[i].propertyFlags & properties)) return i;
         typeBits >>= 1;
     }
-    return 0;
+    return MEMORY_TYPE_INDEX_INVALID;
 }
 
 uint32_t getMemoryPropertyFlags(uint32_t memoryTypeIndex) {
@@ -292,13 +360,13 @@ void checkDeviceMemoryProperties(VkContext* context, VkPhysicalDeviceMemoryPrope
     }
 }
 
-void disableUnsupportedDeviceFeatures(VkPhysicalDevice physicalDevice, VkDeviceCreateInfo* createInfo) {
+void disableUnsupportedDeviceFeatures(VulkanWrapper* wrapper, VkPhysicalDevice physicalDevice, VkDeviceCreateInfo* createInfo) {
     VkPhysicalDeviceTransformFeedbackFeaturesEXT* transformFeedbackFeatures = findNextVkStructure(createInfo->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TRANSFORM_FEEDBACK_FEATURES_EXT);
     if (transformFeedbackFeatures) {
         VkPhysicalDeviceFeatures2 features = {0};
         features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         features.pNext = transformFeedbackFeatures;
-        vulkanWrapper.vkGetPhysicalDeviceFeatures2(physicalDevice, &features);
+        wrapper->vkGetPhysicalDeviceFeatures2(physicalDevice, &features);
     }
 
     VkPhysicalDeviceFeatures* enabledFeatures = (VkPhysicalDeviceFeatures*)createInfo->pEnabledFeatures;
@@ -310,7 +378,7 @@ void disableUnsupportedDeviceFeatures(VkPhysicalDevice physicalDevice, VkDeviceC
 
     if (enabledFeatures) {
         VkPhysicalDeviceFeatures supportedFeatures = {0};
-        vulkanWrapper.vkGetPhysicalDeviceFeatures(physicalDevice, &supportedFeatures);
+        wrapper->vkGetPhysicalDeviceFeatures(physicalDevice, &supportedFeatures);
 
         for (int offset = 0; offset < sizeof(VkPhysicalDeviceFeatures); offset += sizeof(VkBool32)) {
             VkBool32 srcValue = *(VkBool32*)(((char*)&supportedFeatures) + offset);
@@ -322,11 +390,11 @@ void disableUnsupportedDeviceFeatures(VkPhysicalDevice physicalDevice, VkDeviceC
 
 VkExtensionProperties* getExposedDeviceExtensionProperties(VkContext* context, VkPhysicalDevice physicalDevice, uint32_t* propertyCount) {
     uint32_t srcPropertyCount;
-    VkResult result = vulkanWrapper.vkEnumerateDeviceExtensionProperties(physicalDevice, NULL, &srcPropertyCount, NULL);
+    VkResult result = context->wrapper->vkEnumerateDeviceExtensionProperties(physicalDevice, NULL, &srcPropertyCount, NULL);
     if (result != VK_SUCCESS) return NULL;
 
     VkExtensionProperties srcProperties[srcPropertyCount];
-    result = vulkanWrapper.vkEnumerateDeviceExtensionProperties(physicalDevice, NULL, &srcPropertyCount, srcProperties);
+    result = context->wrapper->vkEnumerateDeviceExtensionProperties(physicalDevice, NULL, &srcPropertyCount, srcProperties);
     if (result != VK_SUCCESS) return NULL;
 
     int dstPropertyCount = context->exposedDeviceExtensions ? context->exposedDeviceExtensions->size : srcPropertyCount;
@@ -373,9 +441,10 @@ VkExtensionProperties* getExposedDeviceExtensionProperties(VkContext* context, V
     return dstProperties;
 }
 
-void checkFormatProperties(VkPhysicalDevice physicalDevice, VkFormat format, VkFormatProperties* formatProperties) {
-    if (isCompressedFormat(format) && formatProperties->linearTilingFeatures == 0 && formatProperties->optimalTilingFeatures == 0) {
-        vulkanWrapper.vkGetPhysicalDeviceFormatProperties(physicalDevice, DECOMPRESSED_FORMAT, formatProperties);
+void checkFormatProperties(VulkanWrapper* wrapper, VkPhysicalDevice physicalDevice, VkFormat format, VkFormatProperties* formatProperties) {
+    if (isCanDecompressFormat(format) && formatProperties->linearTilingFeatures == 0 && formatProperties->optimalTilingFeatures == 0) {
+        wrapper->vkGetPhysicalDeviceFormatProperties(physicalDevice,
+            isSRGBDecompressFormat(format) ? DECOMPRESSED_FORMAT_SRGB : DECOMPRESSED_FORMAT, formatProperties);
     }
     else if (isFormatScaled(format)) {
         formatProperties->bufferFeatures |= VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT;
@@ -389,7 +458,7 @@ void checkImageFormatProperties(VkFormat format, VkImageType type, VkImageTiling
         *result = VK_SUCCESS;
     }
 
-    if (*result == VK_ERROR_FORMAT_NOT_SUPPORTED && isCompressedFormat(format)) {
+    if (*result == VK_ERROR_FORMAT_NOT_SUPPORTED && isCanDecompressFormat(format)) {
         *result = getCompressedImageFormatProperties(format, imageFormatProperties);
     }
 }
@@ -459,73 +528,73 @@ void checkDeviceFeatures(VkPhysicalDeviceFeatures* features, void* pNext) {
     }
 }
 
-void destroyVkObject(VkObjectType type, VkDevice device, void* handle) {
+void destroyVkObject(VulkanWrapper* wrapper, VkObjectType type, VkDevice device, void* handle) {
     if (!handle) return;
     switch (type) {
         case VK_OBJECT_TYPE_INSTANCE:
-            vulkanWrapper.vkDestroyInstance(handle, NULL);
+            wrapper->vkDestroyInstance(handle, NULL);
             break;
         case VK_OBJECT_TYPE_DEVICE:
-            vulkanWrapper.vkDestroyDevice(handle, NULL);
+            wrapper->vkDestroyDevice(handle, NULL);
             break;
         case VK_OBJECT_TYPE_SEMAPHORE:
-            vulkanWrapper.vkDestroySemaphore(device, handle, NULL);
+            wrapper->vkDestroySemaphore(device, handle, NULL);
             break;
         case VK_OBJECT_TYPE_FENCE:
-            vulkanWrapper.vkDestroyFence(device, handle, NULL);
+            wrapper->vkDestroyFence(device, handle, NULL);
             break;
         case VK_OBJECT_TYPE_BUFFER:
-            vulkanWrapper.vkDestroyBuffer(device, handle, NULL);
+            wrapper->vkDestroyBuffer(device, handle, NULL);
             break;
         case VK_OBJECT_TYPE_IMAGE:
-            vulkanWrapper.vkDestroyImage(device, handle, NULL);
+            wrapper->vkDestroyImage(device, handle, NULL);
             break;
         case VK_OBJECT_TYPE_EVENT:
-            vulkanWrapper.vkDestroyEvent(device, handle, NULL);
+            wrapper->vkDestroyEvent(device, handle, NULL);
             break;
         case VK_OBJECT_TYPE_QUERY_POOL:
-            vulkanWrapper.vkDestroyQueryPool(device, handle, NULL);
+            wrapper->vkDestroyQueryPool(device, handle, NULL);
             break;
         case VK_OBJECT_TYPE_BUFFER_VIEW:
-            vulkanWrapper.vkDestroyBufferView(device, handle, NULL);
+            wrapper->vkDestroyBufferView(device, handle, NULL);
             break;
         case VK_OBJECT_TYPE_IMAGE_VIEW:
-            vulkanWrapper.vkDestroyImageView(device, handle, NULL);
+            wrapper->vkDestroyImageView(device, handle, NULL);
             break;
         case VK_OBJECT_TYPE_SHADER_MODULE: {
             ShaderModule* shaderModule = handle;
-            vulkanWrapper.vkDestroyShaderModule(device, shaderModule->module, NULL);
+            wrapper->vkDestroyShaderModule(device, shaderModule->module, NULL);
             MEMFREE(shaderModule->code);
             MEMFREE(shaderModule);
             break;
         }
         case VK_OBJECT_TYPE_PIPELINE_CACHE:
-            vulkanWrapper.vkDestroyPipelineCache(device, handle, NULL);
+            wrapper->vkDestroyPipelineCache(device, handle, NULL);
             break;
         case VK_OBJECT_TYPE_PIPELINE_LAYOUT:
-            vulkanWrapper.vkDestroyPipelineLayout(device, handle, NULL);
+            wrapper->vkDestroyPipelineLayout(device, handle, NULL);
             break;
         case VK_OBJECT_TYPE_RENDER_PASS:
-            vulkanWrapper.vkDestroyRenderPass(device, handle, NULL);
+            wrapper->vkDestroyRenderPass(device, handle, NULL);
             break;
         case VK_OBJECT_TYPE_PIPELINE: {
-            vulkanWrapper.vkDestroyPipeline(device, handle, NULL);
+            wrapper->vkDestroyPipeline(device, handle, NULL);
             break;
         }
         case VK_OBJECT_TYPE_DESCRIPTOR_SET_LAYOUT:
-            vulkanWrapper.vkDestroyDescriptorSetLayout(device, handle, NULL);
+            wrapper->vkDestroyDescriptorSetLayout(device, handle, NULL);
             break;
         case VK_OBJECT_TYPE_SAMPLER:
-            vulkanWrapper.vkDestroySampler(device, handle, NULL);
+            wrapper->vkDestroySampler(device, handle, NULL);
             break;
         case VK_OBJECT_TYPE_DESCRIPTOR_POOL:
-            vulkanWrapper.vkDestroyDescriptorPool(device, handle, NULL);
+            wrapper->vkDestroyDescriptorPool(device, handle, NULL);
             break;
         case VK_OBJECT_TYPE_FRAMEBUFFER:
-            vulkanWrapper.vkDestroyFramebuffer(device, handle, NULL);
+            wrapper->vkDestroyFramebuffer(device, handle, NULL);
             break;
         case VK_OBJECT_TYPE_COMMAND_POOL:
-            vulkanWrapper.vkDestroyCommandPool(device, handle, NULL);
+            wrapper->vkDestroyCommandPool(device, handle, NULL);
             break;
     }
 }

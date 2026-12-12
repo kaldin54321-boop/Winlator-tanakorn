@@ -60,5 +60,25 @@
             android:id="@+id/BTElementSettings"
             style="@style/ToolButton"
             android:src="@drawable/icon_settings"  />
+
+        <View style="@style/VerticalLine" />
+
+        <ImageButton
+            android:id="@+id/BTUndo"
+            style="@style/ToolButton"
+            android:src="@drawable/icon_undo"
+            android:contentDescription="@string/undo" />
+
+        <ImageButton
+            android:id="@+id/BTRedo"
+            style="@style/ToolButton"
+            android:src="@drawable/icon_redo"
+            android:contentDescription="@string/redo" />
+
+        <ImageButton
+            android:id="@+id/BTRestoreController"
+            style="@style/ToolButton"
+            android:src="@drawable/icon_reset"
+            android:contentDescription="@string/reset_controller" />
     </LinearLayout>
 </FrameLayout>

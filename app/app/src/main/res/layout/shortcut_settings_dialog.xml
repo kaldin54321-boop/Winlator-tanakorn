@@ -13,6 +13,7 @@
         android:paddingRight="8dp">
 
         <TextView
+            android:textColor="?attr/colorPrimaryText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/name" />
@@ -37,6 +38,7 @@
         </LinearLayout>
 
         <TextView
+            android:textColor="?attr/colorPrimaryText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -59,19 +61,37 @@
             <Button
                 style="@style/ButtonNeutral"
                 android:id="@+id/BTSelectIcon"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
+                android:layout_weight="1"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_marginLeft="8dp"
+                android:paddingLeft="6dp"
+                android:paddingRight="6dp"
                 android:text="@string/browse" />
 
             <Button
                 style="@style/ButtonNeutral"
-                android:id="@+id/BTResetIcon"
-                android:layout_width="wrap_content"
+                android:id="@+id/BTFetchIcon"
+                android:layout_width="0dp"
+                android:layout_weight="1"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_marginLeft="8dp"
+                android:paddingLeft="6dp"
+                android:paddingRight="6dp"
+                android:text="@string/fetch" />
+
+            <Button
+                style="@style/ButtonNeutral"
+                android:id="@+id/BTResetIcon"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_marginLeft="8dp"
+                android:paddingLeft="6dp"
+                android:paddingRight="6dp"
                 android:text="@string/reset"
                 android:visibility="gone" />
         </LinearLayout>
@@ -88,6 +108,7 @@
                 android:orientation="vertical">
 
                 <TextView
+                    android:textColor="?attr/colorPrimaryText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/screen_size" />
@@ -95,6 +116,7 @@
                 <Spinner
                     style="@style/ComboBox"
                     android:layout_width="match_parent"
+                    android:layout_height="44dp"
                     android:id="@+id/SScreenSize"
                     android:entries="@array/screen_size_entries" />
             </LinearLayout>
@@ -112,6 +134,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:textColor="?attr/colorPrimaryText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/width" />
@@ -124,6 +147,7 @@
                 </LinearLayout>
 
                 <TextView
+                    android:textColor="?attr/colorPrimaryText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textStyle="bold"
@@ -140,6 +164,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:textColor="?attr/colorPrimaryText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/height" />
@@ -154,6 +179,7 @@
         </LinearLayout>
 
         <TextView
+            android:textColor="?attr/colorPrimaryText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/graphics_driver" />
@@ -171,6 +197,7 @@
             android:orientation="horizontal">
 
             <TextView
+                android:textColor="?attr/colorPrimaryText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/dxwrapper" />
@@ -192,6 +219,7 @@
             android:gravity="center_vertical" />
 
         <TextView
+            android:textColor="?attr/colorPrimaryText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/audio_driver" />
@@ -212,6 +240,7 @@
             <ImageButton
                 style="@style/ListMenuButton"
                 android:id="@+id/BTAudioDriverConfig"
+                android:padding="6dp"
                 android:src="@drawable/icon_audio_settings" />
         </LinearLayout>
 
@@ -259,6 +288,7 @@
                     android:id="@+id/LLWinComponentsDirectX" />
 
                 <TextView
+                    android:textColor="?attr/colorPrimaryText"
                     style="@style/FieldSetLabel"
                     android:background="?attr/colorSecondarySurface"
                     android:text="@string/directx" />
@@ -274,6 +304,7 @@
                     android:id="@+id/LLWinComponentsGeneral" />
 
                 <TextView
+                    android:textColor="?attr/colorPrimaryText"
                     style="@style/FieldSetLabel"
                     android:background="?attr/colorSecondarySurface"
                     android:text="@string/general" />
@@ -319,6 +350,7 @@
 
                 <LinearLayout style="@style/FieldSet">
                     <TextView
+                        android:textColor="?attr/colorPrimaryText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/box64_preset" />
@@ -329,6 +361,7 @@
                         android:layout_width="match_parent" />
 
                     <TextView
+                        android:textColor="?attr/colorPrimaryText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/box64_version" />
@@ -342,28 +375,12 @@
                         <Spinner
                             style="@style/ComboBox"
                             android:id="@+id/SBox64Version"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1" />
-
-                        <LinearLayout
-                            style="@style/Toolbox"
-                            android:id="@+id/Box64VersionToolbox">
-
-                            <ImageButton
-                                style="@style/ListMenuButton"
-                                android:src="@drawable/icon_install"
-                                android:tag="install" />
-
-                            <ImageButton
-                                style="@style/ListMenuButton"
-                                android:layout_marginRight="0dp"
-                                android:src="@drawable/icon_remove"
-                                android:tag="remove" />
-                        </LinearLayout>
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content" />
                     </LinearLayout>
 
                     <TextView
+                        android:textColor="?attr/colorPrimaryText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/box64_rcfile" />
@@ -375,6 +392,7 @@
                 </LinearLayout>
 
                 <TextView
+                    android:textColor="?attr/colorPrimaryText"
                     style="@style/FieldSetLabel"
                     android:background="?attr/colorSecondarySurface"
                     android:text="@string/box64" />
@@ -387,6 +405,7 @@
 
                 <LinearLayout style="@style/FieldSet">
                     <TextView
+                        android:textColor="?attr/colorPrimaryText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/profile" />
@@ -397,6 +416,7 @@
                         android:layout_width="match_parent" />
 
                     <TextView
+                        android:textColor="?attr/colorPrimaryText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/directinput_mapper_type" />
@@ -409,6 +429,7 @@
                 </LinearLayout>
 
                 <TextView
+                    android:textColor="?attr/colorPrimaryText"
                     style="@style/FieldSetLabel"
                     android:background="?attr/colorSecondarySurface"
                     android:text="@string/input_controls" />
@@ -421,6 +442,7 @@
 
                 <LinearLayout style="@style/FieldSet">
                     <TextView
+                        android:textColor="?attr/colorPrimaryText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/exec_arguments" />
@@ -444,6 +466,7 @@
                     </LinearLayout>
 
                     <CheckBox
+                        android:textColor="?attr/colorPrimaryText"
                         android:id="@+id/CBForceFullscreen"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -451,6 +474,7 @@
                         android:layout_marginTop="4dp" />
 
                     <CheckBox
+                        android:textColor="?attr/colorPrimaryText"
                         android:id="@+id/CBFullscreenStretched"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -458,6 +482,7 @@
                         android:layout_marginTop="4dp" />
 
                     <TextView
+                        android:textColor="?attr/colorPrimaryText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/wine_localization"
@@ -485,6 +510,7 @@
                     </LinearLayout>
 
                     <TextView
+                        android:textColor="?attr/colorPrimaryText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/timezone"
@@ -513,6 +539,7 @@
                 </LinearLayout>
 
                 <TextView
+                    android:textColor="?attr/colorPrimaryText"
                     style="@style/FieldSetLabel"
                     android:background="?attr/colorSecondarySurface"
                     android:text="@string/system" />

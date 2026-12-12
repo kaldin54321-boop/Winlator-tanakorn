@@ -2,7 +2,9 @@ package com.winlator.widget;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.PointF;
+import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -27,6 +29,7 @@ import com.winlator.core.UnitUtils;
 import com.winlator.math.Mathf;
 import com.winlator.renderer.GLRenderer;
 import com.winlator.renderer.effects.FrameGenerationEffect;
+import com.winlator.ui.theme.AppThemeState;
 
 public class FrameGenerationView extends FrameLayout {
     private final SharedPreferences preferences;
@@ -47,37 +50,53 @@ public class FrameGenerationView extends FrameLayout {
     private final TextView motionScaleLabel;
     private final ToggleButton toggleButtonPP;
 
-    private static final String[] GENERATION_MODE_OPTIONS = {"Fast", "Balanced", "Quality"};
+    private static final String[] GENERATION_MODE_OPTIONS = {
+            "Fast", "Balanced", "Quality"
+    };
+
     private static final int[] GENERATION_MODE_VALUES = {
-        FrameGenerationEffect.GENERATION_MODE_FAST,
-        FrameGenerationEffect.GENERATION_MODE_BALANCED,
-        FrameGenerationEffect.GENERATION_MODE_QUALITY
+            FrameGenerationEffect.GENERATION_MODE_FAST,
+            FrameGenerationEffect.GENERATION_MODE_BALANCED,
+            FrameGenerationEffect.GENERATION_MODE_QUALITY
     };
 
-    private static final String[] FPS_MULTIPLIER_OPTIONS = {"x2", "x3", "x4"};
+    private static final String[] FPS_MULTIPLIER_OPTIONS = {
+            "x2", "x3", "x4"
+    };
+
     private static final int[] FPS_MULTIPLIER_VALUES = {
-        FrameGenerationEffect.FPS_MULTIPLIER_X2,
-        FrameGenerationEffect.FPS_MULTIPLIER_X3,
-        FrameGenerationEffect.FPS_MULTIPLIER_X4
+            FrameGenerationEffect.FPS_MULTIPLIER_X2,
+            FrameGenerationEffect.FPS_MULTIPLIER_X3,
+            FrameGenerationEffect.FPS_MULTIPLIER_X4
     };
 
-    private static final String[] INITIAL_FPS_OPTIONS = {"Auto", "15", "20", "25", "30", "45", "60"};
+    private static final String[] INITIAL_FPS_OPTIONS = {
+            "Auto", "15", "20", "25", "30", "45", "60"
+    };
+
     private static final int[] INITIAL_FPS_VALUES = {
-        FrameGenerationEffect.FPS_AUTO,
-        FrameGenerationEffect.FPS_15,
-        FrameGenerationEffect.FPS_20,
-        FrameGenerationEffect.FPS_25,
-        FrameGenerationEffect.FPS_30,
-        FrameGenerationEffect.FPS_45,
-        FrameGenerationEffect.FPS_60
+            FrameGenerationEffect.FPS_AUTO,
+            FrameGenerationEffect.FPS_15,
+            FrameGenerationEffect.FPS_20,
+            FrameGenerationEffect.FPS_25,
+            FrameGenerationEffect.FPS_30,
+            FrameGenerationEffect.FPS_45,
+            FrameGenerationEffect.FPS_60
     };
 
-    private static final String[] BLEND_MODE_OPTIONS = {"Auto", "Fixed"};
-    private static final int[] API_MODE_VALUES = {
-        FrameGenerationEffect.API_GLES20,
-        FrameGenerationEffect.API_QUALCOMM
+    private static final String[] BLEND_MODE_OPTIONS = {
+            "Auto", "Fixed"
     };
-    private static final String[] API_MODE_OPTIONS = {"GLES 2.0", "Qualcomm"};
+
+    private static final int[] API_MODE_VALUES = {
+            FrameGenerationEffect.API_DIS,
+            FrameGenerationEffect.API_QUALCOMM,
+            FrameGenerationEffect.API_GLES
+    };
+
+    private static final String[] API_MODE_OPTIONS = {
+            "DIS", "QCOM", "GLES"
+    };
 
     private int initialFPS;
     private int generationMode;
@@ -86,6 +105,7 @@ public class FrameGenerationView extends FrameLayout {
     private int apiMode;
     private boolean blendModeAuto;
     private boolean usePostProcessing;
+
     private boolean settingsOpened = false;
 
     public FrameGenerationView(Context context, GLRenderer renderer) {
@@ -102,10 +122,13 @@ public class FrameGenerationView extends FrameLayout {
 
     public FrameGenerationView(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes, GLRenderer renderer) {
         super(context, attrs, defStyleAttr, defStyleRes);
+
         this.renderer = renderer;
+
         preferences = PreferenceManager.getDefaultSharedPreferences(context);
         setLayoutParams(new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         View contentView = LayoutInflater.from(context).inflate(R.layout.frame_generation_layout, this, false);
+        applyTheme(contentView);
 
         final PointF startPoint = new PointF();
         final boolean[] isActionDown = {false};
@@ -125,7 +148,7 @@ public class FrameGenerationView extends FrameLayout {
                     break;
                 case MotionEvent.ACTION_UP:
                     if (isActionDown[0] && lastX > 0 && lastY > 0) {
-                        preferences.edit().putString("frame_generation_layout", lastX + "|" + lastY).apply();
+                        preferences.edit().putString("frame_generation_layout", lastX+"|"+lastY).apply();
                     }
                     lastX = 0;
                     lastY = 0;
@@ -145,28 +168,66 @@ public class FrameGenerationView extends FrameLayout {
         LLSettings = contentView.findViewById(R.id.LLSettings);
         apiModeSpinner = contentView.findViewById(R.id.api_mode_spinner);
         blendModeSpinner = contentView.findViewById(R.id.blend_mode_spinner);
+
         motionScaleSeekBar = contentView.findViewById(R.id.SBMotionScale);
         motionScaleLabel = contentView.findViewById(R.id.TVMotionScaleLabel);
+
         toggleButtonPP = contentView.findViewById(R.id.ToggleButtonPP);
+
         ImageButton IBSettings = contentView.findViewById(R.id.BTSettings);
+
         IBSettings.setOnClickListener((v) -> {
             if (!settingsOpened) {
                 settingsOpened = true;
                 LLSettings.setVisibility(View.VISIBLE);
-                IBSettings.setColorFilter(android.graphics.Color.BLUE);
-            }
-            else {
+                IBSettings.setColorFilter(AppThemeState.getCurrentAccentArgb());
+            } else {
                 settingsOpened = false;
                 LLSettings.setVisibility(View.GONE);
                 IBSettings.clearColorFilter();
             }
         });
 
-        fpsSpinner.setAdapter(simpleAdapter(INITIAL_FPS_OPTIONS));
-        generationModeSpinner.setAdapter(simpleAdapter(GENERATION_MODE_OPTIONS));
-        fpsMultiplierSpinner.setAdapter(simpleAdapter(FPS_MULTIPLIER_OPTIONS));
-        blendModeSpinner.setAdapter(simpleAdapter(BLEND_MODE_OPTIONS));
-        apiModeSpinner.setAdapter(simpleAdapter(API_MODE_OPTIONS));
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                getContext(),
+                R.layout.spinner_item,
+                INITIAL_FPS_OPTIONS
+        );
+        adapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
+        fpsSpinner.setAdapter(adapter);
+
+        ArrayAdapter<String> adapter2 = new ArrayAdapter<>(
+                getContext(),
+                R.layout.spinner_item,
+                GENERATION_MODE_OPTIONS
+        );
+        adapter2.setDropDownViewResource(R.layout.spinner_dropdown_item);
+        generationModeSpinner.setAdapter(adapter2);
+
+
+        ArrayAdapter<String> adapter3 = new ArrayAdapter<>(
+                getContext(),
+                R.layout.spinner_item,
+                FPS_MULTIPLIER_OPTIONS
+        );
+        adapter3.setDropDownViewResource(R.layout.spinner_dropdown_item);
+        fpsMultiplierSpinner.setAdapter(adapter3);
+
+        ArrayAdapter<String> adapter4 = new ArrayAdapter<>(
+                getContext(),
+                R.layout.spinner_item,
+                BLEND_MODE_OPTIONS
+        );
+        adapter4.setDropDownViewResource(R.layout.spinner_dropdown_item);
+        blendModeSpinner.setAdapter(adapter4);
+
+        ArrayAdapter<String> adapter5 = new ArrayAdapter<>(
+                getContext(),
+                R.layout.spinner_item,
+                API_MODE_OPTIONS
+        );
+        adapter5.setDropDownViewResource(R.layout.spinner_dropdown_item);
+        apiModeSpinner.setAdapter(adapter5);
 
         loadSettings();
 
@@ -187,7 +248,8 @@ public class FrameGenerationView extends FrameLayout {
             if (renderer != null && renderer.effectComposer != null) {
                 setUsePostProcessing(usePostProcessing);
             }
-            getFrameGenPrefs().edit().putBoolean("use_post_processing", usePostProcessing).apply();
+            SharedPreferences prefs = getContext().getSharedPreferences("frame_generation", Context.MODE_PRIVATE);
+            prefs.edit().putBoolean("use_post_processing", usePostProcessing).apply();
         });
 
         fpsSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -195,8 +257,11 @@ public class FrameGenerationView extends FrameLayout {
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 initialFPS = INITIAL_FPS_VALUES[position];
                 boolean isAuto = (initialFPS == FrameGenerationEffect.FPS_AUTO);
+
                 applyFrameGenerationSettings(initialFPS, isAuto);
-                getFrameGenPrefs().edit().putInt("fps", initialFPS).putInt("fps_spinner_position", position).apply();
+
+                SharedPreferences prefs = getContext().getSharedPreferences("frame_generation", Context.MODE_PRIVATE);
+                prefs.edit().putInt("fps", initialFPS).putInt("fps_spinner_position", position).apply();
             }
 
             @Override
@@ -207,11 +272,14 @@ public class FrameGenerationView extends FrameLayout {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 generationMode = GENERATION_MODE_VALUES[position];
+
                 if (renderer != null && renderer.effectComposer != null) {
                     renderer.effectComposer.setFrameGenerationVariables(generationMode, fpsMultiplier,
-                        apiMode, usePostProcessing, blendModeAuto, motionScale);
+                            apiMode, usePostProcessing, blendModeAuto, motionScale);
                 }
-                getFrameGenPrefs().edit().putInt("mode_spinner_position", generationMode).apply();
+
+                SharedPreferences prefs = getContext().getSharedPreferences("frame_generation", Context.MODE_PRIVATE);
+                prefs.edit().putInt("mode_spinner_position", generationMode).apply();
             }
 
             @Override
@@ -222,12 +290,15 @@ public class FrameGenerationView extends FrameLayout {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 fpsMultiplier = FPS_MULTIPLIER_VALUES[position];
+
                 if (renderer != null && renderer.effectComposer != null) {
                     renderer.effectComposer.setFrameGenerationVariables(generationMode, fpsMultiplier,
-                        apiMode, usePostProcessing, blendModeAuto, motionScale);
+                            apiMode, usePostProcessing, blendModeAuto, motionScale);
                     setFpsMultiplier(fpsMultiplier);
                 }
-                getFrameGenPrefs().edit().putInt("fps_multiplier", fpsMultiplier).apply();
+
+                SharedPreferences prefs = getContext().getSharedPreferences("frame_generation", Context.MODE_PRIVATE);
+                prefs.edit().putInt("fps_multiplier", fpsMultiplier).apply();
             }
 
             @Override
@@ -237,13 +308,19 @@ public class FrameGenerationView extends FrameLayout {
         blendModeSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                blendModeAuto = position == 0;
+                if (position == 0)
+                    blendModeAuto = true;
+                 else
+                    blendModeAuto = false;
+
                 if (renderer != null && renderer.effectComposer != null) {
                     renderer.effectComposer.setFrameGenerationVariables(generationMode, fpsMultiplier,
-                        apiMode, usePostProcessing, blendModeAuto, motionScale);
+                            apiMode, usePostProcessing, blendModeAuto, motionScale);
                     setBlendMode(blendModeAuto);
                 }
-                getFrameGenPrefs().edit().putBoolean("blend_mode_auto", blendModeAuto).apply();
+
+                SharedPreferences prefs = getContext().getSharedPreferences("frame_generation", Context.MODE_PRIVATE);
+                prefs.edit().putBoolean("blend_mode_auto", blendModeAuto).apply();
             }
 
             @Override
@@ -254,12 +331,15 @@ public class FrameGenerationView extends FrameLayout {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 apiMode = API_MODE_VALUES[position];
+
                 if (renderer != null && renderer.effectComposer != null) {
                     renderer.effectComposer.setFrameGenerationVariables(generationMode, fpsMultiplier,
-                        apiMode, usePostProcessing, blendModeAuto, motionScale);
+                            apiMode, usePostProcessing, blendModeAuto, motionScale);
                     setApiMode(apiMode);
                 }
-                getFrameGenPrefs().edit().putInt("api_mode", apiMode).apply();
+
+                SharedPreferences prefs = getContext().getSharedPreferences("frame_generation", Context.MODE_PRIVATE);
+                prefs.edit().putInt("api_mode", apiMode).apply();
             }
 
             @Override
@@ -271,47 +351,38 @@ public class FrameGenerationView extends FrameLayout {
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 if (fromUser) {
                     motionScale = progress / 100.0f;
-                    if (motionScale < 0.1f) motionScale = 0.1f;
+
+                    if (motionScale < 0.1f)
+                        motionScale = 0.1f;
+
                     setMotionScale(motionScale);
                     motionScaleLabel.setText(String.format(" %.2f", motionScale));
-                    getFrameGenPrefs().edit().putFloat("motion_scale", motionScale).apply();
+
+                    SharedPreferences prefs = getContext().getSharedPreferences("frame_generation", Context.MODE_PRIVATE);
+                    prefs.edit().putFloat("motion_scale", motionScale).apply();
                 }
             }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {}
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
 
         addView(contentView);
     }
 
-    private ArrayAdapter<String> simpleAdapter(String[] options) {
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(getContext(),
-            android.R.layout.simple_spinner_item, options);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        return adapter;
-    }
-
-    private SharedPreferences getFrameGenPrefs() {
-        return getContext().getSharedPreferences("frame_generation", Context.MODE_PRIVATE);
-    }
-
     private void applyFrameGenerationSettings(int initialFPS, boolean autoDetect) {
         if (renderer != null && renderer.effectComposer != null) {
             renderer.effectComposer.configureFrameGeneration(initialFPS, generationMode);
+
         }
     }
 
     private void loadSettings() {
-        SharedPreferences prefs = getFrameGenPrefs();
+        SharedPreferences prefs = getContext().getSharedPreferences("frame_generation", Context.MODE_PRIVATE);
         initialFPS = prefs.getInt("fps", FrameGenerationEffect.FPS_30);
-        int fpsSpinnerPosition = prefs.getInt("fps_spinner_position", 4);
+        int fps_spinner_position = prefs.getInt("fps_spinner_position", 4);
         generationMode = prefs.getInt("mode_spinner_position", FrameGenerationEffect.GENERATION_MODE_BALANCED);
         fpsMultiplier = prefs.getInt("fps_multiplier", FrameGenerationEffect.FPS_MULTIPLIER_X2);
-        apiMode = prefs.getInt("api_mode", FrameGenerationEffect.API_QUALCOMM);
+        apiMode = prefs.getInt("api_mode", FrameGenerationEffect.API_DIS);
         usePostProcessing = prefs.getBoolean("use_post_processing", false);
         blendModeAuto = prefs.getBoolean("blend_mode_auto", true);
         motionScale = prefs.getFloat("motion_scale", FrameGenerationEffect.DEFAULT_MOTION_SCALE);
@@ -322,50 +393,72 @@ public class FrameGenerationView extends FrameLayout {
         setBlendMode(blendModeAuto);
         setApiMode(apiMode);
 
-        fpsSpinner.setSelection(fpsSpinnerPosition);
+        fpsSpinner.setSelection(fps_spinner_position);
         generationModeSpinner.setSelection(generationMode);
         apiModeSpinner.setSelection(apiMode);
         fpsMultiplierSpinner.setSelection(fpsMultiplier - FrameGenerationEffect.FPS_MULTIPLIER_X2);
-        blendModeSpinner.setSelection(blendModeAuto ? 0 : 1);
+
+        if (blendModeAuto)
+            blendModeSpinner.setSelection(0);
+        else
+            blendModeSpinner.setSelection(1);
+
         motionScaleSeekBar.setProgress(progress);
         motionScaleLabel.setText(String.format(" %.2f", motionScale));
+
         toggleButtonPP.setChecked(usePostProcessing);
     }
 
     private void setFpsMultiplier(int fpsMultiplier) {
         if (renderer != null && renderer.effectComposer != null) {
-            FrameGenerationEffect effect = renderer.effectComposer.getEffect(FrameGenerationEffect.class);
-            if (effect != null) effect.setFpsMultiplier(fpsMultiplier);
+            FrameGenerationEffect effect =
+                    (FrameGenerationEffect) renderer.effectComposer.getEffect(FrameGenerationEffect.class);
+            if (effect != null) {
+                effect.setFpsMultiplier(fpsMultiplier);
+            }
         }
     }
 
     private void setApiMode(int apiMode) {
         if (renderer != null && renderer.effectComposer != null) {
-            FrameGenerationEffect effect = renderer.effectComposer.getEffect(FrameGenerationEffect.class);
-            if (effect != null) effect.setApiMode(apiMode);
+            FrameGenerationEffect effect =
+                    (FrameGenerationEffect) renderer.effectComposer.getEffect(FrameGenerationEffect.class);
+            if (effect != null) {
+                effect.setApiMode(apiMode);
+            }
         }
     }
 
     private void setUsePostProcessing(boolean usePostProcessing) {
         if (renderer != null && renderer.effectComposer != null) {
-            FrameGenerationEffect effect = renderer.effectComposer.getEffect(FrameGenerationEffect.class);
-            if (effect != null) effect.setUsePostProcessing(usePostProcessing);
+            FrameGenerationEffect effect =
+                    (FrameGenerationEffect) renderer.effectComposer.getEffect(FrameGenerationEffect.class);
+            if (effect != null) {
+                effect.setUsePostProcessing(usePostProcessing);
+            }
         }
     }
 
     private void setMotionScale(float motionScale) {
         if (renderer != null && renderer.effectComposer != null) {
-            FrameGenerationEffect effect = renderer.effectComposer.getEffect(FrameGenerationEffect.class);
-            if (effect != null) effect.setMotionScale(motionScale);
+            FrameGenerationEffect effect =
+                    (FrameGenerationEffect) renderer.effectComposer.getEffect(FrameGenerationEffect.class);
+            if (effect != null) {
+                effect.setMotionScale(motionScale);
+            }
         }
     }
 
     private void setBlendMode(boolean blendModeAuto) {
         if (renderer != null && renderer.effectComposer != null) {
-            FrameGenerationEffect effect = renderer.effectComposer.getEffect(FrameGenerationEffect.class);
-            if (effect != null) effect.setBlendMode(blendModeAuto);
+            FrameGenerationEffect effect =
+                    (FrameGenerationEffect) renderer.effectComposer.getEffect(FrameGenerationEffect.class);
+            if (effect != null) {
+                effect.setBlendMode(blendModeAuto);
+            }
         }
     }
+
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -373,7 +466,7 @@ public class FrameGenerationView extends FrameLayout {
         // settings always fit in landscape mode; the ScrollView root inside
         // the layout scrolls any overflowing content.
         try {
-            int maxHeight = (int) (getResources().getDisplayMetrics().heightPixels * 0.85f);
+            int maxHeight = (int)(getResources().getDisplayMetrics().heightPixels * 0.85f);
             int mode = View.MeasureSpec.getMode(heightMeasureSpec);
             int size = View.MeasureSpec.getSize(heightMeasureSpec);
             if (mode == View.MeasureSpec.UNSPECIFIED || size > maxHeight) {
@@ -387,9 +480,11 @@ public class FrameGenerationView extends FrameLayout {
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
+
         if (restoreSavedPosition) {
             float x = 1e6f;
             float y = 1e6f;
+
             String config = preferences.getString("frame_generation_layout", null);
             if (config != null) {
                 try {
@@ -399,15 +494,15 @@ public class FrameGenerationView extends FrameLayout {
                 }
                 catch (NumberFormatException e) {}
             }
+
             movePanel(x, y);
             restoreSavedPosition = false;
         }
     }
 
     private void movePanel(float x, float y) {
-        final int padding = (int) UnitUtils.dpToPx(8);
-        ViewGroup parent = (ViewGroup) getParent();
-        if (parent == null) return;
+        final int padding = (int)UnitUtils.dpToPx(8);
+        ViewGroup parent = (ViewGroup)getParent();
         int width = getWidth();
         int height = getHeight();
         int parentWidth = parent.getWidth();
@@ -416,12 +511,65 @@ public class FrameGenerationView extends FrameLayout {
         y = Mathf.clamp(y, padding, parentHeight - padding - height);
         setX(x);
         setY(y);
-        lastX = (short) x;
-        lastY = (short) y;
+        lastX = (short)x;
+        lastY = (short)y;
+    }
+
+    /** Syncs panel surface, label colours and icon tints with the live app theme. */
+    private void applyTheme(View contentView) {
+        AppThemeState.init(getContext().getApplicationContext());
+        float density = getResources().getDisplayMetrics().density;
+
+        View scrollView = contentView.findViewById(R.id.FGScrollView);
+        if (scrollView != null) {
+            GradientDrawable background = new GradientDrawable();
+            background.setShape(GradientDrawable.RECTANGLE);
+            background.setCornerRadius(16 * density);
+            background.setColor(AppThemeState.getCurrentSurfaceArgb());
+            background.setStroke((int)(1 * density), AppThemeState.getCurrentOutlineVariantArgb());
+            scrollView.setBackground(background);
+        }
+        applyThemeViews(contentView);
+    }
+
+    private void applyThemeViews(View view) {
+        if (view instanceof Spinner) {
+            com.winlator.ui.ModernSpinner.style((Spinner)view);
+            return;
+        }
+        if (view instanceof TextView) {
+            ((TextView)view).setTextColor(AppThemeState.getCurrentOnSurfaceArgb());
+        }
+        if (view instanceof ImageButton) {
+            ((ImageButton)view).setImageTintList(
+                ColorStateList.valueOf(AppThemeState.getCurrentAccentArgb()));
+        }
+        if (view instanceof ToggleButton) {
+            float density = view.getResources().getDisplayMetrics().density;
+            int widthDp = 64;
+            int heightDp = 32;
+            ViewGroup.LayoutParams lp = view.getLayoutParams();
+            if (lp != null && lp.width > 0) widthDp = Math.round(lp.width / density);
+            if (lp != null && lp.height > 0) heightDp = Math.round(lp.height / density);
+            ((ToggleButton)view).setBackground(
+                com.winlator.ui.ModernLegacyButtons.createToggleBackground(density, widthDp, heightDp));
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup)view;
+            for (int i = 0; i < group.getChildCount(); i++) applyThemeViews(group.getChildAt(i));
+        }
+    }
+
+    public Callback<Boolean> getFrameGenerationCallback() {
+        return frameGenerationCallback;
     }
 
     public void setFrameGenerationCallback(Callback<Boolean> frameGenerationCallback) {
         this.frameGenerationCallback = frameGenerationCallback;
+    }
+
+    public Runnable getHideButtonCallback() {
+        return hideButtonCallback;
     }
 
     public void setHideButtonCallback(Runnable hideButtonCallback) {

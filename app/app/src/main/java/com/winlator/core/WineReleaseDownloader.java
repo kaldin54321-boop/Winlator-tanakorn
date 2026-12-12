@@ -138,27 +138,6 @@ public class WineReleaseDownloader {
         });
     }
 
-    /**
-     * Major Wine version parsed from a Kron4ek asset file name such as
-     * {@code wine-11.16-amd64-wow64.tar.xz} or
-     * {@code wine-11.16-staging-tkg-amd64.tar.xz}, or -1 when unknown.
-     * Unknown names are treated as installable (fail-open) by the caller.
-     */
-    static int kron4ekMajorVersion(String assetName) {
-        if (assetName == null) return -1;
-        java.util.regex.Matcher matcher =
-            java.util.regex.Pattern.compile("(?i)wine-(\\d+)\\.").matcher(assetName);
-        if (matcher.find()) {
-            try {
-                return Integer.parseInt(matcher.group(1));
-            }
-            catch (NumberFormatException e) {
-                return -1;
-            }
-        }
-        return -1;
-    }
-
     public static void fetchReleases(Activity activity, ReleasesCallback callback) {
         fetchReleases(activity, SOURCE_OFFICIAL, callback);
     }
@@ -224,7 +203,6 @@ public class WineReleaseDownloader {
                 WineRelease selectedRelease = releases.get(releasePositions.get(0));
 
                 List<WineAsset> filteredAssets = new ArrayList<>();
-                int skippedTooNew = 0;
                 for (WineAsset asset : selectedRelease.assets) {
                     String lowerName = asset.name.toLowerCase(Locale.ENGLISH);
                     if (source == SOURCE_KRON4EK) {
@@ -234,17 +212,6 @@ public class WineReleaseDownloader {
                         // box86). The "amd64" requirement filters those out
                         // along with checksums/readmes.
                         if (lowerName.endsWith(".tar.xz") && lowerName.contains("amd64")) {
-                            // Wine 11.x loaders crash the bundled box64 0.4.4
-                            // deterministically (SIGSEGV in box64's own setbuf
-                            // wrapper during loader startup, before Wine prints
-                            // anything), so they are not offered: only a
-                            // silent return-to-menu would follow. Builds whose
-                            // version cannot be parsed are kept (fail-open).
-                            int major = kron4ekMajorVersion(asset.name);
-                            if (major >= 11) {
-                                skippedTooNew++;
-                                continue;
-                            }
                             filteredAssets.add(asset);
                         }
                     }
@@ -254,12 +221,7 @@ public class WineReleaseDownloader {
                 }
 
                 if (filteredAssets.isEmpty()) {
-                    if (skippedTooNew > 0) {
-                        AppUtils.showToast(activity, R.string.kron4ek_wine11_unsupported);
-                    }
-                    else {
-                        AppUtils.showToast(activity, R.string.there_are_no_items_to_download);
-                    }
+                    AppUtils.showToast(activity, R.string.there_are_no_items_to_download);
                     return;
                 }
 

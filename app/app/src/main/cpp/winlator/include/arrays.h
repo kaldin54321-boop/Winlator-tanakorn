@@ -132,6 +132,7 @@ typedef struct SparseArray64 {
 } SparseArray64;
 
 extern int SparseArray64_indexOfKey(SparseArray64* sparseArray, int64_t key);
+extern int SparseArray64_indexOfValue(SparseArray64* sparseArray, void* value);
 extern void SparseArray64_put(SparseArray64* sparseArray, int64_t key, void* value);
 extern void* SparseArray64_get(SparseArray64* sparseArray, int64_t key);
 extern void* SparseArray64_removeAt(SparseArray64* sparseArray, int index);

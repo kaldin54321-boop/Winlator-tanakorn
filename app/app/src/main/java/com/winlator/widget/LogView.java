@@ -207,22 +207,29 @@ public class LogView extends View {
         postInvalidate();
     }
 
+    /**
+     * Buffers every line for the on-screen dialog and, when "save logs to
+     * file" is enabled, tees it to the log file as well. This follows the
+     * alexvorxx/longjunyu2 mods: the official Bruno code (which this file
+     * mirrors) used an if/else that wrote to the file INSTEAD of the dialog,
+     * so opening Logs with "save logs to file" enabled always showed zero
+     * lines even though Wine/Box64 output was arriving.
+     */
     public void append(String line) {
+        if (line == null) return;
         if (printStream != null) {
-            printStream.append(line);
+            printStream.append(line.endsWith("\n") ? line : line + "\n");
             printStream.flush();
         }
-        else {
-            synchronized (lock) {
-                String content = line.replace("\n", "");
-                if (content.isEmpty()) return;
-                String logLine = "["+DateFormat.format("HH:mm:ss", System.currentTimeMillis())+"]  "+content;
-                lines.add(logLine);
-                computeScrollSize();
-            }
-            postInvalidate();
-            if (MainActivity.DEBUG_MODE) System.out.println(line);
+        synchronized (lock) {
+            String content = line.replace("\n", "");
+            if (content.isEmpty()) return;
+            String logLine = "["+DateFormat.format("HH:mm:ss", System.currentTimeMillis())+"]  "+content;
+            lines.add(logLine);
+            computeScrollSize();
         }
+        postInvalidate();
+        if (MainActivity.DEBUG_MODE) System.out.println(line);
     }
 
     public static File getLogFile() {

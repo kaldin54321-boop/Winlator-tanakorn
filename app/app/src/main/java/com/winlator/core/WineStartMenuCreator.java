@@ -65,7 +65,30 @@ public abstract class WineStartMenuCreator {
         }
     }
 
+    /**
+     * Proton's Wine initializes %USERPROFILE% as C:/users/steamuser while the
+     * container pattern also carries the real xuser profile. If that extra
+     * profile has no Start Menu directory, Wine 11.0's shell can't bind
+     * CSIDL_STARTMENU and explorer crashes with a NULL IShellFolder when the
+     * Start menu opens. Creating the directory in every profile is harmless
+     * and keeps the shell folder valid.
+     */
+    private static void ensureUserStartMenuDirs(Container container) {
+        File usersDir = new File(container.getRootDir(), ".wine/drive_c/users");
+        File[] profiles = usersDir.listFiles();
+        if (profiles == null) return;
+        for (File profile : profiles) {
+            if (!profile.isDirectory()) continue;
+            String name = profile.getName();
+            if (name.equalsIgnoreCase("Public") || name.equalsIgnoreCase("Default") ||
+                name.equalsIgnoreCase("All Users")) continue;
+            File startMenu = new File(profile, "AppData/Roaming/Microsoft/Windows/Start Menu");
+            new File(startMenu, "Programs").mkdirs();
+        }
+    }
+
     public static void create(Context context, Container container) {
+        ensureUserStartMenuDirs(container);
         File startMenuDir = container.getStartMenuDir();
         File containerStartMenuFile = new File(container.getRootDir(), ".startmenu");
         removeOldMenu(containerStartMenuFile, startMenuDir);

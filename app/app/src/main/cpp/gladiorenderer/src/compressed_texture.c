@@ -39,7 +39,19 @@ void* decompressTexImage2D(uint32_t format, int width, int height, void* imageDa
             break;
     }
 
-    void* decompressedData = malloc(width * height * 4);
-    BCDecoder_decode(imageData, decompressedData, width, height, bcN, isNoAlphaU, threadPool);
+    // width*height*4 used to be computed in int: a large glCompressedTexImage2D
+    // wrapped to a small value and the decoder then wrote far past the buffer.
+    if (width <= 0 || height <= 0) return NULL;
+
+    uint64_t dstSize = (uint64_t)width * height * 4;
+    if (dstSize > SIZE_MAX) return NULL;
+
+    void* decompressedData = calloc(1, dstSize);
+    if (!decompressedData) return NULL;
+
+    int blockSize = bcN == 1 ? 8 : 16;
+    uint64_t srcSize = ((uint64_t)width + 3) / 4 * (((uint64_t)height + 3) / 4) * blockSize;
+
+    BCDecoder_decode(imageData, decompressedData, width, height, bcN, isNoAlphaU, srcSize, dstSize, threadPool);
     return decompressedData;
 }

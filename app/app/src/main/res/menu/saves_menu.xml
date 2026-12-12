@@ -4,11 +4,13 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
         android:icon="@drawable/icon_action_bar_add"
+        android:iconTint="?attr/colorPrimaryText"
         android:id="@+id/saves_menu_add"
         android:title="@string/add_save"
         app:showAsAction="ifRoom" />
     <item
         android:icon="@drawable/icon_open"
+        android:iconTint="?attr/colorPrimaryText"
         android:id="@+id/saves_menu_import"
         android:title="@string/import_save"
         app:showAsAction="ifRoom" />

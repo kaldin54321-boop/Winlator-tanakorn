@@ -74,6 +74,25 @@ public class RCManager {
         return rcfile;
     }
 
+    public RCFile importRCFile(JSONObject data) {
+        try {
+            data.put("id", 0);
+            RCFile source = loadRCFile(context, data);
+            if (source == null) return null;
+            String cleanName = source.getName().replaceAll("[\\r\\n\\t]+", " ").trim();
+            if (cleanName.isEmpty()) cleanName = "Community box64rc";
+            if (cleanName.length() > 80) cleanName = cleanName.substring(0, 80);
+            source.setName(cleanName);
+            for (RCFile existing : getRCFiles()) {
+                if (existing.getName().equals(cleanName) && existing.generateBox64rc().equals(source.generateBox64rc())) return existing;
+            }
+            return duplicateRCFile(source);
+        }
+        catch (Exception e) {
+            return null;
+        }
+    }
+
     public static File getRCFilesDir(Context context) {
         File rcfilesDir = new File(context.getFilesDir(), "rcfiles");
         if (!rcfilesDir.isDirectory()) rcfilesDir.mkdirs();
@@ -307,7 +326,7 @@ public class RCManager {
         for (RCFile rcfile : rcFiles)
             filesName.add(rcfile.getName());
 
-        spinner.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, filesName));
+        spinner.setAdapter(new ArrayAdapter<>(context, R.layout.spinner_dropdown_item, filesName));
         RCFile currentRCFile = rcManager.getRcfile(rcfileId);
 
         spinner.setSelection(currentRCFile == null ? 0 : rcFiles.indexOf(currentRCFile) + 1);

@@ -28,7 +28,7 @@ public class VKD3DConfigDialog extends ContentDialog {
         AppUtils.setSpinnerSelectionFromValue(sFeatureLevel, config.get("featureLevel", DEFAULT_FEATURE_LEVEL));
 
         String version = config.get("version");
-        GeneralComponents.initViews(GeneralComponents.Type.VKD3D, findViewById(R.id.VKD3DToolbox), sVersion, version, DefaultVersion.VKD3D);
+        GeneralComponents.loadSpinner(GeneralComponents.Type.VKD3D, sVersion, version, DefaultVersion.VKD3D);
 
         setOnConfirmCallback(() -> {
             KeyValueSet newConfig = new KeyValueSet();

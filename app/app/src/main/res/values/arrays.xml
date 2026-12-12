@@ -18,7 +18,15 @@
     </string-array>
     <string-array name="audio_driver_entries">
         <item>ALSA</item>
+        <item>ALSA Enhanced</item>
         <item>PulseAudio</item>
+        <item>PulseAudio GN</item>
+    </string-array>
+    <string-array name="sound_output_entries">
+        <item>@string/sound_output_stereo</item>
+        <item>@string/sound_output_mono</item>
+        <item>@string/sound_output_left</item>
+        <item>@string/sound_output_right</item>
     </string-array>
     <string-array name="binding_type_entries">
         <item>Keyboard</item>
@@ -172,10 +180,6 @@
         <item>DMA Buffer</item>
         <item>Native Hardware Buffer</item>
     </string-array>
-    <string-array name="component_source_entries">
-        <item>Bruno (Default)</item>
-        <item>Afei</item>
-    </string-array>
     <string-array name="lc_all_entries">
         <item>C</item>
         <item>C.UTF-8</item>
@@ -252,5 +256,64 @@
         <item>mailbox</item>
         <item>fifo</item>
         <item>fifo_relaxed</item>
+    </string-array>
+    <string-array name="panvk_heap_mb_entries">
+        <item>@string/panvk_auto_default</item>
+        <item>512 MB</item>
+        <item>1024 MB</item>
+        <item>1536 MB</item>
+        <item>2048 MB</item>
+        <item>3072 MB</item>
+        <item>4096 MB</item>
+        <item>6144 MB</item>
+        <item>8192 MB</item>
+    </string-array>
+    <string-array name="panvk_tiler_heap_mb_entries">
+        <item>@string/panvk_auto_default</item>
+        <item>128 MB</item>
+        <item>256 MB</item>
+        <item>512 MB</item>
+        <item>1024 MB</item>
+        <item>2048 MB</item>
+    </string-array>
+    <string-array name="panvk_poly_heap_mb_entries">
+        <item>@string/panvk_auto_default</item>
+        <item>8 MB</item>
+        <item>16 MB</item>
+        <item>32 MB</item>
+        <item>64 MB</item>
+        <item>128 MB</item>
+        <item>256 MB</item>
+        <item>512 MB</item>
+    </string-array>
+    <string-array name="ram_booster_profile_entries">
+        <item>@string/ram_booster_profile_smart_auto</item>
+        <item>@string/ram_booster_profile_low</item>
+        <item>@string/ram_booster_profile_medium</item>
+        <item>@string/ram_booster_profile_high</item>
+        <item>@string/ram_booster_profile_aggressive</item>
+        <item>@string/ram_booster_profile_max</item>
+        <item>@string/ram_booster_profile_manual</item>
+    </string-array>
+    <string-array name="ram_booster_profile_values">
+        <item>smart</item>
+        <item>low</item>
+        <item>medium</item>
+        <item>high</item>
+        <item>aggressive</item>
+        <item>max</item>
+        <item>manual</item>
+    </string-array>
+    <string-array name="cpu_performance_mode_entries">
+        <item>@string/cpu_performance_mode_turbo</item>
+        <item>@string/cpu_performance_mode_normal</item>
+        <item>@string/cpu_performance_mode_power_saving</item>
+        <item>@string/cpu_performance_mode_manual</item>
+    </string-array>
+    <string-array name="cpu_performance_mode_values">
+        <item>turbo</item>
+        <item>normal</item>
+        <item>power_saving</item>
+        <item>manual</item>
     </string-array>
 </resources>

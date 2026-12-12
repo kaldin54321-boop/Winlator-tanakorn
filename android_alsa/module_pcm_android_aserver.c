@@ -304,9 +304,25 @@ static int android_aserver_hw_params(snd_pcm_ioplug_t* io, snd_pcm_hw_params_t* 
     if (min_buffer_size == 0) return 0;
     
     int frame_bytes = (snd_pcm_format_physical_width(format) * channels) / 8;
-    
-    snd_pcm_uframes_t buffer_size = min_buffer_size / frame_bytes;
-    snd_pcm_uframes_t period_size = buffer_size / frame_bytes;
+
+    // The configured latency is only a lower bound: apps that asked for a
+    // bigger buffer/period (DAWs, standalone synths) keep their own values.
+    // Forcing the latency-derived size here caused dropouts/distortion.
+    snd_pcm_uframes_t buffer_size;
+    if (snd_pcm_hw_params_get_buffer_size(params, &buffer_size) < 0) {
+        buffer_size = min_buffer_size / frame_bytes;
+    }
+    else if (buffer_size < min_buffer_size / frame_bytes) {
+        buffer_size = min_buffer_size / frame_bytes;
+    }
+
+    snd_pcm_uframes_t period_size;
+    if (snd_pcm_hw_params_get_period_size(params, &period_size, NULL) < 0) {
+        period_size = 0;
+    }
+    if (period_size == 0 || period_size > buffer_size / 2) {
+        period_size = buffer_size / 4;
+    }
     
     snd_pcm_hw_params_t* refined_params;
     snd_pcm_hw_params_alloca(&refined_params);
@@ -330,16 +346,26 @@ static int android_aserver_hw_params(snd_pcm_ioplug_t* io, snd_pcm_hw_params_t* 
     err = snd_pcm_hw_params_set_rate(io->pcm, refined_params, rate, 0);
     if (err < 0) return err;
     
-    err = snd_pcm_hw_params_set_period_size(io->pcm, refined_params, period_size, 0);
+    err = snd_pcm_hw_params_set_period_size_near(io->pcm, refined_params, &period_size, NULL);
     if (err < 0) return err;
 
     err = snd_pcm_hw_params_set_periods_integer(io->pcm, refined_params);
     if (err < 0) return err;
     
-    err = snd_pcm_hw_params_set_buffer_size(io->pcm, refined_params, buffer_size);
+    err = snd_pcm_hw_params_set_buffer_size_near(io->pcm, refined_params, &buffer_size);
     if (err < 0) return err;
     
     snd_pcm_hw_params_copy(params, refined_params);
+
+    snd_pcm_uframes_t final_buffer_size;
+    snd_pcm_uframes_t final_period_size;
+    if (snd_pcm_hw_params_get_buffer_size(params, &final_buffer_size) == 0 &&
+        snd_pcm_hw_params_get_period_size(params, &final_period_size, NULL) == 0) {
+        fprintf(stderr, "ALSAPlugin: hw_params channels=%u rate=%u format=%d buffer=%lu period=%lu\n",
+                channels, rate, (int)format,
+                (unsigned long)final_buffer_size, (unsigned long)final_period_size);
+    }
+
     return 0;
 }
 

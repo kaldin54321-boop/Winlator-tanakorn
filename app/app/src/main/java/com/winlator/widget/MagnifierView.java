@@ -2,13 +2,16 @@ package com.winlator.widget;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.PointF;
+import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
@@ -18,6 +21,7 @@ import com.winlator.R;
 import com.winlator.core.Callback;
 import com.winlator.core.UnitUtils;
 import com.winlator.math.Mathf;
+import com.winlator.ui.theme.AppThemeState;
 
 public class MagnifierView extends FrameLayout {
     private final SharedPreferences preferences;
@@ -89,6 +93,27 @@ public class MagnifierView extends FrameLayout {
 
         textView = contentView.findViewById(R.id.TextView);
         addView(contentView);
+        applyTheme(contentView);
+    }
+
+    /** Syncs panel surface, icon tints and text colour with the live app theme. */
+    private void applyTheme(View contentView) {
+        AppThemeState.init(getContext().getApplicationContext());
+        float density = getResources().getDisplayMetrics().density;
+
+        GradientDrawable background = new GradientDrawable();
+        background.setShape(GradientDrawable.RECTANGLE);
+        background.setCornerRadius(12 * density);
+        background.setColor(AppThemeState.getCurrentSurfaceArgb());
+        background.setStroke((int)(1 * density), AppThemeState.getCurrentOutlineVariantArgb());
+        contentView.setBackground(background);
+
+        ColorStateList iconTint = ColorStateList.valueOf(AppThemeState.getCurrentAccentArgb());
+        for (int id : new int[]{R.id.BTMove, R.id.BTHide, R.id.BTZoomPlus, R.id.BTZoomMinus}) {
+            View button = contentView.findViewById(id);
+            if (button instanceof ImageButton) ((ImageButton)button).setImageTintList(iconTint);
+        }
+        if (textView != null) textView.setTextColor(AppThemeState.getCurrentOnSurfaceArgb());
     }
 
     public void setZoomValue(float value) {

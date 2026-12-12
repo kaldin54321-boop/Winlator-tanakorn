@@ -31,11 +31,13 @@ import com.winlator.container.DXWrapperPicker;
 import com.winlator.core.EnvVars;
 import com.winlator.container.GraphicsDriverPicker;
 import com.winlator.core.FileUtils;
+import com.winlator.core.GameInfoFetcher;
 import com.winlator.core.ImageUtils;
 import com.winlator.core.StringUtils;
 import com.winlator.core.WineUtils;
 import com.winlator.inputcontrols.ControlsProfile;
 import com.winlator.inputcontrols.InputControlsManager;
+import com.winlator.socialhub.NetUtils;
 import com.winlator.widget.EnvVarsView;
 import com.winlator.win32.MSLink;
 import com.winlator.win32.PEParser;
@@ -43,6 +45,7 @@ import com.winlator.winhandler.GamepadHandler;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.concurrent.Executors;
 
 public class ShortcutSettingsDialog extends ContentDialog {
     private final ShortcutsFragment fragment;
@@ -69,15 +72,24 @@ public class ShortcutSettingsDialog extends ContentDialog {
         etName.setText(shortcut.name);
 
         final Bitmap[] selectedIcon = {null};
+        final Bitmap[] fetchedCover = {null};
+        final boolean[] removeCover = {false};
+
+        final View btResetIcon = findViewById(R.id.BTResetIcon);
+
         final ImageView ivShortcutIcon = findViewById(R.id.IVShortcutIcon);
-        if (shortcut.icon != null) {
+        Bitmap savedCover = shortcut.getCover();
+        if (savedCover != null) {
+            ivShortcutIcon.setImageBitmap(savedCover);
+            btResetIcon.setVisibility(View.VISIBLE);
+        }
+        else if (shortcut.icon != null) {
             ivShortcutIcon.setImageBitmap(shortcut.icon);
         }
         else {
             ivShortcutIcon.setImageResource(shortcut.file.isDirectory() ? R.drawable.container_folder : R.drawable.container_file_link);
         }
 
-        final View btResetIcon = findViewById(R.id.BTResetIcon);
         View.OnClickListener selectIconListener = (v) -> {
             MainActivity activity = (MainActivity) AppUtils.getActivity(context);
             if (activity == null) return;
@@ -89,6 +101,8 @@ public class ShortcutSettingsDialog extends ContentDialog {
                 Bitmap bitmap = ImageUtils.getBitmapFromUri(context, uri, 256);
                 if (bitmap != null) {
                     selectedIcon[0] = bitmap;
+                    fetchedCover[0] = null;
+                    removeCover[0] = true;
                     ivShortcutIcon.setImageBitmap(bitmap);
                     btResetIcon.setVisibility(View.VISIBLE);
                 }
@@ -99,8 +113,43 @@ public class ShortcutSettingsDialog extends ContentDialog {
         findViewById(R.id.BTSelectIcon).setOnClickListener(selectIconListener);
         ivShortcutIcon.setOnClickListener(selectIconListener);
 
+        View btFetchIcon = findViewById(R.id.BTFetchIcon);
+        if (shortcut.file.isDirectory()) btFetchIcon.setVisibility(View.GONE);
+        btFetchIcon.setOnClickListener((v) -> {
+            if (!NetUtils.isOnline(context)) {
+                AppUtils.showToast(context, R.string.steam_no_net);
+                return;
+            }
+
+            final android.app.Activity activity = AppUtils.getActivity(context);
+            if (activity == null) return;
+
+            v.setEnabled(false);
+            AppUtils.showToast(context, R.string.searching_game_info_online);
+
+            Executors.newSingleThreadExecutor().execute(() -> {
+                GameInfoFetcher.Result result = GameInfoFetcher.fetch(shortcut);
+                activity.runOnUiThread(() -> {
+                    v.setEnabled(true);
+                    if (result == null) {
+                        AppUtils.showToast(context, R.string.game_info_not_found_online);
+                        return;
+                    }
+                    fetchedCover[0] = result.cover;
+                    selectedIcon[0] = null;
+                    removeCover[0] = false;
+                    ivShortcutIcon.setImageBitmap(result.cover);
+                    btResetIcon.setVisibility(View.VISIBLE);
+                    if (!result.name.isEmpty()) etName.setText(result.name);
+                    AppUtils.showToast(context, context.getString(R.string.game_info_found_online, result.name));
+                });
+            });
+        });
+
         btResetIcon.setOnClickListener((v) -> {
             selectedIcon[0] = null;
+            fetchedCover[0] = null;
+            removeCover[0] = true;
             if (shortcut.icon != null) {
                 ivShortcutIcon.setImageBitmap(shortcut.icon);
             }
@@ -144,7 +193,7 @@ public class ShortcutSettingsDialog extends ContentDialog {
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
         final String containerBox64Version = shortcut.container.getBox64Version() != null ? shortcut.container.getBox64Version() : preferences.getString("box64_version", DefaultVersion.BOX64);
         final Spinner sBox64Version = findViewById(R.id.SBox64Version);
-        GeneralComponents.initViews(GeneralComponents.Type.BOX64, findViewById(R.id.Box64VersionToolbox), sBox64Version,
+        GeneralComponents.loadSpinner(GeneralComponents.Type.BOX64, sBox64Version,
             shortcut.getExtra("box64Version", containerBox64Version), DefaultVersion.BOX64);
 
         final Spinner sRCFile = findViewById(R.id.SRCFile);
@@ -273,12 +322,12 @@ public class ShortcutSettingsDialog extends ContentDialog {
                 shortcut.putExtra("timezone", !timezone.isEmpty() ? timezone : null);
             }
 
+            if (fetchedCover[0] != null) shortcut.setCover(fetchedCover[0]);
+            else if (removeCover[0]) shortcut.removeCover();
             shortcut.saveData();
-            if (selectedIcon[0] != null) {
-                shortcut.setIcon(selectedIcon[0]);
-                fragment.refreshContent();
-            }
+            if (selectedIcon[0] != null) shortcut.setIcon(selectedIcon[0]);
             if (!shortcut.name.equals(name) && !name.isEmpty()) renameShortcut(name);
+            if (selectedIcon[0] != null || fetchedCover[0] != null || removeCover[0]) fragment.refreshContent();
 
             boolean requireRestart = graphicsDriver.equals(GraphicsDrivers.VORTEK) && VortekConfigDialog.isRequireRestart(oldGraphicsDriverConfig, graphicsDriverConfig);
             if (requireRestart) ContentDialog.confirm(context, R.string.the_settings_have_been_changed_do_you_want_to_restart_the_app, () -> AppUtils.restartApplication(context));
@@ -335,7 +384,7 @@ public class ShortcutSettingsDialog extends ContentDialog {
             values.add(profile.getName());
         }
 
-        spinner.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, values));
+        spinner.setAdapter(new ArrayAdapter<>(context, R.layout.spinner_dropdown_item, values));
         spinner.setSelection(selectedPosition, false);
     }
 }

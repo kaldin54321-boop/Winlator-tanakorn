@@ -8,6 +8,7 @@ import com.winlator.core.KeyValueSet;
 public abstract class GraphicsDrivers {
     public static final String TURNIP = "turnip";
     public static final String VORTEK = "vortek";
+    public static final String PANVK = "panvk";
     public static final String ZINK = "zink";
     public static final String VIRGL = "virgl";
     public static final String GLADIO = "gladio";
@@ -19,6 +20,7 @@ public abstract class GraphicsDrivers {
         switch (identifier) {
             case TURNIP: return "Turnip";
             case VORTEK: return "Vortek";
+            case PANVK: return "PanVK";
             case ZINK: return "Zink";
             case VIRGL: return "VirGL";
             case GLADIO: return "Gladio";
@@ -28,16 +30,21 @@ public abstract class GraphicsDrivers {
     }
 
     public static boolean isVulkanDriver(String identifier) {
-        return identifier != null && (identifier.equals(TURNIP) || identifier.equals(VORTEK) || identifier.equals(LLVMPIPE));
+        return identifier != null && (identifier.equals(TURNIP) || identifier.equals(VORTEK) || identifier.equals(PANVK) || identifier.equals(LLVMPIPE));
     }
 
     public static boolean isOpenGLDriver(String identifier) {
         return identifier != null && (identifier.equals(ZINK) || identifier.equals(VIRGL) || identifier.equals(GLADIO) || identifier.equals(LLVMPIPE));
     }
 
-    public static String[] getItems(String apiName) {
+    public static String[] getItems(Context context, String apiName) {
         if (apiName.equalsIgnoreCase("VULKAN")) {
-            return new String[]{getName(TURNIP), getName(VORTEK), getName(LLVMPIPE)};
+            // Turnip needs a Qualcomm Adreno GPU (freedreno/kgsl). On other
+            // GPUs only Vortek and the software fallback are selectable.
+            if (GPUHelper.isAdrenoGpu(context)) {
+                return new String[]{getName(TURNIP), getName(VORTEK), getName(LLVMPIPE)};
+            }
+            return new String[]{getName(VORTEK), getName(LLVMPIPE)};
         }
         else if (apiName.equalsIgnoreCase("OPENGL")) {
             return new String[]{getName(ZINK), getName(VIRGL), getName(GLADIO), getName(LLVMPIPE)};
@@ -47,18 +54,24 @@ public abstract class GraphicsDrivers {
 
     public static String[] parseIdentifiers(String graphicsDriver) {
         if (graphicsDriver == null || graphicsDriver.isEmpty()) return new String[]{DEFAULT_VULKAN_DRIVER, DEFAULT_OPENGL_DRIVER};
+        String[] identifiers;
         if (graphicsDriver.contains(",")) {
-            return graphicsDriver.split(",");
+            identifiers = graphicsDriver.split(",");
         }
         else {
             if (isVulkanDriver(graphicsDriver)) {
-                return new String[]{graphicsDriver, DEFAULT_OPENGL_DRIVER};
+                identifiers = new String[]{graphicsDriver, DEFAULT_OPENGL_DRIVER};
             }
             else if (isOpenGLDriver(graphicsDriver)) {
-                return new String[]{DEFAULT_VULKAN_DRIVER, graphicsDriver};
+                identifiers = new String[]{DEFAULT_VULKAN_DRIVER, graphicsDriver};
             }
             else return new String[]{DEFAULT_VULKAN_DRIVER, DEFAULT_OPENGL_DRIVER};
         }
+        // Legacy containers selected PanVK as a Vulkan slot; it now lives
+        // inside Vortek (the config keeps the PanVK driver, see
+        // VortekConfigDialog.resolveDriverMode).
+        if (identifiers.length > 0 && identifiers[0].equals(PANVK)) identifiers[0] = VORTEK;
+        return identifiers;
     }
 
     public static KeyValueSet[] parseConfigs(String graphicsDriver, String graphicsDriverConfig) {

@@ -6,6 +6,7 @@ public abstract class DXWrappers {
     public static final String WINED3D = "wined3d";
     public static final String DXVK = "dxvk";
     public static final String VEGAS = "vegas";
+    public static final String PANDXVK = "pandxvk";
     public static final String VKD3D = "vkd3d";
     public static final String CNC_DDRAW = "cnc-ddraw";
     public static final String D7VK = "d7vk";
@@ -16,6 +17,7 @@ public abstract class DXWrappers {
             case WINED3D: return "WineD3D";
             case DXVK: return "DXVK";
             case VEGAS: return "Vegas";
+            case PANDXVK: return "panDXVK";
             case VKD3D: return "VKD3D";
             case CNC_DDRAW: return "CNC DDraw";
             case D7VK: return "D7VK";
@@ -26,7 +28,7 @@ public abstract class DXWrappers {
 
     public static String parseIdentifier(String dxwrapper) {
         if (dxwrapper == null || dxwrapper.isEmpty()) return Container.DEFAULT_DXWRAPPER;
-        return dxwrapper.equals(WINED3D) || dxwrapper.equals(DXVK) || dxwrapper.equals(VEGAS) ? dxwrapper : Container.DEFAULT_DXWRAPPER;
+        return dxwrapper.equals(WINED3D) || dxwrapper.equals(DXVK) || dxwrapper.equals(VEGAS) || dxwrapper.equals(PANDXVK) ? dxwrapper : Container.DEFAULT_DXWRAPPER;
     }
 
     public static KeyValueSet[] parseConfigs(String dxwrapper, String dxwrapperConfig) {
@@ -38,7 +40,7 @@ public abstract class DXWrappers {
             return new KeyValueSet[]{new KeyValueSet(first), new KeyValueSet(second)};
         }
         else if (dxwrapper != null) {
-            if (dxwrapper.equals(WINED3D) || dxwrapper.equals(DXVK) || dxwrapper.equals(VEGAS)) {
+            if (dxwrapper.equals(WINED3D) || dxwrapper.equals(DXVK) || dxwrapper.equals(VEGAS) || dxwrapper.equals(PANDXVK)) {
                 return new KeyValueSet[]{new KeyValueSet(dxwrapperConfig), new KeyValueSet()};
             }
             else if (dxwrapper.equals(VKD3D)) {

@@ -233,13 +233,32 @@ public class PresentExtension extends Extension implements WindowManager.OnWindo
             if (pixmap != null) {
                 presentTotal++;
                 Texture srcTexture = pixmap.drawable.getTexture();
-                if (srcTexture instanceof GPUImage) {
-                    if (eglContextPtr == 0) createCopyEGLContext(client);
-                    content.setData(null);
-                    content.getTexture().copyFromSource(srcTexture);
-                    content.forceUpdate();
+                com.winlator.renderer.GLRenderer renderer = xServer.getRenderer();
+                boolean nativePresented = false;
+
+                // Native Rendering: the guest swapchain pixmap is an
+                // AHardwareBuffer, so queue it for scanout on the GL thread and
+                // skip both the content copy and the GL compositor pass. The
+                // GL thread converts BGRA sources into an RGBA_8888 target
+                // (SurfaceFlinger's Skia RenderEngine aborts on BGRA AHBs).
+                if (renderer != null && renderer.isNativeActive()
+                        && srcTexture instanceof GPUImage
+                        && ((GPUImage)srcTexture).getHardwareBufferPtr() != 0) {
+                    renderer.requestScanout(window, pixmap.drawable, xOff, yOff);
+                    nativePresented = true;
                 }
-                else content.copyArea((short)0, (short)0, xOff, yOff, pixmap.drawable.width, pixmap.drawable.height, pixmap.drawable);
+
+                if (!nativePresented) {
+                    if (srcTexture instanceof GPUImage) {
+                        if (eglContextPtr == 0) createCopyEGLContext(client);
+                        content.setData(null);
+                        content.getTexture().copyFromSource(srcTexture);
+                        content.forceUpdate();
+                    }
+                    else content.copyArea((short)0, (short)0, xOff, yOff, pixmap.drawable.width, pixmap.drawable.height, pixmap.drawable);
+                    if (renderer != null && renderer.isNativeActive()) renderer.onFallbackPresent(window);
+                }
+                else content.forceUpdate();
 
                 if (targetMSC > 0) {
                     sendIdleNotifyScheduled(window, pixmap, serial, idleFence);

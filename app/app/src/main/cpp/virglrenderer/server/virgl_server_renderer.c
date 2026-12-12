@@ -121,14 +121,32 @@ static bool virgl_server_egl_init(struct virgl_server_renderer *renderer)
     success = eglChooseConfig(renderer->egl_display, conf_att, &renderer->egl_conf,
                               1, &num_configs);
 
-    if (!success || num_configs != 1)
+    if (!success || num_configs != 1) {
+        printf("virgl_server: eglChooseConfig failed success=%d num_configs=%d err=%#x\n",
+               success, num_configs, eglGetError());
         return false;
+    }
 
     renderer->egl_ctx = eglCreateContext(renderer->egl_display, renderer->egl_conf, globalEGLContext, ctx_att);
-
-    eglMakeCurrent(renderer->egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, renderer->egl_ctx);
-    if (!renderer->egl_ctx)
+    if (!renderer->egl_ctx) {
+        printf("virgl_server: eglCreateContext failed err=%#x\n", eglGetError());
         return false;
+    }
+
+    /* Diagnostics for Adreno black screens: surfaceless make-current is
+     * allowed to fail on some drivers, after which every vrend GL call is a
+     * silent no-op and the guest still believes it renders. */
+    {
+        EGLBoolean mc = eglMakeCurrent(renderer->egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, renderer->egl_ctx);
+        EGLint egl_err = eglGetError();
+        printf("virgl_server: egl_init %d.%d config=%p shared=%p ctx=%p make_current=%d err=%#x\n",
+               major, minor, (void *)renderer->egl_conf, (void *)globalEGLContext,
+               (void *)renderer->egl_ctx, mc, egl_err);
+        printf("virgl_server: host GL_VERSION=%s GL_RENDERER=%s GL_VENDOR=%s\n",
+               (const char *)glGetString(GL_VERSION),
+               (const char *)glGetString(GL_RENDERER),
+               (const char *)glGetString(GL_VENDOR));
+    }
 
     return true;
 }
@@ -589,6 +607,7 @@ int virgl_server_flush_frontbuffer(struct virgl_client *client, UNUSED uint32_t 
    uint32_t recv_buf[2];
    uint32_t handle, drawable;
    int ret;
+   struct vrend_resource *res = NULL;
 
    ret = virgl_block_read(client->fd, &recv_buf, sizeof(recv_buf));
    if (ret != sizeof(recv_buf))
@@ -600,15 +619,23 @@ int virgl_server_flush_frontbuffer(struct virgl_client *client, UNUSED uint32_t 
    /* The flush may arrive on a worker thread without a current context
     * (EGL contexts are thread-local). Without this every GL call below is
     * a silent no-op and the copied drawable stays black forever. */
-   if (client->renderer->egl_display && client->renderer->egl_ctx)
-      eglMakeCurrent(client->renderer->egl_display,
+   if (client->renderer->egl_display && client->renderer->egl_ctx) {
+      EGLBoolean mc = eglMakeCurrent(client->renderer->egl_display,
                      EGL_NO_SURFACE, EGL_NO_SURFACE,
                      client->renderer->egl_ctx);
+      static int mc_n = 0;
+      if (mc_n < 6) {
+         printf("virgl_server: flush make_current=%d err=%#x ctx=%p draw=%p read=%p\n",
+                mc, eglGetError(), (void *)client->renderer->egl_ctx,
+                (void *)eglGetCurrentSurface(EGL_DRAW),
+                (void *)eglGetCurrentSurface(EGL_READ));
+         mc_n++;
+      }
+   }
 
    {
       struct vrend_context *ctx = vrend_lookup_renderer_ctx(client, client->renderer->ctx_id);
-      struct vrend_resource *res = ctx ?
-         vrend_renderer_ctx_res_lookup(ctx, handle) : NULL;
+      res = ctx ? vrend_renderer_ctx_res_lookup(ctx, handle) : NULL;
 
       if (!res) {
          printf("virgl_server: flush for unknown handle=%u drawable=%u (ignored)\n",

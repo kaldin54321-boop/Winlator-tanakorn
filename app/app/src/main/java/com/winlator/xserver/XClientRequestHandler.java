@@ -211,7 +211,10 @@ public class XClientRequestHandler implements RequestHandler {
                         }
                         break;
                     case ClientOpcodes.CONFIGURE_WINDOW:
-                        try (XLock lock = client.xServer.lock(XServer.Lockable.WINDOW_MANAGER, XServer.Lockable.INPUT_DEVICE)) {
+                        // Resizes replace the window's content Drawable, so the
+                        // GL compositor (which holds DRAWABLE_MANAGER while it
+                        // samples window drawables) must not race with it.
+                        try (XLock lock = client.xServer.lock(XServer.Lockable.WINDOW_MANAGER, XServer.Lockable.DRAWABLE_MANAGER, XServer.Lockable.INPUT_DEVICE)) {
                             WindowRequests.configureWindow(client, inputStream, outputStream);
                         }
                         break;

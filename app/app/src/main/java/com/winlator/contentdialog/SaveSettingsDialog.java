@@ -124,8 +124,8 @@ public class SaveSettingsDialog extends ContentDialog {
             containerNames.add(container.getName());
         }
 
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(getContext(), android.R.layout.simple_spinner_item, containerNames);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(getContext(), R.layout.spinner_item, containerNames);
+        adapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
         sContainer.setAdapter(adapter);
 
         sContainer.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {

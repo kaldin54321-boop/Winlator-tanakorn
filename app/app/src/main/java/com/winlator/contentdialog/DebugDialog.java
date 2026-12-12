@@ -1,10 +1,6 @@
 package com.winlator.contentdialog;
 
 import android.content.Context;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.widget.ImageButton;
-import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 
@@ -26,23 +22,19 @@ public class DebugDialog extends ContentDialog implements Callback<String> {
         logView = findViewById(R.id.LogView);
         logView.getLayoutParams().width = (int)UnitUtils.dpToPx(UnitUtils.pxToDp(AppUtils.getScreenWidth()) * 0.7f);
 
-        findViewById(R.id.BTCancel).setVisibility(View.GONE);
+        setCancelVisible(false);
 
-        LinearLayout llBottomBarPanel = findViewById(R.id.LLBottomBarPanel);
-        llBottomBarPanel.setVisibility(View.VISIBLE);
-
-        View toolbarView = LayoutInflater.from(context).inflate(R.layout.debug_toolbar, llBottomBarPanel, false);
-        toolbarView.findViewById(R.id.BTClear).setOnClickListener((v) -> logView.clear());
-
-        ImageButton pauseButton = toolbarView.findViewById(R.id.BTPause);
-        pauseButton.setOnClickListener((v) -> {
+        // Legacy icon toolbar (clear / pause / export) as footer buttons.
+        // The pause button keeps its toggle behaviour and label swap.
+        Runnable togglePause = () -> {
             paused = !paused;
-            ((ImageButton)v).setImageResource(paused ? R.drawable.icon_play : R.drawable.icon_pause);
-        });
+            updateBottomBarButtonText(1, context.getString(paused ? R.string.play : R.string.pause));
+        };
+        addBottomBarButton("Clear", () -> logView.clear());
+        addBottomBarButton(context.getString(R.string.pause), togglePause);
+        addBottomBarButton(context.getString(R.string.export), () -> logView.exportToFile());
 
-        if (MainActivity.DEBUG_MODE && logView.isSaveToFile()) pauseButton.callOnClick();
-        toolbarView.findViewById(R.id.BTExport).setOnClickListener((v) -> logView.exportToFile());
-        llBottomBarPanel.addView(toolbarView);
+        if (MainActivity.DEBUG_MODE && logView.isSaveToFile()) togglePause.run();
     }
 
     @Override

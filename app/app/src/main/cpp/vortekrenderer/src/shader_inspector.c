@@ -587,10 +587,13 @@ static SpvExecutionModel getSpvExecutionModel(const uint32_t* code, uint32_t siz
 
 ShaderInspector* ShaderInspector_create(VkContext* context, VkPhysicalDevice physicalDevice, VkPhysicalDeviceFeatures* supportedFeatures) {
     ShaderInspector* shaderInspector = calloc(1, sizeof(ShaderInspector));
+    pthread_mutex_init(&shaderInspector->mutex, NULL);
+    shaderInspector->wrapper = context->wrapper;
     shaderInspector->checkClipDistance = supportedFeatures->shaderClipDistance == VK_FALSE;
     shaderInspector->convertFormatScaled = true;
 
-    bool isMaliDevice = context->driverID == VK_DRIVER_ID_ARM_PROPRIETARY;
+    bool isMaliDevice = context->driverID == VK_DRIVER_ID_ARM_PROPRIETARY
+        || context->driverID == VK_DRIVER_ID_MESA_PANVK;
     bool isDXVKEngine = context->engineName ? strcmp(context->engineName, "DXVK") == 0 : false;
 
     shaderInspector->removeImageBoundCheck = isMaliDevice && isDXVKEngine;
@@ -621,7 +624,7 @@ VkResult ShaderInspector_createModule(ShaderInspector* shaderInspector, VkDevice
         createInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
         createInfo.pCode = code;
         createInfo.codeSize = codeSize;
-        result = vulkanWrapper.vkCreateShaderModule(device, &createInfo, NULL, &shaderModule->module);
+        result = shaderInspector->wrapper->vkCreateShaderModule(device, &createInfo, NULL, &shaderModule->module);
     }
 
     *ppModule = shaderModule;
@@ -629,6 +632,10 @@ VkResult ShaderInspector_createModule(ShaderInspector* shaderInspector, VkDevice
 }
 
 VkResult ShaderInspector_inspectShaderStages(ShaderInspector* shaderInspector, VkDevice device, VkPipelineShaderStageCreateInfo* stageInfos, uint32_t stageCount, const VkPipelineVertexInputStateCreateInfo* vertexInputState) {
+    // Shader modules are shared between pipeline create-infos and the wrappers
+    // are converted in place (see the note in shader_inspector.h).
+    pthread_mutex_lock(&shaderInspector->mutex);
+
     VkResult result = VK_SUCCESS;
     ShaderModule* vertexShaderModule = NULL;
 
@@ -670,7 +677,7 @@ VkResult ShaderInspector_inspectShaderStages(ShaderInspector* shaderInspector, V
             moduleInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
             moduleInfo.pCode = shaderModule->code;
             moduleInfo.codeSize = shaderModule->codeSize;
-            result = vulkanWrapper.vkCreateShaderModule(device, &moduleInfo, NULL, &shaderModule->module);
+            result = shaderInspector->wrapper->vkCreateShaderModule(device, &moduleInfo, NULL, &shaderModule->module);
             if (result != VK_SUCCESS) break;
         }
     }
@@ -685,6 +692,7 @@ VkResult ShaderInspector_inspectShaderStages(ShaderInspector* shaderInspector, V
         stageInfo->module = shaderModule->module;
     }
 
+    pthread_mutex_unlock(&shaderInspector->mutex);
     return result;
 }
 

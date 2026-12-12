@@ -68,7 +68,7 @@
     </style>
     <style name="ComboBox">
         <item name="android:layout_width">192dp</item>
-        <item name="android:layout_height">42dp</item>
+        <item name="android:layout_height">48dp</item>
         <item name="android:focusable">true</item>
         <item name="android:clickable">true</item>
         <item name="android:textSize">16sp</item>
@@ -81,12 +81,12 @@
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
         <item name="android:spinnerMode">dropdown</item>
-        <item name="android:background">@drawable/combo_box</item>
+        <item name="android:background">@drawable/combo_box_themed</item>
         <item name="android:popupBackground">?attr/popupMenuBackground</item>
     </style>
     <style name="MultiSelectionComboBox">
         <item name="android:layout_width">192dp</item>
-        <item name="android:layout_height">42dp</item>
+        <item name="android:layout_height">48dp</item>
         <item name="android:focusable">true</item>
         <item name="android:clickable">true</item>
         <item name="android:textSize">16sp</item>
@@ -97,7 +97,7 @@
         <item name="android:paddingTop">0dp</item>
         <item name="android:paddingBottom">0dp</item>
         <item name="android:maxLines">1</item>
-        <item name="android:background">@drawable/combo_box</item>
+        <item name="android:background">@drawable/combo_box_themed</item>
     </style>
     <style name="SpinnerDropDownItem" parent="@android:style/Widget.Holo.DropDownItem.Spinner">
         <item name="android:textColor">?attr/colorPrimaryText</item>
@@ -117,6 +117,10 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowBackground">?attr/popupMenuBackground</item>
+        <item name="android:textColorPrimary">?attr/colorPrimaryText</item>
+        <item name="android:textColorSecondary">?attr/colorSecondaryText</item>
+        <item name="android:textColorHint">?attr/colorSecondaryText</item>
+        <item name="android:textColorLink">?attr/colorAccent</item>
     </style>
     <style name="EditText">
         <item name="android:layout_width">match_parent</item>
@@ -131,15 +135,20 @@
         <item name="android:paddingBottom">0dp</item>
         <item name="android:maxLines">1</item>
         <item name="android:inputType">text</item>
-        <item name="android:background">@drawable/edit_text</item>
+        <item name="android:background">@drawable/edit_text_themed</item>
     </style>
     <style name="TextView" parent="@android:style/Widget.TextView">
         <item name="android:textSize">16sp</item>
         <item name="android:textColor">?attr/colorPrimaryText</item>
     </style>
-    <style name="CheckBox" parent="@android:style/Widget.CompoundButton.CheckBox">
+    <style name="CheckBox" parent="@style/Widget.AppCompat.CompoundButton.CheckBox">
         <item name="android:textSize">16sp</item>
         <item name="android:textColor">?attr/colorPrimaryText</item>
+        <item name="android:button">@drawable/checkbox_button</item>
+        <item name="buttonCompat">@drawable/checkbox_button</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
     </style>
     <style name="RadioButton" parent="@android:style/Widget.CompoundButton.RadioButton">
         <item name="android:textSize">16sp</item>
@@ -283,6 +292,24 @@
         <item name="android:paddingLeft">8dp</item>
         <item name="android:paddingRight">8dp</item>
     </style>
+    <!-- Modern borderless icon-button cluster matching the Compose icon
+         buttons on the container list screen (no pill container). -->
+    <style name="DialogToolbox">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginLeft">4dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+    </style>
+    <style name="DialogIconButton" parent="@android:style/Widget.ImageButton">
+        <item name="android:layout_width">40dp</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">centerInside</item>
+        <item name="android:padding">8dp</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+    </style>
     <style name="LeftSideButton">
         <item name="android:layout_width">40dp</item>
         <item name="android:layout_height">36dp</item>
@@ -303,5 +330,428 @@
         <item name="tint">?attr/colorPrimaryVariant</item>
         <item name="android:background">@drawable/middle_side_button</item>
         <item name="android:padding">6dp</item>
+    </style>
+    <!-- Per-preset overlays bridging the Compose AppThemeState presets
+         (ui/theme/ThemePreset.kt) into legacy XML dialog content. Applied as a
+         ContextThemeWrapper around every ContentDialog context; values mirror
+         each preset colour scheme (dark = preset palette, light = shared light
+         scheme with the preset accent). -->
+    <style name="DialogThemeOverlay_FrostDark">
+        <item name="colorAccent">#55C8F5</item>
+        <item name="colorPrimary">#1A2632</item>
+        <item name="colorPrimaryDark">#0A0F15</item>
+        <item name="colorControlNormal">#A8BAC9</item>
+        <item name="colorControlActivated">#55C8F5</item>
+        <item name="colorPrimaryText">#E7F1F8</item>
+        <item name="colorSecondaryText">#A8BAC9</item>
+        <item name="colorPrimarySurface">#111A23</item>
+        <item name="colorSecondarySurface">#1A2632</item>
+        <item name="colorPrimaryVariant">#66A8BAC9</item>
+        <item name="colorSecondaryVariant">#26333F</item>
+        <item name="colorError">#CF6679</item>
+        <item name="android:textColorPrimary">#E7F1F8</item>
+        <item name="android:textColorSecondary">#A8BAC9</item>
+        <item name="android:textColorHint">#CCA8BAC9</item>
+        <item name="android:textColorLink">#55C8F5</item>
+        <item name="android:colorBackground">#111A23</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_ClassicDark">
+        <item name="colorAccent">#8B6BE0</item>
+        <item name="colorPrimary">#303030</item>
+        <item name="colorPrimaryDark">#1A1A1A</item>
+        <item name="colorControlNormal">#AAB6C2</item>
+        <item name="colorControlActivated">#8B6BE0</item>
+        <item name="colorPrimaryText">#E6EDF3</item>
+        <item name="colorSecondaryText">#AAB6C2</item>
+        <item name="colorPrimarySurface">#242424</item>
+        <item name="colorSecondarySurface">#303030</item>
+        <item name="colorPrimaryVariant">#66AAB6C2</item>
+        <item name="colorSecondaryVariant">#35414D</item>
+        <item name="colorError">#CF6679</item>
+        <item name="android:textColorPrimary">#E6EDF3</item>
+        <item name="android:textColorSecondary">#AAB6C2</item>
+        <item name="android:textColorHint">#CCAAB6C2</item>
+        <item name="android:textColorLink">#8B6BE0</item>
+        <item name="android:colorBackground">#242424</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_AmoledDark">
+        <item name="colorAccent">#BB86FC</item>
+        <item name="colorPrimary">#161616</item>
+        <item name="colorPrimaryDark">#000000</item>
+        <item name="colorControlNormal">#AAB6C2</item>
+        <item name="colorControlActivated">#BB86FC</item>
+        <item name="colorPrimaryText">#E6EDF3</item>
+        <item name="colorSecondaryText">#AAB6C2</item>
+        <item name="colorPrimarySurface">#0B0B0B</item>
+        <item name="colorSecondarySurface">#161616</item>
+        <item name="colorPrimaryVariant">#66AAB6C2</item>
+        <item name="colorSecondaryVariant">#262626</item>
+        <item name="colorError">#CF6679</item>
+        <item name="android:textColorPrimary">#E6EDF3</item>
+        <item name="android:textColorSecondary">#AAB6C2</item>
+        <item name="android:textColorHint">#CCAAB6C2</item>
+        <item name="android:textColorLink">#BB86FC</item>
+        <item name="android:colorBackground">#0B0B0B</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_OceanDark">
+        <item name="colorAccent">#38BDF8</item>
+        <item name="colorPrimary">#183044</item>
+        <item name="colorPrimaryDark">#08131D</item>
+        <item name="colorControlNormal">#AAB6C2</item>
+        <item name="colorControlActivated">#38BDF8</item>
+        <item name="colorPrimaryText">#E6EDF3</item>
+        <item name="colorSecondaryText">#AAB6C2</item>
+        <item name="colorPrimarySurface">#102130</item>
+        <item name="colorSecondarySurface">#183044</item>
+        <item name="colorPrimaryVariant">#66AAB6C2</item>
+        <item name="colorSecondaryVariant">#224158</item>
+        <item name="colorError">#CF6679</item>
+        <item name="android:textColorPrimary">#E6EDF3</item>
+        <item name="android:textColorSecondary">#AAB6C2</item>
+        <item name="android:textColorHint">#CCAAB6C2</item>
+        <item name="android:textColorLink">#38BDF8</item>
+        <item name="android:colorBackground">#102130</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_ForestDark">
+        <item name="colorAccent">#4ADE80</item>
+        <item name="colorPrimary">#192D1F</item>
+        <item name="colorPrimaryDark">#0A140D</item>
+        <item name="colorControlNormal">#AAB6C2</item>
+        <item name="colorControlActivated">#4ADE80</item>
+        <item name="colorPrimaryText">#E6EDF3</item>
+        <item name="colorSecondaryText">#AAB6C2</item>
+        <item name="colorPrimarySurface">#111F15</item>
+        <item name="colorSecondarySurface">#192D1F</item>
+        <item name="colorPrimaryVariant">#66AAB6C2</item>
+        <item name="colorSecondaryVariant">#23402B</item>
+        <item name="colorError">#CF6679</item>
+        <item name="android:textColorPrimary">#E6EDF3</item>
+        <item name="android:textColorSecondary">#AAB6C2</item>
+        <item name="android:textColorHint">#CCAAB6C2</item>
+        <item name="android:textColorLink">#4ADE80</item>
+        <item name="android:colorBackground">#111F15</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_SunsetDark">
+        <item name="colorAccent">#FB923C</item>
+        <item name="colorPrimary">#321B17</item>
+        <item name="colorPrimaryDark">#170C0A</item>
+        <item name="colorControlNormal">#AAB6C2</item>
+        <item name="colorControlActivated">#FB923C</item>
+        <item name="colorPrimaryText">#E6EDF3</item>
+        <item name="colorSecondaryText">#AAB6C2</item>
+        <item name="colorPrimarySurface">#241311</item>
+        <item name="colorSecondarySurface">#321B17</item>
+        <item name="colorPrimaryVariant">#66AAB6C2</item>
+        <item name="colorSecondaryVariant">#452720</item>
+        <item name="colorError">#CF6679</item>
+        <item name="android:textColorPrimary">#E6EDF3</item>
+        <item name="android:textColorSecondary">#AAB6C2</item>
+        <item name="android:textColorHint">#CCAAB6C2</item>
+        <item name="android:textColorLink">#FB923C</item>
+        <item name="android:colorBackground">#241311</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_RoseDark">
+        <item name="colorAccent">#F472B6</item>
+        <item name="colorPrimary">#321A27</item>
+        <item name="colorPrimaryDark">#170A11</item>
+        <item name="colorControlNormal">#AAB6C2</item>
+        <item name="colorControlActivated">#F472B6</item>
+        <item name="colorPrimaryText">#E6EDF3</item>
+        <item name="colorSecondaryText">#AAB6C2</item>
+        <item name="colorPrimarySurface">#24121C</item>
+        <item name="colorSecondarySurface">#321A27</item>
+        <item name="colorPrimaryVariant">#66AAB6C2</item>
+        <item name="colorSecondaryVariant">#432333</item>
+        <item name="colorError">#CF6679</item>
+        <item name="android:textColorPrimary">#E6EDF3</item>
+        <item name="android:textColorSecondary">#AAB6C2</item>
+        <item name="android:textColorHint">#CCAAB6C2</item>
+        <item name="android:textColorLink">#F472B6</item>
+        <item name="android:colorBackground">#24121C</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_SteelDark">
+        <item name="colorAccent">#7DD3FC</item>
+        <item name="colorPrimary">#212730</item>
+        <item name="colorPrimaryDark">#0E1116</item>
+        <item name="colorControlNormal">#AAB6C2</item>
+        <item name="colorControlActivated">#7DD3FC</item>
+        <item name="colorPrimaryText">#E6EDF3</item>
+        <item name="colorSecondaryText">#AAB6C2</item>
+        <item name="colorPrimarySurface">#171B22</item>
+        <item name="colorSecondarySurface">#212730</item>
+        <item name="colorPrimaryVariant">#66AAB6C2</item>
+        <item name="colorSecondaryVariant">#2C3540</item>
+        <item name="colorError">#CF6679</item>
+        <item name="android:textColorPrimary">#E6EDF3</item>
+        <item name="android:textColorSecondary">#AAB6C2</item>
+        <item name="android:textColorHint">#CCAAB6C2</item>
+        <item name="android:textColorLink">#7DD3FC</item>
+        <item name="android:colorBackground">#171B22</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_CustomDark">
+        <item name="colorAccent">#55C8F5</item>
+        <item name="colorPrimary">#282828</item>
+        <item name="colorPrimaryDark">#121212</item>
+        <item name="colorControlNormal">#AAB6C2</item>
+        <item name="colorControlActivated">#55C8F5</item>
+        <item name="colorPrimaryText">#E6EDF3</item>
+        <item name="colorSecondaryText">#AAB6C2</item>
+        <item name="colorPrimarySurface">#1C1C1C</item>
+        <item name="colorSecondarySurface">#282828</item>
+        <item name="colorPrimaryVariant">#66AAB6C2</item>
+        <item name="colorSecondaryVariant">#35414D</item>
+        <item name="colorError">#CF6679</item>
+        <item name="android:textColorPrimary">#E6EDF3</item>
+        <item name="android:textColorSecondary">#AAB6C2</item>
+        <item name="android:textColorHint">#CCAAB6C2</item>
+        <item name="android:textColorLink">#55C8F5</item>
+        <item name="android:colorBackground">#1C1C1C</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_FrostLight">
+        <item name="colorAccent">#55C8F5</item>
+        <item name="colorPrimary">#E8EEF5</item>
+        <item name="colorPrimaryDark">#F3F6FA</item>
+        <item name="colorControlNormal">#51606E</item>
+        <item name="colorControlActivated">#55C8F5</item>
+        <item name="colorPrimaryText">#16202A</item>
+        <item name="colorSecondaryText">#51606E</item>
+        <item name="colorPrimarySurface">#FFFFFF</item>
+        <item name="colorSecondarySurface">#E8EEF5</item>
+        <item name="colorPrimaryVariant">#6651606E</item>
+        <item name="colorSecondaryVariant">#D8E0E8</item>
+        <item name="colorError">#B3261E</item>
+        <item name="android:textColorPrimary">#16202A</item>
+        <item name="android:textColorSecondary">#51606E</item>
+        <item name="android:textColorHint">#CC51606E</item>
+        <item name="android:textColorLink">#55C8F5</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_ClassicLight">
+        <item name="colorAccent">#8B6BE0</item>
+        <item name="colorPrimary">#E8EEF5</item>
+        <item name="colorPrimaryDark">#F3F6FA</item>
+        <item name="colorControlNormal">#51606E</item>
+        <item name="colorControlActivated">#8B6BE0</item>
+        <item name="colorPrimaryText">#16202A</item>
+        <item name="colorSecondaryText">#51606E</item>
+        <item name="colorPrimarySurface">#FFFFFF</item>
+        <item name="colorSecondarySurface">#E8EEF5</item>
+        <item name="colorPrimaryVariant">#6651606E</item>
+        <item name="colorSecondaryVariant">#D8E0E8</item>
+        <item name="colorError">#B3261E</item>
+        <item name="android:textColorPrimary">#16202A</item>
+        <item name="android:textColorSecondary">#51606E</item>
+        <item name="android:textColorHint">#CC51606E</item>
+        <item name="android:textColorLink">#8B6BE0</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_AmoledLight">
+        <item name="colorAccent">#BB86FC</item>
+        <item name="colorPrimary">#E8EEF5</item>
+        <item name="colorPrimaryDark">#F3F6FA</item>
+        <item name="colorControlNormal">#51606E</item>
+        <item name="colorControlActivated">#BB86FC</item>
+        <item name="colorPrimaryText">#16202A</item>
+        <item name="colorSecondaryText">#51606E</item>
+        <item name="colorPrimarySurface">#FFFFFF</item>
+        <item name="colorSecondarySurface">#E8EEF5</item>
+        <item name="colorPrimaryVariant">#6651606E</item>
+        <item name="colorSecondaryVariant">#D8E0E8</item>
+        <item name="colorError">#B3261E</item>
+        <item name="android:textColorPrimary">#16202A</item>
+        <item name="android:textColorSecondary">#51606E</item>
+        <item name="android:textColorHint">#CC51606E</item>
+        <item name="android:textColorLink">#BB86FC</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_OceanLight">
+        <item name="colorAccent">#38BDF8</item>
+        <item name="colorPrimary">#E8EEF5</item>
+        <item name="colorPrimaryDark">#F3F6FA</item>
+        <item name="colorControlNormal">#51606E</item>
+        <item name="colorControlActivated">#38BDF8</item>
+        <item name="colorPrimaryText">#16202A</item>
+        <item name="colorSecondaryText">#51606E</item>
+        <item name="colorPrimarySurface">#FFFFFF</item>
+        <item name="colorSecondarySurface">#E8EEF5</item>
+        <item name="colorPrimaryVariant">#6651606E</item>
+        <item name="colorSecondaryVariant">#D8E0E8</item>
+        <item name="colorError">#B3261E</item>
+        <item name="android:textColorPrimary">#16202A</item>
+        <item name="android:textColorSecondary">#51606E</item>
+        <item name="android:textColorHint">#CC51606E</item>
+        <item name="android:textColorLink">#38BDF8</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_ForestLight">
+        <item name="colorAccent">#4ADE80</item>
+        <item name="colorPrimary">#E8EEF5</item>
+        <item name="colorPrimaryDark">#F3F6FA</item>
+        <item name="colorControlNormal">#51606E</item>
+        <item name="colorControlActivated">#4ADE80</item>
+        <item name="colorPrimaryText">#16202A</item>
+        <item name="colorSecondaryText">#51606E</item>
+        <item name="colorPrimarySurface">#FFFFFF</item>
+        <item name="colorSecondarySurface">#E8EEF5</item>
+        <item name="colorPrimaryVariant">#6651606E</item>
+        <item name="colorSecondaryVariant">#D8E0E8</item>
+        <item name="colorError">#B3261E</item>
+        <item name="android:textColorPrimary">#16202A</item>
+        <item name="android:textColorSecondary">#51606E</item>
+        <item name="android:textColorHint">#CC51606E</item>
+        <item name="android:textColorLink">#4ADE80</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_SunsetLight">
+        <item name="colorAccent">#FB923C</item>
+        <item name="colorPrimary">#E8EEF5</item>
+        <item name="colorPrimaryDark">#F3F6FA</item>
+        <item name="colorControlNormal">#51606E</item>
+        <item name="colorControlActivated">#FB923C</item>
+        <item name="colorPrimaryText">#16202A</item>
+        <item name="colorSecondaryText">#51606E</item>
+        <item name="colorPrimarySurface">#FFFFFF</item>
+        <item name="colorSecondarySurface">#E8EEF5</item>
+        <item name="colorPrimaryVariant">#6651606E</item>
+        <item name="colorSecondaryVariant">#D8E0E8</item>
+        <item name="colorError">#B3261E</item>
+        <item name="android:textColorPrimary">#16202A</item>
+        <item name="android:textColorSecondary">#51606E</item>
+        <item name="android:textColorHint">#CC51606E</item>
+        <item name="android:textColorLink">#FB923C</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_RoseLight">
+        <item name="colorAccent">#F472B6</item>
+        <item name="colorPrimary">#E8EEF5</item>
+        <item name="colorPrimaryDark">#F3F6FA</item>
+        <item name="colorControlNormal">#51606E</item>
+        <item name="colorControlActivated">#F472B6</item>
+        <item name="colorPrimaryText">#16202A</item>
+        <item name="colorSecondaryText">#51606E</item>
+        <item name="colorPrimarySurface">#FFFFFF</item>
+        <item name="colorSecondarySurface">#E8EEF5</item>
+        <item name="colorPrimaryVariant">#6651606E</item>
+        <item name="colorSecondaryVariant">#D8E0E8</item>
+        <item name="colorError">#B3261E</item>
+        <item name="android:textColorPrimary">#16202A</item>
+        <item name="android:textColorSecondary">#51606E</item>
+        <item name="android:textColorHint">#CC51606E</item>
+        <item name="android:textColorLink">#F472B6</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_SteelLight">
+        <item name="colorAccent">#7DD3FC</item>
+        <item name="colorPrimary">#E8EEF5</item>
+        <item name="colorPrimaryDark">#F3F6FA</item>
+        <item name="colorControlNormal">#51606E</item>
+        <item name="colorControlActivated">#7DD3FC</item>
+        <item name="colorPrimaryText">#16202A</item>
+        <item name="colorSecondaryText">#51606E</item>
+        <item name="colorPrimarySurface">#FFFFFF</item>
+        <item name="colorSecondarySurface">#E8EEF5</item>
+        <item name="colorPrimaryVariant">#6651606E</item>
+        <item name="colorSecondaryVariant">#D8E0E8</item>
+        <item name="colorError">#B3261E</item>
+        <item name="android:textColorPrimary">#16202A</item>
+        <item name="android:textColorSecondary">#51606E</item>
+        <item name="android:textColorHint">#CC51606E</item>
+        <item name="android:textColorLink">#7DD3FC</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogThemeOverlay_CustomLight">
+        <item name="colorAccent">#55C8F5</item>
+        <item name="colorPrimary">#E8EEF5</item>
+        <item name="colorPrimaryDark">#F3F6FA</item>
+        <item name="colorControlNormal">#51606E</item>
+        <item name="colorControlActivated">#55C8F5</item>
+        <item name="colorPrimaryText">#16202A</item>
+        <item name="colorSecondaryText">#51606E</item>
+        <item name="colorPrimarySurface">#FFFFFF</item>
+        <item name="colorSecondarySurface">#E8EEF5</item>
+        <item name="colorPrimaryVariant">#6651606E</item>
+        <item name="colorSecondaryVariant">#D8E0E8</item>
+        <item name="colorError">#B3261E</item>
+        <item name="android:textColorPrimary">#16202A</item>
+        <item name="android:textColorSecondary">#51606E</item>
+        <item name="android:textColorHint">#CC51606E</item>
+        <item name="android:textColorLink">#55C8F5</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="popupMenuBackground">@drawable/dialog_popup_background</item>
+        <item name="android:listSelector">@drawable/spinner_popup_selector</item>
+        <item name="android:divider">@drawable/dialog_divider_none</item>
+        <item name="android:spinnerItemStyle">@style/DialogSpinnerItem</item>
+    </style>
+    <style name="DialogSpinnerItem" parent="android:Widget.TextView.SpinnerItem">
+        <item name="android:textColor">?attr/colorPrimaryText</item>
+        <item name="android:textSize">16sp</item>
     </style>
 </resources>

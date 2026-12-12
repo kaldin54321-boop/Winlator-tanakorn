@@ -9,6 +9,10 @@
 #define VK_HANDLE_BYTE_COUNT 8
 #define THREAD_POOL_NUM_THREADS 8
 
+// Bump this whenever the renderer changes so logcat can prove which build is
+// actually loaded on a device (grep: "vortek-renderer: build").
+#define VORTEK_RENDERER_BUILD "frost-vortek-fix-22"
+
 #include "winlator.h"
 
 #ifdef __ANDROID__
@@ -115,6 +119,7 @@ typedef struct JMethods {
     jmethodID getWindowHeight;
     jmethodID getWindowHardwareBuffer;
     jmethodID updateWindowContent;
+    jmethodID resizeWindow;
 } JMethods;
 
 #else // VT_SERVER

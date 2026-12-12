@@ -27,12 +27,16 @@ public final class ForumNotifier {
 
     private ForumNotifier() {}
 
-    public static void checkForNewReplies(Context appContext, List<ForumPost> fetched) {
+    public static synchronized void checkForNewReplies(Context appContext, List<ForumPost> fetched) {
         if (appContext == null || fetched == null || fetched.isEmpty()) return;
         if (!NetUtils.isOnline(appContext)) return;
         SharedPreferences prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         for (ForumPost post : fetched) {
-            if (!ForumStore.isMine(appContext, post.email)) continue;
+            // Authorship must be ownership-aware: the backend strips author
+            // emails from GET responses (privacy), so isMine(post.email) is
+            // always false here and notifications would never fire. Reuse the
+            // same ownership definition as the Edit/Delete gates.
+            if (!ForumStore.canManagePost(appContext, post)) continue;
             if (post.replies == null || post.replies.isEmpty()) continue;
             String key = "count_" + post.id;
             int seen = prefs.getInt(key, -1);
@@ -46,7 +50,7 @@ public final class ForumNotifier {
                 ForumPost.ForumReply newestOther = null;
                 for (int i = seen; i < now && i < post.replies.size(); i++) {
                     ForumPost.ForumReply r = post.replies.get(i);
-                    if (r != null && !ForumStore.isMine(appContext, r.email)) newestOther = r;
+                    if (r != null && !ForumStore.canManageReply(appContext, post, r)) newestOther = r;
                 }
                 prefs.edit().putInt(key, now).apply();
                 if (newestOther != null) notifyReply(appContext, post, newestOther);
@@ -58,7 +62,7 @@ public final class ForumNotifier {
     }
 
     /** Drops stored baselines for threads that no longer exist. */
-    public static void pruneKnownThreads(Context appContext, List<ForumPost> fetched) {
+    public static synchronized void pruneKnownThreads(Context appContext, List<ForumPost> fetched) {
         if (appContext == null || fetched == null) return;
         java.util.Set<String> alive = new HashSet<>();
         for (ForumPost p : fetched) alive.add("count_" + p.id);

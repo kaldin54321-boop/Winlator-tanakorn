@@ -100,7 +100,7 @@ public class WineTimezones {
     public static void showPickerDialog(Context context, String currentValue, Callback<String> callback) {
         ContentDialog dialog = new ContentDialog(context);
         dialog.setTitle(R.string.timezone);
-        dialog.getContentView().findViewById(R.id.BTConfirm).setVisibility(View.GONE);
+        dialog.setConfirmVisible(false);
 
         LinearLayout container = new LinearLayout(context);
         container.setOrientation(LinearLayout.VERTICAL);
@@ -129,7 +129,7 @@ public class WineTimezones {
         for (String id : ids) labels.add(getDisplayLabel(id));
 
         final ArrayAdapter<String> adapter = new ArrayAdapter<String>(context,
-            android.R.layout.simple_list_item_single_choice, new ArrayList<>(labels)) {
+            R.layout.dialog_list_item_single, new ArrayList<>(labels)) {
             @Override
             public View getView(int position, View convertView, android.view.ViewGroup parent) {
                 View v = super.getView(position, convertView, parent);
@@ -161,11 +161,9 @@ public class WineTimezones {
             }
         });
 
-        FrameLayout slot = dialog.findViewById(R.id.FrameLayout);
-        slot.setVisibility(View.VISIBLE);
-        slot.addView(container);
-        dialog.findViewById(R.id.BTConfirm).setVisibility(View.GONE);
-        dialog.findViewById(R.id.BTCancel).setVisibility(View.GONE);
+        dialog.setCustomContentView(container);
+        dialog.setConfirmVisible(false);
+        dialog.setCancelVisible(false);
         dialog.show();
     }
 }

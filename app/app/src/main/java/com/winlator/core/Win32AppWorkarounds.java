@@ -13,8 +13,8 @@ import java.io.File;
 import java.util.Locale;
 
 public class Win32AppWorkarounds implements OnPreExecListener {
-    private final short taskAffinityMask;
-    private final short taskAffinityMaskWoW64;
+    private final int taskAffinityMask;
+    private final int taskAffinityMaskWoW64;
     private final XServerDisplayActivity activity;
     private SaveMemoryTask saveMemoryTask;
 
@@ -55,8 +55,8 @@ public class Win32AppWorkarounds implements OnPreExecListener {
     public Win32AppWorkarounds(XServerDisplayActivity activity) {
         this.activity = activity;
         Container container = activity.getContainer();
-        taskAffinityMask = (short)ProcessHelper.getAffinityMask(container.getCPUList(true));
-        taskAffinityMaskWoW64 = (short)ProcessHelper.getAffinityMask(container.getCPUListWoW64(true));
+        taskAffinityMask = ProcessHelper.getAffinityMask(container.getCPUList(true));
+        taskAffinityMaskWoW64 = ProcessHelper.getAffinityMask(container.getCPUListWoW64(true));
         activity.getWinHandler().setOnPreExecListener(this);
     }
 
@@ -120,7 +120,8 @@ public class Win32AppWorkarounds implements OnPreExecListener {
         boolean canApplyProcessAffinity = window.isRenderable() && !window.getClassName().isEmpty() && windowGroup == window.id;
         if (canApplyProcessAffinity) {
             int processAffinity = window.isWoW64() ? taskAffinityMaskWoW64 : taskAffinityMask;
-            if (processAffinity != 0) setProcessAffinity(window, processAffinity);
+            // Keep an affinity the user picked for this process in the Task Manager.
+            if (processAffinity != 0 && !CpuAffinity.isProcessOverridden(window.getClassName())) setProcessAffinity(window, processAffinity);
         }
     }
 

@@ -5,6 +5,7 @@ import android.content.Context;
 import androidx.annotation.Keep;
 
 import com.winlator.contentdialog.VortekConfigDialog;
+import com.winlator.core.AdrenotoolsDrivers;
 import com.winlator.core.GPUHelper;
 import com.winlator.core.GeneralComponents;
 import com.winlator.core.KeyValueSet;
@@ -31,6 +32,7 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
     private final UnixSocketConfig socketConfig;
     private XConnectorEpoll connector;
     private final Options options;
+    protected boolean forceLinearWindowBuffer = false;
 
     static {
         System.loadLibrary("vortekrenderer");
@@ -41,6 +43,8 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
         public short maxDeviceMemory = 0;
         public short imageCacheSize = IMAGE_CACHE_SIZE;
         public byte resourceMemoryType = 0;
+        public boolean lowTexMem = false;
+        public boolean fristoneWrapper = false;
         public String[] exposedDeviceExtensions = null;
         public String libvulkanPath = null;
 
@@ -62,10 +66,27 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
             options.maxDeviceMemory = (short)config.getInt("maxDeviceMemory");
             options.imageCacheSize = (short)config.getInt("imageCacheSize", VortekRendererComponent.IMAGE_CACHE_SIZE);
             options.resourceMemoryType = (byte)config.getInt("resourceMemoryType");
+            options.lowTexMem = config.getBoolean("lowTexMem");
 
-            String adrenotoolsDriver = config.get("adrenotoolsDriver");
-            options.libvulkanPath = GeneralComponents.getDefinitivePath(GeneralComponents.Type.ADRENOTOOLS_DRIVER, context, adrenotoolsDriver);
+            // Only the Adrenotools driver mode loads a custom ICD; System asks
+            // for the stock loader and PanVK is served by PanvkRendererComponent.
+            if (VortekConfigDialog.DRIVER_ADRENOTOOLS.equals(VortekConfigDialog.resolveDriverMode(context, config))) {
+                // A container started right after an app update may reference a
+                // bundled driver before any dialog had a chance to seed it.
+                AdrenotoolsDrivers.ensureBundledDrivers(context);
+                String adrenotoolsDriver = AdrenotoolsDrivers.resolveDriverName(config.get("adrenotoolsDriver"));
+                options.libvulkanPath = GeneralComponents.getDefinitivePath(GeneralComponents.Type.ADRENOTOOLS_DRIVER, context, adrenotoolsDriver);
+            }
             return options;
+        }
+
+        /** Renderer-specific host-process environment applied before the
+         *  underlying Vulkan driver is opened. */
+        public void applyHostEnvironment() {
+            // A previous container in this process may have selected the
+            // FristOneRR wrapper; never let those variables leak into another
+            // renderer mode.
+            com.winlator.core.PanvkDriver.clearWrapperHostEnvironment();
         }
     }
 
@@ -75,6 +96,15 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
         this.options = options;
 
         String nativeLibraryDir = xServer.activity.getApplicationInfo().nativeLibraryDir;
+        // Definitive config-side signal (logcat tag Vortek): null/empty/System
+        // means the system Vulkan loader is used; a custom adrenotools path
+        // (Turnip or another imported driver) means a custom .so was requested.
+        // If this line shows the custom path but the native "underlying driver
+        // driverID" line still reports the system vendor, the custom .so failed
+        // inside hook_impl (per-dlopen fallback) -- check its "failed to load
+        // custom driver" line for the dlerror.
+        android.util.Log.i("Vortek", "libvulkanPath=" + (options.libvulkanPath != null ? options.libvulkanPath : "(system)"));
+        options.applyHostEnvironment();
         initVulkanWrapper(nativeLibraryDir, options.libvulkanPath);
     }
 
@@ -111,7 +141,7 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
     private long getWindowHardwareBuffer(int windowId, boolean useHALPixelFormatBGRA8888) {
         Window window = xServer.windowManager.getWindow(windowId);
         if (window != null) {
-            GPUImage texture = GPUImage.createOrObtain(xServer, window.getContent(), false, useHALPixelFormatBGRA8888);
+            GPUImage texture = GPUImage.createOrObtain(xServer, window.getContent(), false, useHALPixelFormatBGRA8888, forceLinearWindowBuffer);
             return texture.getHardwareBufferPtr();
         }
         return 0;
@@ -122,17 +152,41 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
         Window window = xServer.windowManager.getWindow(windowId);
         if (window != null) {
             Drawable drawable = window.getContent();
+            com.winlator.renderer.GLRenderer renderer = xServer.getRenderer();
             synchronized (drawable.renderLock) {
+                // Native Rendering: the frame is already in the window's AHB, so
+                // queue it for scanout on the GL thread and let forceUpdate's
+                // listener skip the GL redraw (GLRenderer.onUpdateWindowContent).
+                if (renderer != null) renderer.requestScanout(window, drawable, 0, 0);
                 drawable.forceUpdate();
             }
         }
     }
 
+    @Keep
+    private boolean resizeWindow(int windowId, int width, int height) {
+        if (width <= 0 || height <= 0 || width > 32767 || height > 32767) return false;
+        Window window = xServer.windowManager.getWindow(windowId);
+        if (window == null) return false;
+        if (window.getWidth() == width && window.getHeight() == height) return true;
+        try (com.winlator.xserver.XLock lock = xServer.lock(com.winlator.xserver.XServer.Lockable.WINDOW_MANAGER,
+                                                            com.winlator.xserver.XServer.Lockable.DRAWABLE_MANAGER)) {
+            xServer.windowManager.resizeWindow(window, (short)width, (short)height);
+        }
+        return true;
+    }
+
     @Override
     public void handleConnectionShutdown(ConnectedClient client) {
-        if (client.getTag() != null) {
-            long contextPtr = (long)client.getTag();
-            destroyVkContext(contextPtr);
+        Object tag = client.getTag();
+        if (tag instanceof Long) {
+            // Clear the tag first. A client can reach this callback from both
+            // handleExistingConnection() and killAllConnections()/killConnection(),
+            // so the same connection may be shut down twice. Native destroy
+            // releases the context, and a second call with the stale pointer is a
+            // use-after-free that trips pthread_mutex_lock on a destroyed mutex.
+            client.setTag(null);
+            destroyVkContext((Long)tag);
         }
     }
 
@@ -155,8 +209,11 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
         }
         else if (requestCode > Short.MAX_VALUE && (requestCode >> 16) == REQUEST_CODE_SEND_EXTRA_DATA) {
             int requestId = requestCode & 0xffff;
-            long contextPtr = (long)client.getTag();
-            boolean success = handleExtraDataRequest(contextPtr, requestId, requestLength);
+            Object tag = client.getTag();
+            // The tag is cleared once the context is torn down, so a request that
+            // races the shutdown must not be forwarded to a released pointer.
+            if (!(tag instanceof Long)) return false;
+            boolean success = handleExtraDataRequest((Long)tag, requestId, requestLength);
             if (!success) throw new IOException("Failed to handle extra data request.");
         }
 

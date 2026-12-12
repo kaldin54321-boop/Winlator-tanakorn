@@ -9,7 +9,6 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.Spinner;
@@ -51,6 +50,8 @@ public class ScreenEffectDialog extends ContentDialog {
     private final SeekBar sbToonIntensity;
     private final TextView tvToonIntensity;
     private final CheckBox cbEnableFramePacing;
+    private final CheckBox cbEnableNativeRendering;
+    private final TextView tvNativeRenderingNote;
 
     public ScreenEffectDialog(XServerDisplayActivity activity) {
         super(activity, R.layout.screen_effect_dialog);
@@ -59,6 +60,16 @@ public class ScreenEffectDialog extends ContentDialog {
         setIcon(R.drawable.icon_screen_effect);
 
         preferences = PreferenceManager.getDefaultSharedPreferences(activity);
+
+        // Pin the left (colour adjustment) column in the wide layout: the
+        // right column scrolls in its own viewport capped to fit the dialog
+        // height, so scrolling it never scrolls the whole dialog (which
+        // would blank the left column).
+        View svRightColumn = findViewById(R.id.SVRightColumn);
+        if (svRightColumn != null && svRightColumn.getLayoutParams() != null) {
+            int height = (int)(activity.getResources().getDisplayMetrics().heightPixels * 0.58f);
+            svRightColumn.getLayoutParams().height = height;
+        }
 
         GLRenderer renderer = activity.getXServerView().getRenderer();
         ColorEffect currentColorEffect = renderer.effectComposer.getEffect(ColorEffect.class);
@@ -82,6 +93,9 @@ public class ScreenEffectDialog extends ContentDialog {
         sbToonIntensity = findViewById(R.id.SBToonIntensity);
         tvToonIntensity = findViewById(R.id.TVToonIntensity);
         cbEnableFramePacing = findViewById(R.id.CBEnableFramePacing);
+
+        cbEnableNativeRendering = findViewById(R.id.CBEnableNativeRendering);
+        tvNativeRenderingNote = findViewById(R.id.TVNativeRenderingNote);
 
         initFpsLimitSpinner();
 
@@ -107,6 +121,12 @@ public class ScreenEffectDialog extends ContentDialog {
             // Apply instantly, same as the FPS limiter spinner.
             activity.setFramePacingEnabled(checked);
         });
+
+        boolean nativeSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
+        cbEnableNativeRendering.setVisibility(nativeSupported ? View.VISIBLE : View.GONE);
+        cbEnableNativeRendering.setChecked(nativeSupported && renderer.isNativeMode());
+        cbEnableNativeRendering.setOnCheckedChangeListener((v, checked) -> updateNativeRenderingControls());
+        updateNativeRenderingControls();
 
         sProfile.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
@@ -146,59 +166,76 @@ public class ScreenEffectDialog extends ContentDialog {
             float contrast = sbContrast.getValue();
             float gamma = sbGamma.getValue();
 
-            if (brightness != 0 || contrast != 0 || gamma != 1.0f) {
-                colorEffect.setBrightness(brightness / 100.0f);
-                colorEffect.setContrast(contrast / 100.0f);
-                colorEffect.setGamma(gamma);
+            boolean nativeRendering = cbEnableNativeRendering.isChecked();
 
-                renderer.effectComposer.addEffect(colorEffect);
-            }
-            else renderer.effectComposer.removeEffect(colorEffect);
+            if (!nativeRendering) {
+                if (brightness != 0 || contrast != 0 || gamma != 1.0f) {
+                    colorEffect.setBrightness(brightness / 100.0f);
+                    colorEffect.setContrast(contrast / 100.0f);
+                    colorEffect.setGamma(gamma);
 
-            if (cbEnableFXAA.isChecked()) {
-                if (fxaaEffect == null) renderer.effectComposer.addEffect(new FXAAEffect());
-            }
-            else if (fxaaEffect != null) renderer.effectComposer.removeEffect(fxaaEffect);
-
-            if (cbEnableCRTShader.isChecked()) {
-                if (crtEffect == null) renderer.effectComposer.addEffect(new CRTEffect());
-            }
-            else if (crtEffect != null) renderer.effectComposer.removeEffect(crtEffect);
-
-            if (cbEnableHDR.isChecked()) {
-                HDREffect hdrToApply = hdrEffect;
-                if (hdrToApply == null) {
-                    hdrToApply = new HDREffect();
-                    renderer.effectComposer.addEffect(hdrToApply);
+                    renderer.effectComposer.addEffect(colorEffect);
                 }
-                hdrToApply.setIntensity(sbHDRIntensity.getValue() / 100.0f);
-            }
-            else if (hdrEffect != null) renderer.effectComposer.removeEffect(hdrEffect);
+                else renderer.effectComposer.removeEffect(colorEffect);
 
-            if (cbEnableToonShader.isChecked()) {
-                ToonEffect toonToApply = toonEffect;
-                if (toonToApply == null) {
-                    toonToApply = new ToonEffect();
-                    renderer.effectComposer.addEffect(toonToApply);
+                if (cbEnableFXAA.isChecked()) {
+                    if (fxaaEffect == null) renderer.effectComposer.addEffect(new FXAAEffect());
                 }
-                toonToApply.setIntensity(sbToonIntensity.getValue() / 100.0f);
+                else if (fxaaEffect != null) renderer.effectComposer.removeEffect(fxaaEffect);
+
+                if (cbEnableCRTShader.isChecked()) {
+                    if (crtEffect == null) renderer.effectComposer.addEffect(new CRTEffect());
+                }
+                else if (crtEffect != null) renderer.effectComposer.removeEffect(crtEffect);
+
+                if (cbEnableHDR.isChecked()) {
+                    HDREffect hdrToApply = hdrEffect;
+                    if (hdrToApply == null) {
+                        hdrToApply = new HDREffect();
+                        renderer.effectComposer.addEffect(hdrToApply);
+                    }
+                    hdrToApply.setIntensity(sbHDRIntensity.getValue() / 100.0f);
+                }
+                else if (hdrEffect != null) renderer.effectComposer.removeEffect(hdrEffect);
+
+                if (cbEnableToonShader.isChecked()) {
+                    ToonEffect toonToApply = toonEffect;
+                    if (toonToApply == null) {
+                        toonToApply = new ToonEffect();
+                        renderer.effectComposer.addEffect(toonToApply);
+                    }
+                    toonToApply.setIntensity(sbToonIntensity.getValue() / 100.0f);
+                }
+                else if (toonEffect != null) renderer.effectComposer.removeEffect(toonEffect);
             }
-            else if (toonEffect != null) renderer.effectComposer.removeEffect(toonEffect);
+            else {
+                // Native Rendering presents the raw guest buffer; every GL
+                // post-process would be invisible, so drop them outright.
+                renderer.effectComposer.removeEffect(colorEffect);
+                if (fxaaEffect != null) renderer.effectComposer.removeEffect(fxaaEffect);
+                if (crtEffect != null) renderer.effectComposer.removeEffect(crtEffect);
+                if (hdrEffect != null) renderer.effectComposer.removeEffect(hdrEffect);
+                if (toonEffect != null) renderer.effectComposer.removeEffect(toonEffect);
+                FrameGenerationEffect frameGenerationEffect = renderer.effectComposer.getEffect(FrameGenerationEffect.class);
+                if (frameGenerationEffect != null) renderer.effectComposer.removeEffect(frameGenerationEffect);
+                if (activity.frameGenerationView != null) activity.frameGenerationView.setVisibility(View.GONE);
+            }
 
             activity.setGameFpsLimit(getSelectedFpsLimit());
             activity.setFramePacingEnabled(cbEnableFramePacing.isChecked());
+            renderer.setNativeMode(nativeRendering);
+            preferences.edit().putBoolean("native_rendering_enabled", nativeRendering).apply();
             saveProfile(sProfile);
         });
 
-        Button resetButton = findViewById(R.id.BTReset);
-        resetButton.setVisibility(View.VISIBLE);
-        resetButton.setOnClickListener((v) -> resetSettings());
+        setResetVisible(true);
+        setResetCallback(() -> resetSettings());
     }
 
     private void initFpsLimitSpinner() {
         java.util.List<String> items = java.util.Arrays.asList(
             activity.getString(R.string.unlimited), "30", "60", "120");
-        sFpsLimit.setAdapter(new ArrayAdapter<>(activity, android.R.layout.simple_spinner_dropdown_item, items));
+        sFpsLimit.setAdapter(new ArrayAdapter<>(activity, R.layout.spinner_dropdown_item, items));
         sFpsLimit.setSelection(fpsToPosition(activity.getGameFpsLimit()), false);
         sFpsLimit.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
@@ -239,6 +276,8 @@ public class ScreenEffectDialog extends ContentDialog {
         updateToonControls();
         cbEnableFramePacing.setChecked(true);
         activity.setFramePacingEnabled(true);
+        cbEnableNativeRendering.setChecked(false);
+        updateNativeRenderingControls();
         if (sFpsLimit != null) sFpsLimit.setSelection(0);
         activity.setGameFpsLimit(0);
     }
@@ -253,6 +292,37 @@ public class ScreenEffectDialog extends ContentDialog {
         int visibility = cbEnableToonShader.isChecked() ? View.VISIBLE : View.GONE;
         sbToonIntensity.setVisibility(visibility);
         tvToonIntensity.setVisibility(visibility);
+    }
+
+    /**
+     * Native Rendering bypasses the GL effect chain entirely, so the
+     * post-processing controls are disabled (and cleared) while it is on.
+     */
+    private void updateNativeRenderingControls() {
+        boolean nativeOn = cbEnableNativeRendering.isChecked();
+        boolean effectsEnabled = !nativeOn;
+
+        cbEnableFXAA.setEnabled(effectsEnabled);
+        cbEnableCRTShader.setEnabled(effectsEnabled);
+        cbEnableHDR.setEnabled(effectsEnabled);
+        sbHDRIntensity.setEnabled(effectsEnabled);
+        cbEnableToonShader.setEnabled(effectsEnabled);
+        sbToonIntensity.setEnabled(effectsEnabled);
+        sbBrightness.setEnabled(effectsEnabled);
+        sbContrast.setEnabled(effectsEnabled);
+        sbGamma.setEnabled(effectsEnabled);
+
+        View frameGenerationButton = findViewById(R.id.BTFrameGeneration);
+        if (frameGenerationButton != null) frameGenerationButton.setEnabled(effectsEnabled);
+
+        tvNativeRenderingNote.setVisibility(nativeOn ? View.VISIBLE : View.GONE);
+
+        if (nativeOn) {
+            cbEnableFXAA.setChecked(false);
+            cbEnableCRTShader.setChecked(false);
+            cbEnableHDR.setChecked(false);
+            cbEnableToonShader.setChecked(false);
+        }
     }
 
     private void saveProfile(Spinner sProfile) {
@@ -273,6 +343,7 @@ public class ScreenEffectDialog extends ContentDialog {
             settings.put("toon_intensity", sbToonIntensity.getValue());
             settings.put("frame_pacing", cbEnableFramePacing.isChecked());
             settings.put("fps_limit", getSelectedFpsLimit());
+            settings.put("native_rendering", cbEnableNativeRendering.isChecked());
 
             for (String profile : oldProfiles) {
                 String name = profile.split(":")[0];
@@ -310,6 +381,8 @@ public class ScreenEffectDialog extends ContentDialog {
                     int fpsLimit = settings.getInt("fps_limit", 0);
                     if (sFpsLimit != null) sFpsLimit.setSelection(fpsToPosition(fpsLimit));
                     activity.setGameFpsLimit(fpsLimit);
+                    cbEnableNativeRendering.setChecked(settings.getBoolean("native_rendering", false));
+                    updateNativeRenderingControls();
                 }
                 break;
             }
@@ -355,7 +428,7 @@ public class ScreenEffectDialog extends ContentDialog {
             position++;
         }
 
-        sProfile.setAdapter(new ArrayAdapter<>(activity, android.R.layout.simple_spinner_dropdown_item, items));
+        sProfile.setAdapter(new ArrayAdapter<>(activity, R.layout.spinner_dropdown_item, items));
         sProfile.setSelection(selectedPosition);
     }
 
@@ -386,7 +459,7 @@ public class ScreenEffectDialog extends ContentDialog {
                 SharedPreferences prefs = getContext().getSharedPreferences("frame_generation", Context.MODE_PRIVATE);
                 int generationMode = prefs.getInt("mode_spinner_position", FrameGenerationEffect.GENERATION_MODE_BALANCED);
                 int fpsMultiplier = prefs.getInt("fps_multiplier", FrameGenerationEffect.FPS_MULTIPLIER_X2);
-                int apiMode = prefs.getInt("api_mode", FrameGenerationEffect.API_QUALCOMM);
+                int apiMode = prefs.getInt("api_mode", FrameGenerationEffect.API_DIS);
                 boolean usePostProcessing = prefs.getBoolean("use_post_processing", false);
                 boolean blendModeAuto = prefs.getBoolean("blend_mode_auto", true);
                 float motionScale = prefs.getFloat("motion_scale", FrameGenerationEffect.DEFAULT_MOTION_SCALE);

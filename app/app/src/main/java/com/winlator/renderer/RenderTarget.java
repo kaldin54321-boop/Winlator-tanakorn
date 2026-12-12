@@ -16,9 +16,10 @@ public class RenderTarget extends Texture {
     }
 
     public void allocateFramebuffer(int width, int height) {
-        if (framebuffer != 0) return;
+        if (framebuffer != 0 && allocatedGLGeneration == currentGLGeneration()) return;
         generateFramebuffer();
         generateTextureId();
+        allocatedGLGeneration = currentGLGeneration();
 
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, framebuffer);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);

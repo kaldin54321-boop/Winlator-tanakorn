@@ -7,28 +7,32 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.PorterDuff;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.StatFs;
 import android.view.MenuItem;
-import android.widget.ProgressBar;
-import android.widget.TextView;
 
 import androidx.annotation.IntRange;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
+import androidx.compose.ui.platform.ComposeView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.GravityCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.preference.PreferenceManager;
 
-import com.google.android.material.navigation.NavigationView;
 import com.winlator.container.ContainerManager;
 import com.winlator.contentdialog.AboutDialog;
 import com.winlator.contentdialog.SaveEditDialog;
@@ -36,20 +40,24 @@ import com.winlator.contentdialog.SaveSettingsDialog;
 import com.winlator.saves.Save;
 import com.winlator.saves.SaveManager;
 import com.winlator.socialhub.SocialHubFragment;
+import com.winlator.socialhub.SocialHubNotificationScheduler;
 import com.winlator.core.AppUtils;
 import com.winlator.core.Callback;
 import com.winlator.core.LocaleHelper;
 import com.winlator.core.PreloaderDialog;
-import com.winlator.core.StringUtils;
+import com.winlator.ui.AppDrawerHost;
+import com.winlator.ui.MainUiState;
+import com.winlator.ui.theme.AppThemeState;
 import com.winlator.xenvironment.RootFSInstaller;
 
-public class MainActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener {
+public class MainActivity extends AppCompatActivity {
     public static final boolean DEBUG_MODE = false; // FIXME change to false
     public static final @IntRange(from = 1, to = 19) byte CONTAINER_PATTERN_COMPRESSION_LEVEL = 9;
     public static final byte PERMISSION_WRITE_EXTERNAL_STORAGE_REQUEST_CODE = 1;
     public static final byte OPEN_FILE_REQUEST_CODE = 2;
     public static final byte EDIT_INPUT_CONTROLS_REQUEST_CODE = 3;
     public static final byte OPEN_DIRECTORY_REQUEST_CODE = 4;
+    public static final byte PERMISSION_POST_NOTIFICATIONS_REQUEST_CODE = 5;
     private DrawerLayout drawerLayout;
     public final PreloaderDialog preloaderDialog = new PreloaderDialog(this);
     private boolean editInputControls = false;
@@ -65,13 +73,13 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        AppThemeState.init(this);
         AppUtils.setActivityTheme(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.main_activity);
 
         drawerLayout = findViewById(R.id.DrawerLayout);
-        NavigationView navigationView = findViewById(R.id.NavigationView);
-        navigationView.setNavigationItemSelectedListener(this);
+        AppDrawerHost.setup((ComposeView)findViewById(R.id.ComposeDrawer), this);
         updateStorageFooter();
 
         setSupportActionBar(findViewById(R.id.Toolbar));
@@ -79,6 +87,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         actionBar.setDisplayHomeAsUpEnabled(true);
 
         preferences = PreferenceManager.getDefaultSharedPreferences(this);
+        SocialHubNotificationScheduler.schedule(this);
 
         saveManager = new SaveManager(this);
         containerManager = new ContainerManager(this);
@@ -88,8 +97,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         if (editInputControls) {
             selectedProfileId = intent.getIntExtra("selected_profile_id", 0);
             actionBar.setHomeAsUpIndicator(R.drawable.icon_action_bar_back);
-            onNavigationItemSelected(navigationView.getMenu().findItem(R.id.menu_item_input_controls));
-            navigationView.setCheckedItem(R.id.menu_item_input_controls);
+            selectDrawerMenuItem(R.id.menu_item_input_controls);
         }
         else {
             boolean showShortcutsFirst = preferences.getBoolean("show_shortcuts_first", false);
@@ -104,13 +112,35 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 showStartupWizard();
                 return;
             }
-            onNavigationItemSelected(navigationView.getMenu().findItem(menuItemId));
-            navigationView.setCheckedItem(menuItemId);
+            selectDrawerMenuItem(menuItemId);
             if (!requestAppPermissions()) RootFSInstaller.installIfNeeded(this);
 
             if (hasFileManagerDeepLink) {
                 showFragment(new ContainerFileManagerFragment(containerId, startPath));
             }
+        }
+        requestNotificationPermissionIfNeeded();
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33
+            && !preferences.getBoolean(StartupWizardFragment.PREF_NOTIFICATION_PERMISSION_REQUESTED, false)
+            && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            preferences.edit().putBoolean(StartupWizardFragment.PREF_NOTIFICATION_PERMISSION_REQUESTED, true).apply();
+            com.winlator.socialhub.SocialHubNotificationChecker.ensureChannels(this);
+            ActivityCompat.requestPermissions(this,
+                new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                PERMISSION_POST_NOTIFICATIONS_REQUEST_CODE);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent.hasExtra("socialhub_tab")) {
+            showFragment(SocialHubFragment.forTab(intent.getIntExtra("socialhub_tab", SocialHubFragment.TAB_NEWS)));
+            MainUiState.setSelectedMenu(R.id.menu_item_social_hub);
         }
     }
 
@@ -157,9 +187,14 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        if ((newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE ||
-            newConfig.orientation == Configuration.ORIENTATION_PORTRAIT) && currentFragment instanceof BaseFileManagerFragment) {
-            ((BaseFileManagerFragment)currentFragment).onOrientationChanged();
+        if (newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+            newConfig.orientation == Configuration.ORIENTATION_PORTRAIT) {
+            if (currentFragment instanceof ContainerFileManagerFragment) {
+                ((ContainerFileManagerFragment)currentFragment).onOrientationChanged();
+            }
+            else if (currentFragment instanceof ShortcutsFragment) {
+                ((ShortcutsFragment)currentFragment).onOrientationChanged();
+            }
         }
     }
 
@@ -182,16 +217,19 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             if (currentFragment instanceof SocialHubFragment) {
                 if (((SocialHubFragment)currentFragment).onBackPressed()) return;
             }
-            if (currentFragment instanceof BaseFileManagerFragment) {
-                BaseFileManagerFragment fileManagerFragment = (BaseFileManagerFragment)currentFragment;
+            if (currentFragment instanceof ContainerFileManagerFragment) {
+                ContainerFileManagerFragment fileManagerFragment = (ContainerFileManagerFragment)currentFragment;
                 if (fileManagerFragment.onBackPressed()) return;
+            }
+            else if (currentFragment instanceof ShortcutsFragment) {
+                if (((ShortcutsFragment)currentFragment).onBackPressed()) return;
             }
             else if (currentFragment instanceof ContainersFragment) {
                 finish();
             }
         }
 
-        showFragment(new ContainersFragment());
+        selectDrawerMenuItem(R.id.menu_item_containers);
     }
 
     public void setOpenFileCallback(Callback<Uri> openFileCallback) {
@@ -227,15 +265,23 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             // Let SavesFragment handle the import intent
             return false;
         }
+        else if (itemId == android.R.id.home && currentFragment instanceof StartupWizardFragment
+                 && getSupportFragmentManager().getBackStackEntryCount() > 0) {
+            getSupportFragmentManager().popBackStack();
+            return true;
+        }
         else {
             if (editInputControls) {
                 setResult(RESULT_OK);
                 finish();
             }
             else {
-                if (currentFragment instanceof BaseFileManagerFragment) {
-                    BaseFileManagerFragment fileManagerFragment = (BaseFileManagerFragment)currentFragment;
+                if (currentFragment instanceof ContainerFileManagerFragment) {
+                    ContainerFileManagerFragment fileManagerFragment = (ContainerFileManagerFragment)currentFragment;
                     if (fileManagerFragment.onOptionsMenuClicked()) return true;
+                }
+                else if (currentFragment instanceof ShortcutsFragment) {
+                    if (((ShortcutsFragment)currentFragment).onOptionsMenuClicked()) return true;
                 }
                 drawerLayout.openDrawer(GravityCompat.START);
             }
@@ -243,14 +289,14 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         }
     }
 
-    @Override
-    public boolean onNavigationItemSelected(@NonNull MenuItem item) {
+    /** Called by the Compose drawer and by Java callers that need to switch screens. */
+    public void selectDrawerMenuItem(int itemId) {
         FragmentManager fragmentManager = getSupportFragmentManager();
         if (fragmentManager.getBackStackEntryCount() > 0) {
             fragmentManager.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
         }
 
-        switch (item.getItemId()) {
+        switch (itemId) {
             case R.id.menu_item_shortcuts:
                 preferences.edit().putBoolean("show_shortcuts_first", true).apply();
                 showFragment(new ShortcutsFragment());
@@ -262,6 +308,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 preferences.edit().putBoolean("show_shortcuts_first", false).apply();
                 showFragment(new ContainersFragment());
                 break;
+            case R.id.menu_item_contents:
+                showFragment(new ContentsManagerFragment());
+                break;
             case R.id.menu_item_input_controls:
                 showFragment(new InputControlsFragment(selectedProfileId));
                 break;
@@ -271,6 +320,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             case R.id.menu_item_box64_rc:
                 showFragment(new Box64RCFragment());
                 break;
+            case R.id.menu_item_appearance:
+                showFragment(new AppearanceFragment());
+                break;
             case R.id.menu_item_settings:
                 showFragment(new SettingsFragment());
                 break;
@@ -278,13 +330,25 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 showFragment(new DeviceFragment());
                 break;
             case R.id.menu_item_social_hub:
-                showFragment(new SocialHubFragment());
+                int socialHubTab = getIntent().getIntExtra("socialhub_tab", -1);
+                getIntent().removeExtra("socialhub_tab");
+                showFragment(socialHubTab >= 0 ? SocialHubFragment.forTab(socialHubTab) : new SocialHubFragment());
                 break;
             case R.id.menu_item_about:
-                (new AboutDialog(this)).show();
-                break;
+                showAboutDialog();
+                return;
         }
-        return true;
+        MainUiState.setSelectedMenu(itemId);
+    }
+
+    /** Backwards-compatible bridge used by legacy fragments. */
+    public void navigateToMenuItem(int itemId) {
+        selectDrawerMenuItem(itemId);
+    }
+
+    public void showAboutDialog() {
+        if (drawerLayout != null) drawerLayout.closeDrawer(GravityCompat.START);
+        (new AboutDialog(this)).show();
     }
 
     public void showFragment(Fragment fragment) {
@@ -305,10 +369,6 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
     private void updateStorageFooter() {
         try {
-            TextView tvStorageInfo = findViewById(R.id.TVStorageInfo);
-            ProgressBar pbStorage = findViewById(R.id.PBStorage);
-            if (tvStorageInfo == null || pbStorage == null) return;
-
             StatFs stat = new StatFs(Environment.getDataDirectory().getPath());
             long blockSize = stat.getBlockSizeLong();
             long totalBlocks = stat.getBlockCountLong();
@@ -316,10 +376,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             long totalBytes = totalBlocks * blockSize;
             long availableBytes = availableBlocks * blockSize;
             long usedBytes = totalBytes - availableBytes;
-            int usedPercent = totalBytes > 0 ? (int)((usedBytes * 100) / totalBytes) : 0;
-
-            tvStorageInfo.setText("(" + usedPercent + "%) " + StringUtils.formatBytes(usedBytes) + " / " + StringUtils.formatBytes(totalBytes));
-            pbStorage.setProgress(usedPercent);
+            MainUiState.setStorage(usedBytes, totalBytes);
         }
         catch (Exception e) {}
     }
@@ -353,18 +410,39 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     }
 
     private void showStartupWizard() {
+        MainUiState.setWizardActive(true);
         drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+        applyWizardChrome();
+        Fragment restored = getSupportFragmentManager().findFragmentById(R.id.FLFragmentContainer);
+        showFragment(restored instanceof StartupWizardFragment ? restored : new StartupWizardFragment());
+    }
+
+    public void applyWizardChrome() {
         ActionBar actionBar = getSupportActionBar();
         if (actionBar != null) {
             actionBar.setDisplayHomeAsUpEnabled(false);
             actionBar.hide();
         }
-        Fragment restored = getSupportFragmentManager().findFragmentById(R.id.FLFragmentContainer);
-        showFragment(restored instanceof StartupWizardFragment ? restored : new StartupWizardFragment());
+    }
+
+    /** Opens the contents hub from inside the wizard without finishing it. */
+    public void openContentsManagerFromWizard() {
+        ActionBar actionBar = getSupportActionBar();
+        if (actionBar != null) {
+            actionBar.show();
+            actionBar.setDisplayHomeAsUpEnabled(true);
+            actionBar.setHomeAsUpIndicator(R.drawable.icon_action_bar_back);
+        }
+        refreshToolbarTheme();
+        getSupportFragmentManager().beginTransaction()
+            .replace(R.id.FLFragmentContainer, new ContentsManagerFragment())
+            .addToBackStack(null)
+            .commit();
     }
 
     public void finishWizard() {
         StartupWizardFragment.markWizardCompleted(this);
+        MainUiState.setWizardActive(false);
         drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED);
         ActionBar actionBar = getSupportActionBar();
         if (actionBar != null) {
@@ -372,8 +450,49 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             actionBar.setDisplayHomeAsUpEnabled(true);
             actionBar.setHomeAsUpIndicator(R.drawable.icon_action_bar_menu);
         }
-        NavigationView navigationView = findViewById(R.id.NavigationView);
-        navigationView.setCheckedItem(R.id.menu_item_containers);
-        onNavigationItemSelected(navigationView.getMenu().findItem(R.id.menu_item_containers));
+        refreshToolbarTheme();
+        selectDrawerMenuItem(R.id.menu_item_containers);
+    }
+
+    private int shellBackgroundColor = 0;
+    private int shellForegroundColor = 0;
+    private int shellWindowColor = 0;
+
+    /** Applies the Compose colour scheme to the legacy AppCompat toolbar and window chrome. */
+    public void applyShellTheme(int backgroundColor, int foregroundColor, int windowBackgroundColor) {
+        shellBackgroundColor = backgroundColor;
+        shellForegroundColor = foregroundColor;
+        shellWindowColor = windowBackgroundColor;
+        Toolbar toolbar = findViewById(R.id.Toolbar);
+        if (toolbar == null) return;
+
+        toolbar.setBackgroundColor(backgroundColor);
+        toolbar.setTitleTextColor(foregroundColor);
+        toolbar.setSubtitleTextColor(foregroundColor);
+        tintToolbarDrawable(toolbar.getNavigationIcon(), foregroundColor, toolbar::setNavigationIcon);
+        tintToolbarDrawable(toolbar.getOverflowIcon(), foregroundColor, toolbar::setOverflowIcon);
+
+        if (drawerLayout != null) drawerLayout.setBackgroundColor(windowBackgroundColor);
+
+        getWindow().setStatusBarColor(backgroundColor);
+        getWindow().setNavigationBarColor(backgroundColor);
+        boolean lightBackground = Color.luminance(backgroundColor) > 0.5f;
+        WindowInsetsControllerCompat controller =
+            new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
+        controller.setAppearanceLightStatusBars(lightBackground);
+        controller.setAppearanceLightNavigationBars(lightBackground);
+    }
+
+    private void refreshToolbarTheme() {
+        if (shellBackgroundColor != 0) {
+            applyShellTheme(shellBackgroundColor, shellForegroundColor, shellWindowColor);
+        }
+    }
+
+    private static void tintToolbarDrawable(Drawable drawable, int color, java.util.function.Consumer<Drawable> setter) {
+        if (drawable == null) return;
+        Drawable tinted = drawable.mutate();
+        tinted.setColorFilter(color, PorterDuff.Mode.SRC_IN);
+        setter.accept(tinted);
     }
 }

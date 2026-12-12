@@ -24,9 +24,8 @@ public class ProcessInfo {
     }
 
     public String getCPUList() {
-        int numProcessors = Runtime.getRuntime().availableProcessors();
         ArrayList<String> cpuList = new ArrayList<>();
-        for (byte i = 0; i < numProcessors; i++) {
+        for (int i = 0; i < 32; i++) {
             if ((affinityMask & (1 << i)) != 0) cpuList.add(String.valueOf(i));
         }
         return String.join(",", cpuList.toArray(new String[0]));

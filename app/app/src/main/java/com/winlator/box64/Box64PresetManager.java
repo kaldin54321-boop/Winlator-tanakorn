@@ -187,7 +187,7 @@ public abstract class Box64PresetManager {
     private static Iterable<String[]> customPresetsIterator(Context context) {
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
         final String customPresetsStr = preferences.getString("box64_custom_presets", "");
-        final String[] customPresets = customPresetsStr.split(",");
+        final String[] customPresets = customPresetsStr.split(",", -1);
         final int[] index = {0};
         return () -> new Iterator<String[]>() {
             @Override
@@ -197,7 +197,7 @@ public abstract class Box64PresetManager {
 
             @Override
             public String[] next() {
-                return customPresets[index[0]++].split("\\|");
+                return customPresets[index[0]++].split("\\|", -1);
             }
         };
     }
@@ -216,9 +216,9 @@ public abstract class Box64PresetManager {
         String customPresetsStr = preferences.getString(key, "");
 
         if (id != null) {
-            String[] customPresets = customPresetsStr.split(",");
+            String[] customPresets = customPresetsStr.split(",", -1);
             for (int i = 0; i < customPresets.length; i++) {
-                String[] preset = customPresets[i].split("\\|");
+                String[] preset = customPresets[i].split("\\|", -1);
                 if (preset[0].equals(id)) {
                     customPresets[i] = id+"|"+name+"|"+envVars.toString();
                     break;
@@ -231,6 +231,20 @@ public abstract class Box64PresetManager {
             customPresetsStr += (!customPresetsStr.isEmpty() ? "," : "")+preset;
         }
         preferences.edit().putString(key, customPresetsStr).apply();
+    }
+
+    public static String importPreset(Context context, String name, EnvVars envVars) {
+        String cleanName = name != null ? name.replaceAll("[,\\|\\r\\n\\t]+", "").trim() : "";
+        if (cleanName.isEmpty()) cleanName = "Community preset";
+        if (cleanName.length() > 80) cleanName = cleanName.substring(0, 80);
+        for (String[] preset : customPresetsIterator(context)) {
+            if (preset.length > 2 && preset[1].equals(cleanName) && preset[2].equals(envVars.toString())) return preset[0];
+        }
+        editPreset(context, null, cleanName, envVars);
+        for (String[] preset : customPresetsIterator(context)) {
+            if (preset.length > 2 && preset[1].equals(cleanName) && preset[2].equals(envVars.toString())) return preset[0];
+        }
+        return Box64Preset.DEFAULT;
     }
 
     public static void duplicatePreset(Context context, String id) {
@@ -266,9 +280,9 @@ public abstract class Box64PresetManager {
         String oldCustomPresetsStr = preferences.getString(key, "");
         String newCustomPresetsStr = "";
 
-        String[] customPresets = oldCustomPresetsStr.split(",");
+        String[] customPresets = oldCustomPresetsStr.split(",", -1);
         for (int i = 0; i < customPresets.length; i++) {
-            String[] preset = customPresets[i].split("\\|");
+            String[] preset = customPresets[i].split("\\|", -1);
             if (!preset[0].equals(id)) newCustomPresetsStr += (!newCustomPresetsStr.isEmpty() ? "," : "")+customPresets[i];
         }
 
@@ -287,7 +301,7 @@ public abstract class Box64PresetManager {
             }
         }
 
-        spinner.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, presets));
+        spinner.setAdapter(new ArrayAdapter<>(context, R.layout.spinner_dropdown_item, presets));
         spinner.setSelection(selectedPosition);
     }
 

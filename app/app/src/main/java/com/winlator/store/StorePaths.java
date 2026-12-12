@@ -32,6 +32,7 @@ import java.util.Map;
  *   &lt;filesDir&gt;/rootfs/gog_games/
  *   &lt;filesDir&gt;/rootfs/epic_games/
  *   &lt;filesDir&gt;/rootfs/Amazon/
+ *   &lt;filesDir&gt;/rootfs/xbox_games/
  * </pre>
  *
  * <p>Installs from older builds may still sit under {@code filesDir/imagefs/...} with
@@ -48,8 +49,9 @@ public final class StorePaths {
     public static final String GOG_DIR    = "gog_games";
     public static final String EPIC_DIR   = "epic_games";
     public static final String AMAZON_DIR = "Amazon";
+    public static final String XBOX_DIR   = "xbox_games";
 
-    private static final String[] ALL_DIRS = {STEAM_DIR, GOG_DIR, EPIC_DIR, AMAZON_DIR};
+    private static final String[] ALL_DIRS = {STEAM_DIR, GOG_DIR, EPIC_DIR, AMAZON_DIR, XBOX_DIR};
     private static final String[] PREFS_FILES = {"bh_gog_prefs", "bh_epic_prefs", "bh_amazon_prefs"};
 
     private StorePaths() {}

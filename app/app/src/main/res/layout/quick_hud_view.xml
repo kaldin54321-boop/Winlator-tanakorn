@@ -38,6 +38,16 @@
             android:scaleType="centerInside" />
 
         <ImageButton
+            android:id="@+id/IBMusic"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="8dp"
+            android:background="?selectableItemBackgroundBorderless"
+            android:src="@drawable/icon_music"
+            android:contentDescription="@string/music_player"
+            android:scaleType="centerInside" />
+
+        <ImageButton
             android:id="@+id/IBExit"
             android:layout_width="40dp"
             android:layout_height="40dp"

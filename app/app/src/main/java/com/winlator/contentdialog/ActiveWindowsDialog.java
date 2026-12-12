@@ -3,7 +3,6 @@ package com.winlator.contentdialog;
 import android.graphics.Bitmap;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -31,10 +30,8 @@ public class ActiveWindowsDialog extends ContentDialog {
         setTitle(R.string.active_windows);
         setIcon(R.drawable.icon_active_windows);
 
-        Button showDesktopButton = findViewById(R.id.BTCancel);
-        showDesktopButton.setVisibility(View.VISIBLE);
-        showDesktopButton.setText(R.string.show_desktop);
-        showDesktopButton.setOnClickListener((v) -> {
+        setCancelText(R.string.show_desktop);
+        setOnCancelClickListener(() -> {
             activity.getWinHandler().showDesktop();
             dismiss();
         });

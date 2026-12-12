@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Theme-aware replacement for the legacy light 9-patch combo_box (invisible themed text on light PNG in dark app theme). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="10dp" />
+            <solid android:color="?attr/colorPrimarySurface" />
+            <stroke
+                android:width="1dp"
+                android:color="?attr/colorPrimaryVariant" />
+        </shape>
+    </item>
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="10dp" />
+            <solid android:color="?attr/colorSecondarySurface" />
+            <stroke
+                android:width="2dp"
+                android:color="?attr/colorAccent" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="10dp" />
+            <solid android:color="?attr/colorSecondarySurface" />
+            <stroke
+                android:width="1dp"
+                android:color="?attr/colorPrimaryVariant" />
+        </shape>
+    </item>
+</selector>

@@ -21,7 +21,8 @@ public final class NetUtils {
     public static final String NEWS_LIST_URL_FALLBACK = NEWS_BASE_URL_FALLBACK + "/news";
     public static final String FORUM_API_BASE = NEWS_BASE_URL + "/api";
     public static final String FORUM_API_BASE_FALLBACK = NEWS_BASE_URL_FALLBACK + "/api";
-    public static final String YT_CHANNEL_URL = "https://www.youtube.com/@TechTanakornOfficialTH";
+    public static final String GAME_CONFIG_API_BASE = "https://winlator-frost-game-configs.tanakorn-website.workers.dev";
+    public static final String YT_CHANNEL_URL = "https://www.youtube.com/@frostappsandgames";
     public static final String YT_VIDEOS_URL = YT_CHANNEL_URL + "/videos";
 
     public static final String OFFLINE_TEXT = "No Internet connection. Please connect to the Internet to view the contents";
@@ -46,6 +47,10 @@ public final class NetUtils {
             connection.setConnectTimeout(timeoutMs);
             connection.setReadTimeout(timeoutMs);
             connection.setInstanceFollowRedirects(true);
+            // Swipe-to-refresh must always see the latest server state: never
+            // serve the forum list from any cache (device or CDN/proxy).
+            connection.setUseCaches(false);
+            connection.setRequestProperty("Cache-Control", "no-cache");
             // A desktop browser UA + consent cookie is required: YouTube rejects
             // default Java UAs and may serve a consent wall to mobile/shell clients.
             // The /videos page must contain ytInitialData with lockupViewModel items.

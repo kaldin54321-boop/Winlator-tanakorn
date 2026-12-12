@@ -15,6 +15,9 @@ import androidx.annotation.NonNull;
 import com.winlator.R;
 import com.winlator.contentdialog.ContentDialog;
 import com.winlator.core.AppUtils;
+import com.winlator.ui.ModernLegacyButtons;
+import com.winlator.ui.ModernSpinner;
+import com.winlator.ui.theme.AppThemeState;
 import com.winlator.core.ArrayUtils;
 import com.winlator.core.EnvVars;
 import com.winlator.core.FileUtils;
@@ -34,6 +37,7 @@ public class Box64EditPresetDialog extends ContentDialog {
 
     public Box64EditPresetDialog(@NonNull Context context, String presetId) {
         super(context, R.layout.box64_edit_preset_dialog);
+        AppThemeState.init(context.getApplicationContext());
         this.context = context;
         preset = presetId != null ? Box64PresetManager.getPreset(context, presetId) : null;
         readonly = preset != null && !preset.isCustom();
@@ -90,11 +94,14 @@ public class Box64EditPresetDialog extends ContentDialog {
                 JSONObject item = data.getJSONObject(i);
                 final String name = item.getString("name");
                 View child = inflater.inflate(R.layout.box64_env_var_list_item, parent, false);
-                ((TextView)child.findViewById(R.id.TextView)).setText(name);
+                TextView nameView = child.findViewById(R.id.TextView);
+                nameView.setText(name);
+                nameView.setTextColor(AppThemeState.getCurrentOnSurfaceArgb());
 
                 child.findViewById(R.id.BTHelp).setOnClickListener((v) -> {
                     String suffix = name.replace("BOX64_", "").toLowerCase(Locale.ENGLISH);
                     String value = StringUtils.getString(context, "box64_env_var_help__"+suffix);
+                    if (value == null || value.isEmpty()) value = context.getString(R.string.box64_env_var_no_help);
                     AppUtils.showHelpBox(context, v, value);
                 });
 
@@ -104,16 +111,19 @@ public class Box64EditPresetDialog extends ContentDialog {
                 String value = envVars != null && envVars.has(name) ? envVars.get(name) : item.getString("defaultValue");
 
                 if (item.optBoolean("toggleSwitch", false)) {
+                    toggleButton.setBackground(ModernLegacyButtons.createToggleBackground(
+                        context.getResources().getDisplayMetrics().density, 52, 28));
                     toggleButton.setVisibility(View.VISIBLE);
                     toggleButton.setEnabled(!readonly);
                     toggleButton.setChecked(value.equals("1"));
                     if (readonly) toggleButton.setAlpha(0.5f);
                 }
                 else {
+                    spinner.setAdapter(new ArrayAdapter<>(context, R.layout.spinner_dropdown_item, values));
+                    AppUtils.setSpinnerSelectionFromValue(spinner, value);
+                    ModernSpinner.style(spinner);
                     spinner.setVisibility(View.VISIBLE);
                     spinner.setEnabled(!readonly);
-                    spinner.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, values));
-                    AppUtils.setSpinnerSelectionFromValue(spinner, value);
                 }
 
                 parent.addView(child);

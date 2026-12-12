@@ -4,6 +4,9 @@ import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.drawable.ClipDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,6 +19,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import com.winlator.R;
+import com.winlator.ui.theme.AppThemeState;
 
 /**
  * GameHub-style launching overlay.
@@ -58,6 +62,7 @@ public class GameHubLoadingView extends FrameLayout {
         gameIconView = findViewById(R.id.IVGameHubIcon);
         statusView = findViewById(R.id.TVGameHubStatus);
         progressBar = findViewById(R.id.PBGameHubProgress);
+        if (progressBar != null) progressBar.setProgressDrawable(createThemedProgressDrawable(context));
         controllerPill = findViewById(R.id.PillGameHubController);
         controllerNameView = findViewById(R.id.TVGameHubControllerName);
         this.controllerName = controllerName != null && !controllerName.isEmpty() ? controllerName : null;
@@ -67,6 +72,28 @@ public class GameHubLoadingView extends FrameLayout {
         if (controllerNameView != null && this.controllerName != null) {
             controllerNameView.setText(this.controllerName);
         }
+    }
+
+    /** Progress bar recoloured from the live app theme snapshot. */
+    private static LayerDrawable createThemedProgressDrawable(Context context) {
+        AppThemeState.init(context.getApplicationContext());
+        float density = context.getResources().getDisplayMetrics().density;
+
+        GradientDrawable track = new GradientDrawable();
+        track.setShape(GradientDrawable.RECTANGLE);
+        track.setCornerRadius(4 * density);
+        track.setColor(AppThemeState.getCurrentSurfaceVariantArgb());
+
+        GradientDrawable fill = new GradientDrawable();
+        fill.setShape(GradientDrawable.RECTANGLE);
+        fill.setCornerRadius(4 * density);
+        fill.setColor(AppThemeState.getCurrentAccentArgb());
+
+        ClipDrawable clippedFill = new ClipDrawable(fill, android.view.Gravity.LEFT, ClipDrawable.HORIZONTAL);
+        LayerDrawable layerList = new LayerDrawable(new android.graphics.drawable.Drawable[]{track, clippedFill});
+        layerList.setId(0, android.R.id.background);
+        layerList.setId(1, android.R.id.progress);
+        return layerList;
     }
 
     public void setGameIcon(Bitmap icon) {

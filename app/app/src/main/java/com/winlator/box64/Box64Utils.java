@@ -35,31 +35,56 @@ public abstract class Box64Utils {
     }
 
     /**
-     * Wine-version guard for the Box64 binary a session will run.
-     * Wine 11.x loaders crash the bundled box64 0.4.4 deterministically
-     * (SIGSEGV in box64's own setbuf wrapper during loader startup, before
-     * Wine prints anything), so such a container can only bounce straight
-     * back to the main menu. When the resolved version is 0.4.4 and the
-     * container's Wine major version is 11+, transparently use the bundled
-     * 0.4.0 instead (requires the box64-0.4.0.tzst asset, per the 1:1
-     * version-to-asset rule in GeneralComponents) so the container boots.
-     * Every other combination is returned untouched.
+     * Minimum Box64 build that handles Wine 11's 64KiB allocation
+     * granularity. 0.4.5 retries a Wine mmap whose result is not 64KiB
+     * aligned; earlier builds return such an address, Wine 11 then calls
+     * set_mem_area_state() with an unaligned size and aborts on
+     * {@code Assertion '!(size & granularity_mask)' failed}.
+     */
+    public static final String MIN_BOX64_FOR_WINE11 = "0.4.5";
+
+    /**
+     * Resolves the Box64 version a session will actually run. Wine 11.x
+     * needs 0.4.5 or newer; older per-container/global selections are
+     * transparently upgraded for such sessions. Wine 10.x and older keep
+     * the requested version untouched.
      *
-     * @param requestedVersion the Box64 version the session resolved
-     *     (shortcut override -&gt; container -&gt; global), any label form.
-     * @param wineMajorVersion the container Wine's major version
-     *     (see WineInstaller.wineMajorVersion), or -1 when unknown.
-     * @return the normalized version to actually install and run.
+     * @param requestedVersion the resolved Box64 version, any label form.
+     * @param wineMajorVersion the container Wine's major version, or -1.
+     * @return the normalized version to install and run.
      */
     public static String resolveWineCompatibleBox64Version(String requestedVersion, int wineMajorVersion) {
         String requested = normalizeBox64Version(requestedVersion);
         if (requested.isEmpty()) requested = com.winlator.core.DefaultVersion.BOX64;
-        if (wineMajorVersion >= 11 && requested.equals("0.4.4")) {
-            android.util.Log.w("WinlatorBox64", "Box64 0.4.4 crashes Wine " + wineMajorVersion
-                + " loaders at startup; falling back to 0.4.0 for this session");
-            return "0.4.0";
+        if (wineMajorVersion >= 11 && compareBox64Versions(requested, MIN_BOX64_FOR_WINE11) < 0) {
+            android.util.Log.w("WinlatorBox64", "Box64 " + requested + " predates the Wine 11 memory-granularity fix; using "
+                + MIN_BOX64_FOR_WINE11 + " for this session");
+            return MIN_BOX64_FOR_WINE11;
         }
         return requested;
+    }
+
+    private static int compareBox64Versions(String a, String b) {
+        int[] va = parse(a);
+        int[] vb = parse(b);
+        for (int i = 0; i < 3; i++) {
+            if (va[i] != vb[i]) return Integer.compare(va[i], vb[i]);
+        }
+        return 0;
+    }
+
+    private static int[] parse(String version) {
+        int[] out = {0, 0, 0};
+        String norm = normalizeBox64Version(version);
+        if (norm.isEmpty()) return out;
+        String[] parts = norm.split("\\.");
+        for (int i = 0; i < Math.min(3, parts.length); i++) {
+            try {
+                out[i] = Integer.parseInt(parts[i]);
+            }
+            catch (NumberFormatException ignored) {}
+        }
+        return out;
     }
 
     public static String extractBinVersion(Context context) {

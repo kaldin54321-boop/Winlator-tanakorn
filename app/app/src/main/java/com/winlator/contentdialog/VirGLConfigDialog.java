@@ -36,10 +36,7 @@ public class VirGLConfigDialog extends ContentDialog {
         cbDisableTextureSRGBDecode.setChecked(config.getBoolean("disableTextureSRGBdecode", true));
 
         String driverVersion = config.get("version");
-        android.view.View toolbox = findViewById(R.id.VirGLToolbox);
-        GeneralComponents.initViews(GeneralComponents.Type.VIRGL, toolbox, sDriverVersion, driverVersion, DefaultVersion.VIRGL);
-        // VirGL builds ship inside the app; no import/delete supported.
-        if (toolbox != null) toolbox.setVisibility(View.GONE);
+        GeneralComponents.loadSpinner(GeneralComponents.Type.VIRGL, sDriverVersion, driverVersion, DefaultVersion.VIRGL);
 
         setOnConfirmCallback(() -> {
             KeyValueSet newConfig = new KeyValueSet();

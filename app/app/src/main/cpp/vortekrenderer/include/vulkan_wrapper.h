@@ -5,6 +5,13 @@
 
 #include "vortek.h"
 
+// VkIcdGetInstanceProcAddr-style entrypoint. Some host drivers (the
+// FristOneRR wrapper, for one) are real ICDs and only export vk_icd* symbols;
+// Vortek then reaches every entrypoint through this bridge.
+typedef PFN_vkVoidFunction (VKAPI_PTR *PFN_vkIcdGetInstanceProcAddr)(VkInstance instance, const char* pName);
+extern PFN_vkIcdGetInstanceProcAddr vortekIcdGetInstanceProcAddr;
+PFN_vkVoidFunction VKAPI_CALL vortekIcdGetInstanceProcAddrShim(VkInstance instance, const char* pName);
+
 typedef struct VulkanWrapper {
     PFN_vkGetDeviceProcAddr vkGetDeviceProcAddr;
     PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr;
@@ -301,6 +308,20 @@ static inline void initVulkanWrapper(VulkanWrapper* vulkanWrapper, void* libvulk
     vulkanWrapper->vkEnumerateInstanceExtensionProperties = dlsym(libvulkan, "vkEnumerateInstanceExtensionProperties");
     vulkanWrapper->vkGetInstanceProcAddr = dlsym(libvulkan, "vkGetInstanceProcAddr");
     vulkanWrapper->vkGetDeviceProcAddr = dlsym(libvulkan, "vkGetDeviceProcAddr");
+
+    if (!vulkanWrapper->vkCreateInstance || !vulkanWrapper->vkGetInstanceProcAddr) {
+        vortekIcdGetInstanceProcAddr = (PFN_vkIcdGetInstanceProcAddr)dlsym(libvulkan, "vk_icdGetInstanceProcAddr");
+        if (vortekIcdGetInstanceProcAddr) {
+            if (!vulkanWrapper->vkCreateInstance)
+                vulkanWrapper->vkCreateInstance = (PFN_vkCreateInstance)vortekIcdGetInstanceProcAddr(NULL, "vkCreateInstance");
+            if (!vulkanWrapper->vkEnumerateInstanceVersion)
+                vulkanWrapper->vkEnumerateInstanceVersion = (PFN_vkEnumerateInstanceVersion)vortekIcdGetInstanceProcAddr(NULL, "vkEnumerateInstanceVersion");
+            if (!vulkanWrapper->vkEnumerateInstanceExtensionProperties)
+                vulkanWrapper->vkEnumerateInstanceExtensionProperties = (PFN_vkEnumerateInstanceExtensionProperties)vortekIcdGetInstanceProcAddr(NULL, "vkEnumerateInstanceExtensionProperties");
+            if (!vulkanWrapper->vkGetInstanceProcAddr)
+                vulkanWrapper->vkGetInstanceProcAddr = vortekIcdGetInstanceProcAddrShim;
+        }
+    }
 }
 
 static inline void loadVulkanInstanceFuncs(VulkanWrapper* vulkanWrapper, VkInstance instance) {

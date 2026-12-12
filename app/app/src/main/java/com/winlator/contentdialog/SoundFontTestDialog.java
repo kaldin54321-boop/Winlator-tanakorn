@@ -37,7 +37,7 @@ public class SoundFontTestDialog extends ContentDialog {
             public void onNothingSelected(AdapterView<?> adapterView) {}
         });
 
-        sInstrument.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, MIDIHandler.getInstrumentNames()));
+        sInstrument.setAdapter(new ArrayAdapter<>(context, R.layout.spinner_dropdown_item, MIDIHandler.getInstrumentNames()));
         sInstrument.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> adapterView, View view, int position, long id) {
@@ -61,6 +61,6 @@ public class SoundFontTestDialog extends ContentDialog {
             }
         });
 
-        findViewById(R.id.LLBottomBar).setVisibility(View.GONE);
+        setBottomBarVisible(false);
     }
 }

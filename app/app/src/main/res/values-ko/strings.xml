@@ -23,6 +23,10 @@
     <string name="toggle_fullscreen">전체 화면 전환</string>
     <string name="exit">종료</string>
     <string name="no_control_element_selected">선택된 제어 요소가 없습니다</string>
+    <string name="no_controller_changes_detected">컨트롤러 변경 사항이 감지되지 않았습니다</string>
+    <string name="undo">실행 취소</string>
+    <string name="redo">다시 실행</string>
+    <string name="reset_controller">컨트롤러 초기화</string>
     <string name="scale">크기</string>
     <string name="shape">모양</string>
     <string name="type">유형</string>
@@ -226,43 +230,62 @@
         <i><b>CNC DDraw</b></i>는 고전 게임과의 호환성을 위한 DirectDraw 구현입니다.
     ]]></string>
     <string name="box64_env_var_help__dynarec_safeflags"><![CDATA[
-        CALL/RET 옵코드의 플래그 처리<br /><br />
-        <b>0</b> : 플래그가 필요 없는 것처럼 처리 (빠름, 불안정)<br />
-        <b>1</b> : 대부분의 RET는 플래그 필요, 대부분의 CALL은 필요 없음<br />
-        <b>2</b> : 모든 CALL/RET에 플래그 필요 (느림)
+        CALL/RET opcode 및 기타 엣지 케이스에서 플래그 처리.<br /><br /><b>0</b> : CALL/RET가 플래그가 전혀 필요하지 않은 것처럼 취급합니다. 가장 빠르지만 콜/리턴 직후 플래그를 읽는 프로그램을 중단시킬 수 있습니다.<br /><b>1</b> : 대부분의 RET는 여전히 플래그가 필요하고 대부분의 CALL은 필요하지 않습니다. 균형 잡힌 기본값.<br /><b>2</b> : 모든 CALL/RET에 플래그가 필요하고 모든 엣지 케이스가 처리됩니다. 가장 느리고 가장 안전한 호환성.
     ]]></string>
-    <string name="box64_env_var_help__dynarec_fastnan">x86과 같은 -NAN 생성</string>
+    <string name="box64_env_var_help__dynarec_fastnan"><![CDATA[
+        x86과 같은 -NaN 생성.<br /><br /><b>0</b> : x86의 -NaN(음의 quiet NaN) 생성을 정확히 에뮬레이션하고 연산을 통해 전파합니다. NaN 부호 비트를 검사하는 소프트웨어에는 정확하지만 특수 경우를 테스트해야 하므로 느립니다.<br /><b>1</b> : -NaN 생성에 특별한 처리를 하지 않습니다. 훨씬 빠르며, 거의 모든 실제 프로그램에서 동일한 결과를 얻습니다. NaN의 부호를 명시적으로 검사하는 코드만 다르게 동작할 수 있습니다. [기본값]
+    ]]></string>
     <string name="box64_env_var_help__dynarec_fastround"><![CDATA[
-        정확한 x86 반올림 생성<br /><br />
-        <b>0</b> : x86처럼 float/double -> int 반올림 생성<br />
-        <b>1</b> : 최대 속도를 위해 경계 조건 반올림에 예외 처리 안 함<br />
-        <b>2</b> : double -> float 빠른 반올림
+        정밀한 x86 반올림 생성.<br /><br /><b>0</b> : float/double에서 int로의 반올림을 x86과 정확히 동일하게 생성하고, float/double 계산에는 현재 반올림 모드를 사용합니다. 가장 정확하고 가장 느립니다.<br /><b>1</b> : 반올림 엣지 케이스에 특별한 처리를 하지 않아 가능한 한 빠르게 합니다(INF/NAN/오버플로에서 MIN_INT로 변환 없음). [기본값]<br /><b>2</b> : 모드 0과 같은 정밀 반올림이지만 int에서 float/double로의 변환이 빠릅니다.
     ]]></string>
-    <string name="box64_env_var_help__dynarec_x87double">x87 에뮬레이션에 Float/Double 사용</string>
+    <string name="box64_env_var_help__dynarec_x87double"><![CDATA[
+        x87 에뮬레이션을 위한 float/double 사용.<br /><br /><b>0</b> : 값이 들어갈 때 x87 연산에 단정밀도 float을 사용하려고 합니다. 더 빠르고 메모리를 덜 사용하지만 중간 결과의 정밀도가 떨어집니다. [기본값]<br /><b>1</b> : x87 에뮬레이션에는 배정밀도만 사용합니다. 결과가 더 정확하지만 약간 느립니다.<br /><b>2</b> : 배정밀도만 사용하고, x87 정밀도 제어 설정(저정밀도 모드)도 존중합니다. 실제 x87 동작에 가장 충실하며 세 가지 중 가장 느립니다.
+    ]]></string>
     <string name="box64_env_var_help__dynarec_bigblock"><![CDATA[
-        Dynarec BigBlock 생성<br /><br />
-        <b>0</b> : 가능한 한 큰 블록을 생성하지 않음<br />
-        <b>1</b> : 가능한 한 큰 Dynarec 블록 생성<br />
-        <b>2</b> : 더 큰 Dynarec 블록 생성 (중복 시에도 진행)<br />
-        <b>3</b> : 더 큰 Dynarec 블록 생성 (모든 메모리 타입)
+        Dynarec BigBlock 구축.<br /><br /><b>0</b> : 블록을 가능한 한 크게 만들려고 하지 않습니다. Unity처럼 많은 스레드와 JIT를 사용하는 프로그램에 적합합니다.<br /><b>1</b> : Dynarec 블록을 가능한 한 크게 구축합니다.<br /><b>2</b> : Dynarec 블록을 더 크게 구축합니다(블록이 겹쳐도 계속 진행하되, ELF 메모리 내 블록에 한함). [기본값]<br /><b>3</b> : Dynarec 블록을 더 크게 구축합니다(블록이 겹쳐도 계속 진행, 모든 유형의 메모리 대상). Wine 프로그램에 가장 좋은 성능을 제공합니다.
     ]]></string>
     <string name="box64_env_var_help__dynarec_strongmem"><![CDATA[
-        Strong Memory 모델 시뮬레이션<br /><br />
-        <b>0</b> : 특별한 처리 안 함<br />
-        <b>1</b> : 메모리 쓰기 시 메모리 배리어 활성화<br />
-        <b>2</b> : MOV를 사용한 모든 쓰기에 메모리 배리어 활성화<br />
-        <b>3</b> : 메모리 읽기 시에도 메모리 배리어 활성화
+        x86의 강한 메모리 모델 시뮬레이션.<br /><br />ARM은 약한 메모리 모델을 가지므로, 배리어가 없으면 번역된 코드가 x86 프로그램이 예상하지 못한 방식으로 메모리 접근을 재배열할 수 있습니다. 값이 높을수록 느리지만 안전합니다.<br /><b>0</b> : 특별한 처리를 하지 않습니다. 가장 빠릅니다. 대부분의 게임에 충분합니다. [기본값]<br /><b>1</b> : 메모리에 쓸 때 일부 메모리 배리어를 활성화합니다(제한적인 강한 모델).<br /><b>2</b> : 1에 더해 SIMD 명령어에도 메모리 배리어를 추가합니다.<br /><b>3</b> : 2에 더해 메모리에서 읽을 때와 일부 SSE/SSE2 opcode에도 메모리 배리어를 추가합니다. 여기서 제공되는 것 중 가장 엄격하고 가장 느립니다.
     ]]></string>
     <string name="box64_env_var_help__dynarec_weakbarrier"><![CDATA[
-        성능 저하를 줄이기 위해 메모리 배리어 조정<br /><br />
-        <b>0</b> : 일반 안전 배리어 사용<br />
-        <b>1</b> : 성능 향상을 위해 약한 배리어 사용<br />
-        <b>2</b> : 마지막 쓰기 배리어 비활성화
+        strongmem의 성능 영향을 줄이기 위한 메모리 배리어 조정.<br /><br /><b>0</b> : 일반적인 안전한 배리어를 사용합니다.<br /><b>1</b> : 약한 배리어를 사용해 성능 향상을 높입니다. [기본값]<br /><b>2</b> : 1에 더해 마지막 쓰기 배리어를 비활성화합니다.
     ]]></string>
-    <string name="box64_env_var_help__dynarec_forward">블록 생성 시 허용되는 최대 포워드 값 지정</string>
-    <string name="box64_env_var_help__dynarec_callret">CALL/RET 옵코드 최적화</string>
-    <string name="box64_env_var_help__dynarec_wait">Dynarec이 FillBlock의 준비를 기다릴지 여부 지정</string>
-    <string name="box64_env_var_help__dynarec_nativeflags">가능한 경우 생성된 코드가 네이티브 플래그 사용</string>
+    <string name="box64_env_var_help__dynarec_forward"><![CDATA[
+        블록 구축 시 허용되는 최대 전진 간격.<br /><br />블록이 끝나면 Dynarec이 일찍 종료하는 대신 짧은 간격을 가로질러 다음 전진 점프 대상까지 블록을 확장할 수 있습니다.<br /><b>0</b> : 전진 확장을 하지 않습니다. 블록은 자연스러운 끝에서 멈춥니다.<br /><b>128</b> : 최대 128바이트 간격을 허용합니다. [기본값]<br /><b>256 / 512 / 1024</b> : 최대 해당 바이트 수까지의 간격을 허용합니다. 블록이 클수록 종료 지점이 줄어 성능이 좋아지지만 컴파일 시간이 길어지고 메모리 사용량이 늘어납니다. 유효하지 않은 값은 128로 폴백합니다.
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_callret"><![CDATA[
+        CALL/RET opcode 최적화.<br /><br /><b>0</b> : CALL/RET를 최적화하지 않습니다. 호출과 반환이 점프 테이블을 거칩니다. 가장 안전한 경로이며, 호출이 많은 코드에서는 약간 느립니다.<br /><b>1</b> : 대상 블록을 이미 알 수 있을 때 점프 테이블을 건너뛰어 CALL/RET를 최적화합니다. 특히 호출이 많은 코드에서 실행이 빨라집니다. [기본값]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_wait"><![CDATA[
+        Dynarec이 다른 스레드에서 구축 중인 블록을 기다릴지 여부.<br /><br /><b>0</b> : 기다리지 않습니다. 블록이 준비될 때까지 인터프리터를 사용합니다. Unity처럼 스레드가 많거나 JIT를 많이 사용하는 프로그램에서는 더 빨리 시작할 수 있지만 컴파일 작업이 중복될 수 있습니다.<br /><b>1</b> : FillBlock이 준비될 때까지 기다린 뒤 컴파일된 코드만 실행합니다. [기본값]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_nativeflags"><![CDATA[
+        생성된 코드에서 네이티브(호스트 ARM) 플래그 사용.<br /><br /><b>0</b> : 네이티브 플래그를 사용하지 않습니다. x86 플래그는 실제 하드웨어와 정확히 동일하게 항상 명시적으로 계산됩니다. 플래그에 민감한 코드에 가장 안전하지만 느립니다.<br /><b>1</b> : 가능할 때 네이티브 플래그를 사용하고, 실제로 읽는 명령어가 있을 때만 x86 플래그로 변환합니다. 더 빠르며, 거의 모든 프로그램에서 동일한 결과를 얻습니다. [기본값]
+    ]]></string>
+    <string name="box64_env_var_help__avx"><![CDATA[
+        게스트 CPUID와 cpuinfo에 AVX 확장 노출.<br /><br /><b>0</b> : AVX를 노출하지 않습니다. 프로그램은 SSE 코드 경로로 폴백하고, 일부 최신 게임은 시작을 거부할 수 있습니다.<br /><b>1</b> : AVX, BMI1, F16C, VAES를 노출합니다. 많은 엔진에서 첫 번째 AVX 최적화 물결을 활성화합니다.<br /><b>2</b> : 1에 더해 AVX2, BMI2, FMA, ADX, VPCLMULQDQ, RDRAND까지. 전체 AVX2 기능 세트로, ARM64의 Dynarec에서 완전히 구현되어 있습니다(그곳의 기본값). 게임이 2에서 충돌하면 원인을 좁히기 위해 1 또는 0으로 낮춰보세요.
+    ]]></string>
+    <string name="box64_env_var_help__maxcpu"><![CDATA[
+        게스트 프로그램에 노출되는 CPU 코어 최대 개수.<br /><br /><b>0</b> : 기기의 실제 코어 개수를 보고합니다. [기본값]<br /><b>4 / 8 / 16 / 32 / 64</b> : 실제 하드웨어와 관계없이 정확히 그 수의 코어를 보고합니다. 게임은 이 값으로 스레드 풀 크기를 결정합니다. 더 낮은 수는 big.LITTLE 폰에서 경합을 줄일 수 있고, 더 높은 수는 확장성이 좋은 엔진에서 더 많은 병렬성을 열 수 있습니다. 존재하는 것보다 많은 코어를 보고하면 과다 구독과 끊김을 유발할 수도 있으니, 기기에 맞게 조정하세요.
+    ]]></string>
+    <string name="box64_env_var_help__unityplayer"><![CDATA[
+        UnityPlayer를 감지하고 보수적인 설정을 적용합니다.<br /><br /><b>0</b> : 아무것도 하지 않습니다. UnityPlayer 감지 없음.<br /><b>1</b> : UnityPlayer(Windows 또는 Linux)를 감지하면 BOX64_UNITY=1을 적용합니다. Windows 전용 감지 코드와 강한 메모리 모델로 Unity 게임의 안정성을 유지합니다. [기본값]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_aligned_atomics"><![CDATA[
+        정렬된 원자 연산만 생성합니다(현재 Arm64에서만 사용 가능).<br /><br /><b>0</b> : 정렬되지 않은 원자 연산 처리 코드도 생성하여, LOCK 접두사 명령어가 모든 주소에서 동작하게 합니다. 모든 프로그램에 안전합니다. [기본값]<br /><b>1</b> : 정렬된 원자 연산만 생성합니다. 번역된 코드가 더 빠르고 작아지지만, 정렬되지 않은 주소에 대한 LOCK 연산은 에뮬레이션되지 않고 SIGBUS로 충돌합니다. 데이터 정렬을 유지하는 것으로 알려진 원자 연산이 많은 게임에서만 활성화하세요.
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_df"><![CDATA[
+        지연 플래그(deferred flags) 사용 활성화 또는 비활성화.<br /><br />지연 플래그가 활성화되면 생성된 코드는 x86 플래그를 즉시 계산하지 않고, 계산 방법을 기록해 두었다가 이후 명령어가 실제로 플래그를 읽을 때만 구체화합니다.<br /><b>0</b> : 지연 플래그를 비활성화합니다. 플래그를 설정하는 모든 명령어가 즉시 계산합니다. 가장 호환성이 좋지만 느립니다.<br /><b>1</b> : 지연 플래그를 활성화합니다. 생성된 코드가 더 빠르고, 거의 모든 프로그램에서 동일한 결과를 얻습니다. [기본값]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_dirty"><![CDATA[
+        보호되지 않고 잠재적으로 더티한 블록(코드와 쓰기 중인 데이터가 모두 있는 페이지) 실행을 계속 허용합니다.<br /><br /><b>0</b> : 허용하지 않습니다. 블록이 멈추고 페이지가 쓰일 때 다시 테스트됩니다. 자체 수정 코드와 패커에 가장 안전합니다. [기본값]<br /><b>1</b> : 자기 코드와 같은 페이지에 데이터를 쓰는 블록의 실행 지속을 허용합니다. 일부 게임에서 로딩 시간이 눈에 띄게 개선될 수 있지만 예상치 못한 충돌이 발생할 수 있습니다.<br /><b>2</b> : 1에 더해, HotPage(실행과 쓰기가 동시에 일어나는 페이지)가 감지되면 해당 페이지에 NEVERCLEAN 플래그가 지정됩니다. 페이지가 보호되지 않은 상태로 유지되고 그 페이지에서 구축된 블록은 항상 테스트됩니다. 가장 빠르지만 일부 자체 수정 경우를 놓칠 수 있습니다. 참고: 이 대화상자의 스위치는 0과 1 중에서만 선택합니다.
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_pause"><![CDATA[
+        다른 스레드를 기다리는 동안 스핀락이 사용하는 x86 PAUSE 명령어 에뮬레이션. 스핀락의 성능 향상에 도움이 될 수 있습니다.<br /><br /><b>0</b> : PAUSE 명령어를 무시합니다. 회전하는 스레드는 가장 빠르게 반응하지만 CPU를 전부 소모합니다. [기본값]<br /><b>1</b> : PAUSE를 ARM YIELD 힌트로 에뮬레이션합니다. 비용이 거의 없고 스케줄러와 다른 코어에 더 친절합니다.<br /><b>2</b> : PAUSE를 WFI(인터럽트 대기)로 에뮬레이션합니다. 회전 중 전력 소모가 훨씬 적어지지만 지연이 약간 추가될 수 있습니다.<br /><b>3</b> : PAUSE를 SEVL+WFE로 에뮬레이션합니다. WFI와 비슷한 전력 절약 효과가 있으며, 먼저 이벤트 신호를 보냅니다.
+    ]]></string>
+    <string name="box64_env_var_help__mmap32"><![CDATA[
+        32비트 호환 메모리 매핑 강제.<br /><br /><b>0</b> : 32비트 메모리 매핑을 강제하지 않습니다. 할당이 64비트 주소 공간 어디에든 위치할 수 있습니다.<br /><b>1</b> : 32비트 코드를 실행하는 64비트 프로그램(Wine WOW64 등)이 32비트 포인터를 안전하게 사용할 수 있도록 mmap 할당을 하위 4GB 공간으로 강제합니다. WOW64 타이틀의 성능도 향상시킬 수 있습니다. [기본값]
+    ]]></string>
     <string name="columns">열 개수</string>
     <string name="directinput_mapper_type">DirectInput 매퍼 유형</string>
     <string name="desktop">데스크톱</string>
@@ -320,6 +343,11 @@
     <string name="volume">볼륨</string>
     <string name="average_latency">평균 지연 시간</string>
     <string name="performance_mode">성능 모드</string>
+    <string name="sound_output">오디오 출력</string>
+    <string name="sound_output_stereo">스테레오</string>
+    <string name="sound_output_mono">모노</string>
+    <string name="sound_output_left">왼쪽</string>
+    <string name="sound_output_right">오른쪽</string>
     <string name="audio">오디오</string>
     <string name="opengl_version">OpenGL 버전</string>
     <string name="disable_vertex_array_bgra">버텍스 어레이 BGRA 비활성화</string>
@@ -436,6 +464,8 @@
     <string name="wizard_files_access_description">시스템 파일 (rootfs) 설치를 허용합니다.</string>
     <string name="wizard_all_files_access">모든 파일 액세스 권한 (선택)</string>
     <string name="wizard_all_files_access_description">저장공간 전체 파일 관리를 허용합니다.</string>
+    <string name="wizard_notifications_access">알림 (권장)</string>
+    <string name="wizard_notifications_access_description">Social Hub의 새 뉴스, 동영상 및 포럼 게시물 알림을 허용합니다.</string>
     <string name="wizard_grant">허용</string>
     <string name="wizard_granted">허용됨</string>
     <string name="wizard_not_granted">거부됨</string>
@@ -445,8 +475,8 @@
     <string name="wizard_rootfs_installed">시스템 파일이 설치되었습니다.</string>
     <string name="wizard_tap_to_retry">탭하여 다시 시도하세요.</string>
     <string name="wizard_need_files_permission">파일 액세스 권한을 허용해주세요!</string>
-    <string name="wizard_box64_title">Box64 &amp; Wine 설정</string>
-    <string name="wizard_box64_message">Box64 프리셋 및 Wine 버전을 관리합니다.</string>
+    <string name="wizard_box64_title">Box64 설정</string>
+    <string name="wizard_box64_message">Box64 프리셋을 선택하고 Box64 RC 파일을 관리합니다. 설정 및 기본 메뉴에 있는 것과 동일한 옵션이며 나중에 변경할 수 있습니다.</string>
     <string name="wizard_container_title">컨테이너 생성</string>
     <string name="wizard_container_message">앱 실행을 위한 첫 번째 컨테이너를 생성합니다.</string>
     <string name="wizard_input_controls_title">입력 컨트롤 설정</string>
@@ -502,7 +532,6 @@
     <string name="add_icons_from_storage">저장공간에서 아이콘 추가</string>
     <string name="tap_icon_to_remove_hint">아이콘을 탭하여 삭제하세요.</string>
     <string name="no_icons_in_pack">이 팩에 아직 아이콘이 없습니다.</string>
-    <string name="component_source">구성 요소 소스</string>
     <string name="add_to_home_screen">홈 화면에 추가</string>
     <string name="export_to_frontend">프론트엔드로 내보내기</string>
     <string name="shortcut_added_to_home_screen">홈 화면에 바로가기가 추가되었습니다.</string>
@@ -607,9 +636,10 @@
     <string name="use_device_locale">기기 언어 사용</string>
     <string name="use_device_timezone">기기 표준시 사용</string>
     <string name="env_var_managed_by_config">이 변수는 대화 상자에서 관리됩니다.</string>
-    <string name="fgs_notification_channel_desc">Winlator@Frost를 백그라운드에서 유지합니다.</string>
-    <string name="fgs_notification_content_container_background">컨테이너 세션이 백그라운드에서 실행 중입니다</string>
-    <string name="fgs_notification_content_container_foreground">컨테이너 세션 실행 중</string>
+    <string name="fgs_notification_channel_desc">Android의 백그라운드 프로세스 관리로 Wine 세션이 중단되지 않도록 Winlator@Frost를 백그라운드에서 계속 실행합니다.</string>
+    <string name="fgs_notification_channel_name">Winlator@Frost 포그라운드 서비스</string>
+    <string name="fgs_notification_content_container_background">Winlator@Frost가 백그라운드에서 실행 중입니다. 이 알림을 종료하거나 밀어서 지우지 마세요</string>
+    <string name="fgs_notification_content_container_foreground">Winlator@Frost가 실행 중입니다. 이 알림을 종료하거나 밀어서 지우지 마세요</string>
     <string name="fgs_notification_content_else">Winlator@Frost가 백그라운드에서 실행 중입니다</string>
     <string name="save_mem_on_run_from_steam">Steam에서 실행 시 메모리 절약</string>
     <string name="present_mode">프레젠테이션 모드</string>
@@ -1077,4 +1107,247 @@
         <item quantity="one">%1$d개의 답글</item>
         <item quantity="other">%1$d개의 답글</item>
     </plurals>
+    <string name="panvk_driver_hint">기본 제공되는 Mesa PanVK 26.3(업스트림 Mesa + kbase)은 FristOneRR 패키지가 지원하지 않는 Mali GPU(최신 CSF 모델 포함)를 위한 것입니다. FristOneRR이 나열한 Mali GPU(예: Mali-G57)는 기본 제공되는 FristOneRR 3.7 패키지를 사용합니다. 2.0-rc1과 같이 Termux로 빌드한 패키지는 libz.so.1/libzstd.so.1이 필요하여 이 앱에서 로드할 수 없습니다.</string>
+    <string name="panvk_driver_unloadable">PanVK 드라이버 %1$s을(를) 이 빌드에서 로드할 수 없습니다(누락: %2$s). 다른 PanVK 드라이버를 선택하세요. PanVK 없이 시작합니다.</string>
+    <string name="panvk_driver_auto_switched">PanVK 드라이버 %1$s을(를) 로드할 수 없습니다(누락: %2$s). 대신 %3$s을(를) 사용합니다.</string>
+    <string name="panvk_driver_library_missing">PanVK 드라이버 %1$s에 Vulkan 라이브러리가 없습니다. 완전한 드라이버 패키지를 다시 설치하세요.</string>
+    <string name="panvk_driver_none">로드할 수 있는 PanVK 드라이버가 설치되어 있지 않습니다. 앱을 다시 설치하거나 PanVK 드라이버 패키지를 가져오세요.</string>
+    <string name="panvk_driver_status_unloadable">이 드라이버를 로드할 수 없습니다: 누락 %1$s</string>
+    <string name="panvk_fristonerr_wrapper">FristOneRR 래퍼</string>
+    <string name="panvk_fristonerr_wrapper_hint">선택한 PanVK 드라이버를 Vortek 내장 PanVK 처리 대신 FristOneRR Mesa 래퍼(BC→ASTC, DXVK 1.x 기능 대체)를 통해 로드합니다.</string>
+    <string name="panvk_heap_mb">GPU 힙 (PANVK_HEAP_MB)</string>
+    <string name="panvk_tiler_heap_mb">타일러 힙 (PANVK_TILER_HEAP_MB)</string>
+    <string name="panvk_poly_heap_mb">폴리곤 힙 (PANVK_POLY_HEAP_MB)</string>
+    <string name="panvk_auto_default">자동 (드라이버 기본값)</string>
+    <string name="panvk_stencil_late">Stencil Late (검은 삼각형 수정, 렌더링이 어두워지거나 느려질 수 있음)</string>
+    <string name="panvk_trace">드라이버 추적 (PanVK 디버그 출력 인쇄)</string>
+    <string name="panvk_atom_stride">Exynos 원자 스트라이드 (PANVK_ATOM_STRIDE=56)</string>
+    <string name="panvk_atom_stride_hint">Exynos 2100/1380(Mali-G78/G68)을 사용하는 Samsung 기기에서 검은 화면을 수정하려면 필요합니다. 다른 GPU에서는 끄세요.</string>
+    <string name="pandxvk_force_transcode">BC→ASTC 변환 강제 (PANDXVK_FORCE_TRANSCODE=1)</string>
+    <string name="pandxvk_force_transcode_hint">Vulkan 래퍼가 BC 텍스처 지원을 보고하지만 Mali에서 텍스처가 잘못되거나 검게 나올 때 켜세요. 그 외에는 끄세요.</string>
+    <string name="ram_booster">RAM 부스터 (LMK 트리거)</string>
+    <string name="enable_ram_booster">RAM 부스터 활성화</string>
+    <string name="enable_ram_booster_toast">RAM 부스터 알림 표시</string>
+    <string name="booster_profile">프로필</string>
+    <string name="booster_manual_tuning">수동 조정</string>
+    <string name="crisis_threshold">위기 임계값</string>
+    <string name="pre_crisis_level">위기 전 임계값</string>
+    <string name="crisis_intensity">위기 강도</string>
+    <string name="pre_crisis_intensity">위기 전 강도</string>
+    <string name="ram_booster_note">짧은 메모리 압박을 만들어 시스템 RAM이 고갈되기 전에 Android가 백그라운드 앱을 회수하도록 합니다.</string>
+    <string name="ram_limiter">RAM 제한기</string>
+    <string name="enable_ram_limiter">RAM 제한기 활성화</string>
+    <string name="ram_limiter_limit">게스트 메모리 제한</string>
+    <string name="ram_limiter_device_ram">기기 실제 RAM: %1$d MB (스왑 제외)</string>
+    <string name="ram_limiter_note">Wine/box64 프로세스의 합산 메모리만 제한합니다. 1초마다 확인하며 한도를 두 번 연속 초과하면 게임을 안전하게 종료합니다. 1024 MB 미만의 한도는 Wine 시작 중에 종료될 수 있습니다.</string>
+    <string name="ram_limiter_exceeded">RAM 한도 초과(%1$d MB / %2$d MB). 게임을 종료합니다.</string>
+    <string name="ram_booster_profile_smart_auto">스마트 자동</string>
+    <string name="ram_booster_profile_low">낮음</string>
+    <string name="ram_booster_profile_medium">중간</string>
+    <string name="ram_booster_profile_high">높음</string>
+    <string name="ram_booster_profile_aggressive">공격적</string>
+    <string name="ram_booster_profile_max">최대</string>
+    <string name="ram_booster_profile_manual">수동</string>
+    <string name="ram_booster_help_content" formatted="false"><![CDATA[
+        <b>RAM 부스터 (LMK 트리거)</b><br/><br/>
+        짧은 메모리 압박을 만들어 RAM이 고갈되기 전에 Android가 백그라운드 앱을 회수하도록 합니다.<br/><br/>
+        &#8226; <b>위기 임계값:</b> 강한 부스트를 시작하는 사용량입니다.<br/>
+        &#8226; <b>위기 전 임계값:</b> 위기 수준 전에 가볍게 정리합니다.<br/>
+        &#8226; <b>강도:</b> 압박의 크기입니다. 높을수록 백그라운드 RAM을 더 확보하지만 잠시 끊길 수 있습니다.<br/>
+        &#8226; <b>스마트 자동:</b> 기기에 맞게 조정하며 게임이 메모리를 직접 사용할 때는 부스트를 피합니다.<br/>
+        &#8226; <b>안전 하한:</b> 여유 RAM이 너무 적으면 압박을 중지합니다.<br/><br/>
+        <b>경고:</b> 위기 임계값이 95%를 넘거나 강도가 50%를 넘으면 너무 늦게 동작하거나 시스템이 불안정해질 수 있습니다.
+    ]]></string>
+    <string name="ram_booster_manual_pulse">RAM 부스터: 수동 펄스 (강도 %1$.0f%%)</string>
+    <string name="ram_booster_boosting">RAM 부스터: 부스트 중...</string>
+    <string name="ram_booster_freed">RAM 부스터: +%1$d MB</string>
+    <string name="ram_booster_saturated">RAM 부스터: 최대치 도달 (포화)</string>
+    <string name="cpu_performance_mode">CPU 성능 모드</string>
+    <string name="cpu_performance_mode_turbo">터보</string>
+    <string name="cpu_performance_mode_normal">일반</string>
+    <string name="cpu_performance_mode_power_saving">절전</string>
+    <string name="cpu_performance_mode_manual">수동</string>
+    <string name="cpu_performance_mode_note">터보는 배터리 소모와 발열을 대가로 Wine 서버, 앱 및 게임을 가장 빠른 CPU 코어에 고정하여 최대 성능을 냅니다. 일반은 기본 CPU 선호도를 유지합니다. 절전은 고효율 코어를 사용합니다. 수동은 아래에서 선호도를 직접 선택할 수 있습니다.</string>
+    <string name="box64_wine11_auto_upgrade">Wine %1$s 은(는) 올바른 메모리 정렬을 위해 Box64 %2$s 이(가) 필요합니다. 이번 세션에서는 %3$s 대신 사용합니다.</string>
+    <string name="wine11_virgl_fallback">Wine 11은 이 빌드에서 VirGL OpenGL 렌더러가 필요합니다 (Gladio는 glXCreatePbuffer를 구현하지 않음). 이번 세션에서 VirGL을 사용합니다. 유지하려면 컨테이너 설정에서 OpenGL 드라이버로 VirGL을 선택하세요.</string>
+    <string name="box64_wine11_fallback">Box64 %1$s 은(는) 이 빌드의 시작 시 Wine %2$s 을(를) 충돌시킵니다 — 게임이 실행될 수 있도록 대신 Box64 %3$s 을(를) 실행합니다.</string>
+    <string name="fetch">가져오기</string>
+    <string name="searching_game_info_online">온라인에서 게임 정보 검색 중…</string>
+    <string name="game_info_not_found_online">온라인에서 게임 정보를 찾을 수 없습니다</string>
+    <string name="game_info_found_online">게임 정보 찾음: %1$s</string>
+    <string name="native_rendering">네이티브 렌더링</string>
+    <string name="native_rendering_note">SurfaceControl을 통해 게임 프레임을 디스플레이에 직접 표시하며 GL 컴포지터 단계를 건너뜁니다. 활성화 시 FXAA/CRT/HDR/Toon, 색상 조정 및 프레임 생성이 우회됩니다. Android 10+ 필요. Vortek 드라이버 사용 시 프레임 경로는 제로 카피입니다.</string>
+    <string name="native_rendering_enabled">네이티브 렌더링 활성화됨</string>
+    <string name="native_rendering_disabled">네이티브 렌더링 비활성화됨</string>
+    <string name="about_credits_wrapper_mali">leegao의 Mali 래퍼</string>
+    <string name="about_credits_wrapper_mali_vortek">Vortek 드라이버 개선에 기여</string>
+    <string name="about_credits_panvk_g57">FristOneRR의 Mali-G57용 PanVK 드라이버</string>
+    <string name="socialhub_tab_game_configs">게임 설정</string>
+    <string name="community_config_share">게임 설정 공유</string>
+    <string name="community_config_upload">업로드</string>
+    <string name="community_config_game_name">게임 이름</string>
+    <string name="community_config_title">설정 제목</string>
+    <string name="community_config_author_optional">작성자 이름 (선택 사항)</string>
+    <string name="community_config_notes_optional">다른 사용자를 위한 메모 (선택 사항)</string>
+    <string name="community_config_upload_warning">패키지에는 선택한 그래픽, Direct3D, 오디오, Windows 구성 요소 및 Box64 설정이 포함됩니다. 사용자 지정 구성 요소 파일 및 box64rc 프로필도 업로드됩니다.</string>
+    <string name="community_config_uploading">게임 설정 생성 및 업로드 중…</string>
+    <string name="community_config_upload_success">이제 커뮤니티에서 게임 설정을 이용할 수 있습니다.</string>
+    <string name="community_config_upload_failed">업로드 실패: %1$s</string>
+    <string name="community_config_loading">커뮤니티 설정 불러오는 중…</string>
+    <string name="community_config_no_items">커뮤니티 게임 설정을 찾을 수 없습니다.</string>
+    <string name="community_config_search_hint">게임 이름 또는 EXE 이름으로 검색</string>
+    <string name="community_config_download_apply">다운로드 및 적용</string>
+    <string name="community_config_downloading">설정 및 구성 요소 다운로드 중…</string>
+    <string name="community_config_installing">설정 구성 요소 설치 중…</string>
+    <string name="community_config_finding_game">게임 EXE 및 바로가기 찾는 중…</string>
+    <string name="community_config_import_warning">커뮤니티 구성 요소는 다른 사용자가 제공하며 검증되지 않았습니다. 업로더를 신뢰하는 경우에만 다운로드하여 설치하세요.</string>
+    <string name="community_config_applied">%1$s 에 설정이 적용되었습니다. %2$d 개의 새 구성 요소가 설치되었습니다.</string>
+    <string name="community_config_exe_missing">%1$s 을(를) 찾을 수 없습니다. 변경된 바로가기가 없습니다. 다운로드한 %2$d 개의 구성 요소는 유지되었습니다.</string>
+    <string name="community_config_select_shortcut">설정할 바로가기 선택</string>
+    <string name="community_config_select_exe">일치하는 게임 EXE 선택</string>
+    <string name="community_config_select_container">바로가기 컨테이너 선택</string>
+    <string name="community_config_by_author">작성자: %1$s</string>
+    <string name="community_config_unknown_author">커뮤니티 사용자</string>
+    <string name="community_config_downloads">다운로드 %1$d회</string>
+    <string name="community_config_package_size">패키지: %1$s</string>
+    <string name="community_config_delete_upload">업로드 삭제</string>
+    <string name="community_config_delete_confirm">커뮤니티 게임 설정에서 이 설정을 영구히 삭제하시겠습니까?</string>
+    <string name="community_config_deleting">커뮤니티 설정 제거 중…</string>
+    <string name="community_config_deleted">커뮤니티 설정이 제거되었습니다.</string>
+    <string name="community_config_delete_failed">설정을 제거할 수 없습니다: %1$s</string>
+    <string name="community_config_your_upload">내가 업로드함</string>
+    <string name="community_config_exe_label">게임 EXE: %1$s</string>
+    <string name="community_config_components_label">구성 요소: %1$d개</string>
+    <string name="community_config_settings_label">그래픽: %1$s\nDirect3D: %2$s</string>
+    <string name="community_config_no_container">게임 바로가기에 사용할 수 있는 컨테이너가 없습니다. 다운로드한 구성 요소는 유지되었습니다.</string>
+    <string name="community_config_failed">가져오기 실패: %1$s</string>
+    <string name="community_config_required_fields">게임 이름과 설정 제목은 필수 입력 항목입니다.</string>
+    <string name="community_config_offline">커뮤니티 설정을 다운로드하려면 인터넷에 연결하세요.</string>
+    <string name="vortek_driver">Vortek 드라이버</string>
+    <string name="contents_manager">콘텐츠 관리자</string>
+    <string name="import_component">구성 요소 가져오기</string>
+    <string name="download_and_install">다운로드 및 설치</string>
+    <string name="select_component_type">구성 요소 유형 선택</string>
+    <string name="repository">저장소</string>
+    <string name="gpu_drivers">GPU 드라이버</string>
+    <string name="unable_to_import_component">구성 요소를 가져올 수 없습니다</string>
+    <string name="component_installed">구성 요소 설치됨</string>
+    <string name="no_components_installed">설치된 구성 요소가 없습니다</string>
+    <string name="music_and_radio">음악 및 라디오</string>
+    <string name="music_player">음악 플레이어</string>
+    <string name="music">음악</string>
+    <string name="radio">라디오</string>
+    <string name="play">재생</string>
+    <string name="pause">일시 정지</string>
+    <string name="next">다음</string>
+    <string name="previous">이전</string>
+    <string name="shuffle">셔플</string>
+    <string name="repeat">반복</string>
+    <string name="repeat_off">반복 끔</string>
+    <string name="repeat_all">전체 반복</string>
+    <string name="repeat_one">한 곡 반복</string>
+    <string name="playlist">재생목록</string>
+    <string name="import_music_files">파일 가져오기</string>
+    <string name="import_music_folder">폴더 가져오기</string>
+    <string name="remove_all_music">모든 음악 삭제</string>
+    <string name="no_music_imported">가져온 음악 없음</string>
+    <string name="music_library_summary">%1$d곡 가져옴</string>
+    <string name="importing_music">음악 가져오는 중...</string>
+    <string name="music_import_complete">%1$d곡 가져옴</string>
+    <string name="no_music_files_found">지원되는 음악 파일을 찾을 수 없음</string>
+    <string name="unable_to_import_music">음악을 가져올 수 없음</string>
+    <string name="music_playback_error">이 음악 파일을 재생할 수 없음</string>
+    <string name="radio_country">라디오 국가</string>
+    <string name="custom_radio_stations">사용자 지정 방송국</string>
+    <string name="built_in_radio">내장 방송국</string>
+    <string name="built_in_stations_country">내장 방송국 (%1$s)</string>
+    <string name="add_radio_station">라디오 방송국 추가</string>
+    <string name="radio_station_name">방송국 이름</string>
+    <string name="radio_station_url">스트림 URL</string>
+    <string name="invalid_radio_url">유효한 http:// 또는 https:// 스트림 URL을 입력하세요</string>
+    <string name="no_radio_stations">라디오 방송국이 없습니다. 설정에서 사용자 지정 스트림 URL을 추가하세요.</string>
+    <string name="loading_radio_stations">라디오 방송국 불러오는 중...</string>
+    <string name="unable_to_load_radio_stations">라디오 방송국을 불러올 수 없음</string>
+    <string name="radio_playback_error">이 라디오 방송국을 재생할 수 없음</string>
+    <string name="remove_all_music_confirm">가져온 모든 음악을 삭제하시겠습니까?</string>
+    <string name="open_music_player">음악 플레이어 열기</string>
+    <string name="minimize">최소화</string>
+    <string name="now_playing">재생 중: %1$s</string>
+    <string name="radio_stations">라디오 방송국</string>
+    <string name="select_radio_station">라디오 방송국 선택</string>
+    <string name="music_player_hidden">음악 플레이어가 화면에서 숨겨졌습니다. 표시하려면 xserver 메뉴를 열고 음악 플레이어를 다시 여세요.</string>
+
+    <!-- Game Stores: Xbox -->
+    <string name="xbox_title">Xbox</string>
+    <string name="xbox_signin_sub">Microsoft 계정으로 로그인하면 소유 중이거나 PC Game Pass로 이용할 수 있는 PC 게임을 다운로드할 수 있습니다.</string>
+    <string name="xbox_experimental">실험적 기능입니다. 잃어도 괜찮은 계정을 사용하세요.</string>
+    <string name="xbox_backend_missing">이 빌드에는 Xbox 백엔드가 없습니다.</string>
+    <string name="xbox_login_btn">Microsoft로 로그인</string>
+    <string name="xbox_close">닫기</string>
+    <string name="xbox_refresh">새로 고침</string>
+    <string name="xbox_view_library">게임 라이브러리 보기</string>
+    <string name="xbox_installed_count">%1$d개 설치됨</string>
+    <string name="xbox_sign_out_title">Xbox에서 로그아웃할까요?</string>
+    <string name="xbox_sign_out_message">저장된 Microsoft 계정이 제거됩니다. 설치된 게임은 그대로 유지됩니다.</string>
+    <string name="xbox_signed_out">Xbox에서 로그아웃했습니다. 설치된 게임은 그대로 유지됩니다.</string>
+    <string name="xbox_login_preparing">Microsoft 로그인 준비 중…</string>
+    <string name="xbox_login_webview_update">Xbox 로그인에는 Android 9 이상과 최신 Android System WebView가 필요합니다.</string>
+    <string name="xbox_login_completing">Microsoft 로그인 완료 중…</string>
+    <string name="xbox_login_failed">Microsoft 로그인이 완료되지 않았습니다. 이 창을 닫고 다시 시도하세요.</string>
+    <string name="xbox_login_title">Microsoft 로그인</string>
+    <string name="xbox_login_required">먼저 Xbox에 로그인하세요.</string>
+    <string name="xbox_search_hint">Xbox 라이브러리 또는 Microsoft Store에서 검색…</string>
+    <string name="xbox_search_store">스토어 검색</string>
+    <string name="xbox_library_button">라이브러리</string>
+    <string name="xbox_search_no_results">해당 검색과 일치하는 PC 게임이 없습니다.</string>
+    <string name="xbox_search_count">PC 게임 %1$d개를 찾았습니다</string>
+    <string name="xbox_search_failed">검색 실패: %1$s</string>
+    <string name="xbox_loading_library">Xbox 라이브러리 동기화 중…</string>
+    <string name="xbox_library_count">라이브러리에 PC 게임 %1$d개</string>
+    <string name="xbox_library_failed">라이브러리를 불러올 수 없습니다: %1$s</string>
+    <string name="xbox_library_empty">아직 PC 게임이 없습니다. 라이브러리에는 계정이 소유 중이거나 PC Game Pass로 이용할 수 있는 PC 게임이 표시됩니다.</string>
+    <string name="xbox_owned">소유함</string>
+    <string name="xbox_game_pass">PC Game Pass</string>
+    <string name="xbox_installed">설치됨</string>
+    <string name="xbox_not_in_library">라이브러리에 없음</string>
+    <string name="xbox_open_game">탭하여 열기</string>
+    <string name="xbox_download_progress">다운로드 중… %1$d%% · %2$s / %3$s %4$s</string>
+    <string name="xbox_install_complete">설치가 완료되었습니다. 게임을 플레이하려면 바로가기에 추가하세요.</string>
+    <string name="xbox_download_failed">다운로드 실패: %1$s</string>
+    <string name="xbox_update_verify">업데이트 / 검사</string>
+    <string name="xbox_view_in_store">Microsoft Store에서 보기</string>
+    <string name="xbox_how_it_runs">PC 버전은 사용자 본인의 라이선스로 다운로드되며, 바로가기에 추가할 때 선택한 Wine 컨테이너에서 실행됩니다. 실행할 때마다 Microsoft와 라이선스를 확인하므로 처음에는 온라인으로 플레이하세요. 게임에서 VCRUNTIME140.dll을 요구하면 컨테이너에 Microsoft Visual C++ Redistributable을 설치하세요.</string>
+    <string name="xbox_product_id">ID: %1$s</string>
+    <string name="xbox_installed_version">설치됨 · %1$s%2$s</string>
+    <string name="xbox_in_pc_game_pass">PC Game Pass에 포함됨</string>
+    <string name="xbox_checking_package">PC 패키지 확인 중…</string>
+    <string name="xbox_package_choice">PC 패키지 선택</string>
+    <string name="xbox_pc_only">PC 버전 사용 불가</string>
+    <string name="xbox_uninstall_title">%1$s을(를) 제거할까요?</string>
+    <string name="xbox_uninstall_message">게임 파일이 삭제됩니다. 해당 게임을 가리키는 바로가기는 다시 설치할 때까지 작동하지 않습니다.</string>
+    <string name="xbox_launch_failed">Xbox 실행 실패: %1$s</string>
+    <string name="xbox_shortcut_missing_id">이 Xbox 바로가기에는 제품 ID가 없습니다. Xbox 스토어에서 게임을 다시 추가하세요.</string>
+    <string name="xbox_preparing_game">Xbox 게임 준비 중…</string>
+    <string name="stores_desc_xbox">Microsoft로 로그인하면 소유 중이거나 PC Game Pass로 이용할 수 있는 PC 게임을 다운로드할 수 있습니다.</string>
+    <string name="containers_empty_hint">+ 버튼을 눌러 첫 컨테이너를 만드세요.</string>
+    <string name="drawer_library">라이브러리</string>
+    <string name="drawer_system">시스템</string>
+    <string name="drawer_tagline">Android용 Windows</string>
+    <string name="drawer_tools">도구</string>
+    <string name="export_complete">저장 데이터가 내보내졌습니다</string>
+    <string name="export_failed">저장 데이터를 내보내지 못했습니다</string>
+    <string name="import_failed">저장 데이터를 가져오지 못했습니다</string>
+    <string name="import_save_success">저장 데이터를 성공적으로 가져왔습니다</string>
+    <string name="more_options">추가 옵션</string>
+    <string name="theme_accent_color">강조 색상</string>
+    <string name="theme_applies_live">변경 사항이 즉시 적용됩니다</string>
+    <string name="theme_custom_accent">사용자 지정 강조 색상</string>
+    <string name="theme_custom_hint">팔레트를 스와이프하거나 아래에서 색조를 세밀하게 조정하세요.</string>
+    <string name="theme_presets">테마 프리셋</string>
+    <string name="theme_preview">미리보기</string>
+    <string name="theme_preview_subtitle">새 테마를 빠르게 확인해 보세요</string>
+    <string name="theme_reset">기본값으로 재설정</string>
+    <string name="theme_wizard_note">나중에 기본 메뉴의 테마에서 이를 세밀하게 조정하거나 재설정할 수 있습니다.</string>
+    <string name="wizard_theme_message">Winlator@Frost의 모양을 선택하세요. 프리셋 또는 강조 색상을 선택하세요 - 나중에 기본 메뉴의 테마에서 세밀하게 조정할 수 있습니다.</string>
+    <string name="wizard_theme_title">테마</string>
 </resources>

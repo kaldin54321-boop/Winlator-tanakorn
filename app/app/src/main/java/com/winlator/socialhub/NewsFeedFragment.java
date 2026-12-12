@@ -210,6 +210,7 @@ public class NewsFeedFragment extends Fragment {
             card.addView(summary);
         }
         Button read = new Button(ctx);
+        com.winlator.ui.ModernLegacyButtons.style(read, false);
         read.setText(ctx.getString(com.winlator.R.string.socialhub_read_more));
         LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -357,6 +358,7 @@ public class NewsFeedFragment extends Fragment {
 
     private Button makeBackButton() {
         Button back = new Button(ctx);
+        com.winlator.ui.ModernLegacyButtons.style(back, false);
         back.setText(ctx.getString(com.winlator.R.string.socialhub_back));
         back.setOnClickListener(v -> showDetail(false));
         return back;

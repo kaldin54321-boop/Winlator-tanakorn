@@ -24,13 +24,13 @@ public class ImportGroupDialog extends ContentDialog {
         final Spinner sProfile = findViewById(R.id.SProfile);
         final ListView lvGroup = findViewById(R.id.LVGroup);
 
-        findViewById(R.id.BTConfirm).setVisibility(View.GONE);
+        setConfirmVisible(false);
 
         List<RCFile> rcfiles = manager.getRCFiles();
         List<String> rcfilesName = new ArrayList<>();
         for (RCFile rcfile : rcfiles)
             rcfilesName.add(rcfile.getName());
-        sProfile.setAdapter(new ArrayAdapter<>(anchor.getContext(), android.R.layout.simple_spinner_dropdown_item, rcfilesName));
+        sProfile.setAdapter(new ArrayAdapter<>(anchor.getContext(), R.layout.spinner_dropdown_item, rcfilesName));
         sProfile.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {

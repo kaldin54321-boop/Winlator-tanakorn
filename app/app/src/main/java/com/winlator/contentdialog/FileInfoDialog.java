@@ -3,7 +3,6 @@ package com.winlator.contentdialog;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.util.TypedValue;
-import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -24,7 +23,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public class FileInfoDialog extends ContentDialog {
     public FileInfoDialog(Context context, FileInfo file, Container container) {
         super(context, R.layout.file_info_dialog);
-        findViewById(R.id.BTCancel).setVisibility(View.GONE);
+        setCancelVisible(false);
         setTitle(R.string.information);
         setIcon(R.drawable.icon_info);
 

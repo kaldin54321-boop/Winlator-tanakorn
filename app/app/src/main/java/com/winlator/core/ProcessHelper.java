@@ -292,37 +292,35 @@ public abstract class ProcessHelper {
     }
 
     public static String getAffinityMaskAsHexString(String cpuList) {
-        String[] values = cpuList.split(",");
-        int affinityMask = 0;
-        for (String value : values) {
-            byte index = Byte.parseByte(value);
-            affinityMask |= (int)Math.pow(2, index);
-        }
-        return Integer.toHexString(affinityMask);
+        return Integer.toHexString(getAffinityMask(cpuList));
     }
 
+    /** Windows affinity masks are 32-bit, so CPU ids above 31 cannot be represented. */
     public static int getAffinityMask(String cpuList) {
         if (cpuList == null || cpuList.isEmpty()) return 0;
         String[] values = cpuList.split(",");
         int affinityMask = 0;
         for (String value : values) {
-            byte index = Byte.parseByte(value);
-            affinityMask |= (int)Math.pow(2, index);
+            try {
+                int index = Integer.parseInt(value.trim());
+                if (index >= 0 && index < 32) affinityMask |= 1 << index;
+            }
+            catch (NumberFormatException ignored) {}
         }
         return affinityMask;
     }
 
     public static int getAffinityMask(boolean[] cpuList) {
         int affinityMask = 0;
-        for (int i = 0; i < cpuList.length; i++) {
-            if (cpuList[i]) affinityMask |= (int)Math.pow(2, i);
+        for (int i = 0; i < cpuList.length && i < 32; i++) {
+            if (cpuList[i]) affinityMask |= 1 << i;
         }
         return affinityMask;
     }
 
     public static int getAffinityMask(int from, int to) {
         int affinityMask = 0;
-        for (int i = from; i < to; i++) affinityMask |= (int)Math.pow(2, i);
+        for (int i = Math.max(0, from); i < Math.min(to, 32); i++) affinityMask |= 1 << i;
         return affinityMask;
     }
 

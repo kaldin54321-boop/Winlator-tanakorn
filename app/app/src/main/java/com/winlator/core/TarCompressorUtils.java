@@ -137,9 +137,15 @@ public abstract class TarCompressorUtils {
     }
 
     public static boolean extract(Type type, File source, File destination, OnExtractFileListener onExtractFileListener) {
+        return extract(type, source, destination, onExtractFileListener, Long.MAX_VALUE, Integer.MAX_VALUE);
+    }
+
+    public static boolean extract(Type type, File source, File destination, OnExtractFileListener onExtractFileListener,
+                                  long maxExtractedBytes, int maxEntries) {
         if (source == null || !source.isFile()) return false;
         try {
-            return extract(type, new BufferedInputStream(new FileInputStream(source), StreamUtils.BUFFER_SIZE), destination, onExtractFileListener);
+            return extract(type, new BufferedInputStream(new FileInputStream(source), StreamUtils.BUFFER_SIZE),
+                destination, onExtractFileListener, maxExtractedBytes, maxEntries);
         }
         catch (FileNotFoundException e) {
             return false;
@@ -147,6 +153,11 @@ public abstract class TarCompressorUtils {
     }
 
     private static boolean extract(Type type, InputStream source, File destination, OnExtractFileListener onExtractFileListener) {
+        return extract(type, source, destination, onExtractFileListener, Long.MAX_VALUE, Integer.MAX_VALUE);
+    }
+
+    private static boolean extract(Type type, InputStream source, File destination, OnExtractFileListener onExtractFileListener,
+                                   long maxExtractedBytes, int maxEntries) {
         if (source == null) return false;
         try (InputStream inStream = getCompressorInputStream(type, source);
              ArchiveInputStream tar = new TarArchiveInputStream(inStream)) {
@@ -157,13 +168,21 @@ public abstract class TarCompressorUtils {
             // and Wine would die with an instant silent SIGSEGV (status 139).
             java.util.ArrayList<String[]> pendingHardLinks = new java.util.ArrayList<>();
             TarArchiveEntry entry;
+            int entryCount = 0;
+            long declaredBytes = 0;
+            long extractedBytes = 0;
             while ((entry = (TarArchiveEntry)tar.getNextEntry()) != null) {
+                if (++entryCount > maxEntries) return false;
+                if (entry.getSize() > 0) {
+                    if (entry.getSize() > maxExtractedBytes - declaredBytes) return false;
+                    declaredBytes += entry.getSize();
+                }
                 if (!tar.canReadEntryData(entry)) {
                     // Hardlink entries have no data but are still readable
                     // metadata; handle them below instead of skipping.
                     if (!entry.isLink()) continue;
                 }
-                File file = new File(destination, entry.getName());
+                File file = getSafeEntryFile(destination, entry.getName());
 
                 if (onExtractFileListener != null) {
                     file = onExtractFileListener.onExtractFile(file, entry.getSize());
@@ -179,13 +198,15 @@ public abstract class TarCompressorUtils {
                 }
                 else {
                     if (entry.isSymbolicLink()) {
-                        FileUtils.symlink(entry.getLinkName(), file.getAbsolutePath());
+                        FileUtils.symlink(getSafeSymlinkName(destination, file, entry.getLinkName()), file.getAbsolutePath());
                     }
                     else {
                         File parent = file.getParentFile();
                         if (parent != null && !parent.isDirectory()) parent.mkdirs();
                         try (BufferedOutputStream outStream = new BufferedOutputStream(new FileOutputStream(file), StreamUtils.BUFFER_SIZE)) {
-                            if (!StreamUtils.copy(tar, outStream)) return false;
+                            long copied = copyBounded(tar, outStream, maxExtractedBytes - extractedBytes);
+                            if (copied < 0) return false;
+                            extractedBytes += copied;
                         }
                     }
                 }
@@ -200,7 +221,7 @@ public abstract class TarCompressorUtils {
                 // leading "/" (would escape the destination) or "./" prefix.
                 while (rawTarget.startsWith("/")) rawTarget = rawTarget.substring(1);
                 while (rawTarget.startsWith("./")) rawTarget = rawTarget.substring(2);
-                File linkTarget = new File(destination, rawTarget);
+                File linkTarget = getSafeEntryFile(destination, rawTarget);
                 File parent = linkFile.getParentFile();
                 if (parent != null && !parent.isDirectory()) parent.mkdirs();
                 linkFile.delete();
@@ -224,6 +245,49 @@ public abstract class TarCompressorUtils {
         catch (IOException e) {
             return false;
         }
+    }
+
+    private static long copyBounded(InputStream in, OutputStream out, long remaining) throws IOException {
+        if (remaining <= 0) throw new IOException("Archive expands beyond the allowed size");
+        byte[] buffer = new byte[StreamUtils.BUFFER_SIZE];
+        long total = 0;
+        int read;
+        while ((read = in.read(buffer)) != -1) {
+            total += read;
+            if (total > remaining) throw new IOException("Archive expands beyond the allowed size");
+            out.write(buffer, 0, read);
+        }
+        out.flush();
+        return total;
+    }
+
+    private static String getSafeSymlinkName(File destination, File linkFile, String linkName) throws IOException {
+        if (linkName == null || linkName.isEmpty() || linkName.matches("^[A-Za-z]:.*")) {
+            throw new IOException("Unsafe archive symlink");
+        }
+        String normalized = linkName.replace('\\', '/');
+        File parent = linkFile.getParentFile();
+        File target;
+        if (normalized.startsWith("/")) target = new File(destination, normalized.substring(1));
+        else target = new File(parent, normalized);
+        File root = destination.getCanonicalFile();
+        File canonicalTarget = target.getCanonicalFile();
+        if (!canonicalTarget.equals(root) && !canonicalTarget.getPath().startsWith(root.getPath() + File.separator)) {
+            throw new IOException("Archive symlink escapes the destination");
+        }
+        if (!normalized.startsWith("/")) return normalized;
+        String relative = parent.getCanonicalFile().toPath().relativize(canonicalTarget.toPath()).toString();
+        relative = relative.replace(File.separatorChar, '/');
+        return relative.isEmpty() ? "." : relative;
+    }
+
+    private static File getSafeEntryFile(File destination, String entryName) throws IOException {
+        File root = destination.getCanonicalFile();
+        File target = new File(root, entryName).getCanonicalFile();
+        if (!target.equals(root) && !target.getPath().startsWith(root.getPath() + File.separator)) {
+            throw new IOException("Archive entry escapes the destination");
+        }
+        return target;
     }
 
     public static long getContentLength(Type type, Context context, String assetFile, File destination) {

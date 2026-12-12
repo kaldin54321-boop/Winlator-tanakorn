@@ -14,6 +14,7 @@ import androidx.core.graphics.ColorUtils;
 
 import com.winlator.core.Bitmask;
 import com.winlator.core.CubicBezierInterpolator;
+import com.winlator.ui.theme.AppThemeState;
 import com.winlator.math.Mathf;
 import com.winlator.widget.InputControlsView;
 import com.winlator.widget.TouchpadView;
@@ -453,6 +454,17 @@ public class ControlElement {
     }
 
     public void draw(Canvas canvas) {
+        // WinHub GameHub (FUSION flat) visuals. Draw-only: element positions,
+        // bounds, hit-testing and touch handling are unchanged. RADIAL_MENU
+        // has no WinHub equivalent and keeps the original rendering.
+        if (type == Type.RADIAL_MENU) {
+            drawOriginal(canvas);
+            return;
+        }
+        drawGameHubFlat(canvas);
+    }
+
+    private void drawOriginal(Canvas canvas) {
         int snappingSize = inputControlsView.getSnappingSize();
         Paint paint = inputControlsView.getPaint();
         int lightColor = getLightColor();
@@ -790,6 +802,313 @@ public class ControlElement {
                 canvas.drawCircle(cx, cy, radius, paint);
                 break;
             }
+        }
+    }
+
+    // ------------------------------------------------------------ WinHub GameHub (FUSION flat) visuals
+    // Ported from winhub-emu/winhub ControlElement.drawGameHub flat styles.
+    // Draw-only: bounding boxes, centers, sizes, states and touch handling are
+    // the existing ones; only fills/strokes/shapes below the surface change.
+
+    private static final class FlatPalette {
+        int fill, pFill, stroke, pStroke, text, pText;
+        int stickBase, stickBaseHeld, knob, knobHeld;
+        float strokeDp;
+    }
+
+    private static int shade(int tint, float opacity, int alpha, float factor) {
+        return Color.argb((int) (alpha * opacity),
+                (int) (Color.red(tint) * factor), (int) (Color.green(tint) * factor), (int) (Color.blue(tint) * factor));
+    }
+
+    private static int light(int tint, float opacity, int alpha, float factor) {
+        return Color.argb((int) (alpha * opacity),
+                (int) (Color.red(tint) + (255 - Color.red(tint)) * factor),
+                (int) (Color.green(tint) + (255 - Color.green(tint)) * factor),
+                (int) (Color.blue(tint) + (255 - Color.blue(tint)) * factor));
+    }
+
+    /** FUSION is the WinHub default flat palette (accent darkened/lightened, scaled by opacity). */
+    private static FlatPalette fusionPalette(int accent, float o) {
+        FlatPalette p = new FlatPalette();
+        p.fill = shade(accent, o, 80, 0.12f);
+        p.pFill = shade(accent, o, 160, 1f);
+        p.stroke = light(accent, o, 150, 0.25f);
+        p.pStroke = light(accent, o, 230, 0.7f);
+        p.text = light(accent, o, 210, 0.75f);
+        p.pText = Color.WHITE;
+        p.stickBase = shade(accent, o, 60, 0.12f);
+        p.stickBaseHeld = p.pFill;
+        p.knob = shade(accent, o, 120, 0.35f);
+        p.knobHeld = p.pFill;
+        p.strokeDp = 1.5f;
+        return p;
+    }
+
+    private int resolveAccentColor() {
+        try {
+            return 0xff000000 | (AppThemeState.getCurrentAccentArgb() & 0x00ffffff);
+        }
+        catch (Exception e) {
+            return 0xff0277bd;
+        }
+    }
+
+    private boolean isGameHubEngaged() {
+        return propertyFlags.isSet(FLAG_PRESSED)
+                || (propertyFlags.isSet(FLAG_TOGGLE_SWITCH) && propertyFlags.isSet(FLAG_SELECTED))
+                || currentPointerId != -1 && (type == Type.STICK || type == Type.TRACKPAD);
+    }
+
+    private void drawGameHubShape(Canvas canvas, Paint paint, Rect bb, int color, boolean fill, Shape shapeOverride) {
+        if (fill) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(color);
+        }
+        int snappingSize = inputControlsView.getSnappingSize();
+        Shape renderShape = shapeOverride != null ? shapeOverride : Shape.ROUND_RECT;
+        switch (renderShape) {
+            case CIRCLE:
+                canvas.drawCircle(bb.centerX(), bb.centerY(), Math.min(bb.width(), bb.height()) * 0.5f, paint);
+                break;
+            case RECT:
+                canvas.drawRect(bb, paint);
+                break;
+            case ROUND_RECT: {
+                float r = bb.height() * 0.5f;
+                canvas.drawRoundRect(bb.left, bb.top, bb.right, bb.bottom, r, r, paint);
+                break;
+            }
+            case SQUARE: {
+                float r = snappingSize * 0.85f * scale;
+                float size = Math.min(bb.width(), bb.height());
+                float left = bb.centerX() - size * 0.5f;
+                float top = bb.centerY() - size * 0.5f;
+                canvas.drawRoundRect(left, top, left + size, top + size, r, r, paint);
+                break;
+            }
+        }
+    }
+
+    /** Flat key: triggers/bumpers are wide pills, everything else keeps its own shape. */
+    private void drawFlatKey(Canvas canvas, Paint paint, Rect bb, boolean pill, boolean held, FlatPalette pal) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(held ? pal.pFill : pal.fill);
+        if (pill) {
+            float corner = bb.height() * 0.5f * 0.55f;
+            canvas.drawRoundRect(bb.left, bb.top, bb.right, bb.bottom, corner, corner, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(held ? pal.pStroke : pal.stroke);
+            canvas.drawRoundRect(bb.left, bb.top, bb.right, bb.bottom, corner, corner, paint);
+            return;
+        }
+        drawGameHubShape(canvas, paint, bb, held ? pal.pFill : pal.fill, true, shape);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setColor(held ? pal.pStroke : pal.stroke);
+        drawGameHubShape(canvas, paint, bb, 0, false, shape);
+    }
+
+    /** Flat stick: base disc with a knob that follows the finger. */
+    private void drawFlatStick(Canvas canvas, Paint paint, float cx, float cy, float ringRadius, float knobX,
+                               float knobY, boolean held, FlatPalette pal) {
+        int stroke = held ? pal.pStroke : pal.stroke;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(held ? pal.stickBaseHeld : pal.stickBase);
+        canvas.drawCircle(cx, cy, ringRadius, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setColor(stroke);
+        canvas.drawCircle(cx, cy, ringRadius, paint);
+        float knobRadius = ringRadius * 0.46f;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(held ? pal.knobHeld : pal.knob);
+        canvas.drawCircle(knobX, knobY, knobRadius, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setColor(stroke);
+        canvas.drawCircle(knobX, knobY, knobRadius, paint);
+    }
+
+    /** Flat D-pad: four round pads with arrows, lit one direction at a time (states[] is up/right/down/left). */
+    private void drawFlatDpad(Canvas canvas, Paint paint, float cx, float cy, float radius, FlatPalette pal) {
+        float padRadius = radius / 3f;
+        float offset = radius * 2f / 3f;
+        float[][] dirs = {{0f, -1f}, {1f, 0f}, {0f, 1f}, {-1f, 0f}};
+        Path arrowPath = new Path();
+        for (int i = 0; i < 4; i++) {
+            boolean held = i < states.length && states[i];
+            float px = cx + dirs[i][0] * offset;
+            float py = cy + dirs[i][1] * offset;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(held ? pal.pFill : pal.fill);
+            canvas.drawCircle(px, py, padRadius, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(held ? pal.pStroke : pal.stroke);
+            canvas.drawCircle(px, py, padRadius, paint);
+
+            float size = padRadius * 0.34f;
+            float fx = dirs[i][0];
+            float fy = dirs[i][1];
+            arrowPath.reset();
+            arrowPath.moveTo(px + fx * size, py + fy * size);
+            arrowPath.lineTo(px - fx * size * 0.7f - fy * size, py - fy * size * 0.7f + fx * size);
+            arrowPath.lineTo(px - fx * size * 0.7f + fy * size, py - fy * size * 0.7f - fx * size);
+            arrowPath.close();
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(held ? pal.pText : pal.text);
+            canvas.drawPath(arrowPath, paint);
+        }
+    }
+
+    private void drawGameHubFlat(Canvas canvas) {
+        int snappingSize = inputControlsView.getSnappingSize();
+        Paint paint = inputControlsView.getPaint();
+        Rect boundingBox = getBoundingBox();
+        boolean engaged = isGameHubEngaged();
+
+        float elementOpacity = inputControlsView.isEditMode() ? Math.max(0.15f, opacity) : opacity;
+        float dim = inputControlsView.getOverlayOpacity() * elementOpacity;
+        int accent = resolveAccentColor();
+        FlatPalette pal = fusionPalette(accent, dim);
+
+        // Editor selection feedback (the original highlight stroke). A latched
+        // toggle already reads as engaged, so it needs no extra stroke.
+        if (propertyFlags.isSet(FLAG_SELECTED) && !propertyFlags.isSet(FLAG_TOGGLE_SWITCH)) {
+            int highlight = getHighlightColor();
+            pal.stroke = highlight;
+            pal.pStroke = highlight;
+        }
+
+        float strokeWidth = Math.max(2f, pal.strokeDp * inputControlsView.getResources().getDisplayMetrics().density);
+        paint.setStrokeWidth(strokeWidth);
+        paint.setStrokeJoin(Paint.Join.ROUND);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+
+        switch (type) {
+            case BUTTON:
+            case MIDI_KEY: {
+                float cx = boundingBox.centerX();
+                float cy = boundingBox.centerY();
+                boolean isTrigger = GameHubLayout.triggerShapeFor(GameHubLayout.roleFor(this)) != null;
+
+                drawFlatKey(canvas, paint, boundingBox, isTrigger, engaged, pal);
+
+                if (hasCustomIcon() && drawCustomIcon(canvas, cx, cy, boundingBox.width(), boundingBox.height(), true)) {
+                    // Custom pack icon over the flat key face (original precedence kept).
+                }
+                else if (iconId > 0) {
+                    drawIcon(canvas, cx, cy, boundingBox.width(), boundingBox.height(), iconId, false);
+                }
+                else {
+                    String label = getDisplayText();
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(engaged ? pal.pText : pal.text);
+                    paint.setTextSize(Math.min(getTextSizeForWidth(paint, label, boundingBox.width() - strokeWidth * 2), snappingSize * 2 * scale));
+                    paint.setTextAlign(Paint.Align.CENTER);
+                    paint.setFakeBoldText(true);
+                    canvas.drawText(label, cx, (cy - ((paint.descent() + paint.ascent()) * 0.5f)), paint);
+                    paint.setFakeBoldText(false);
+                }
+                break;
+            }
+            case STICK: {
+                int cx = boundingBox.centerX();
+                int cy = boundingBox.centerY();
+                float ringRadius = boundingBox.height() * 0.5f;
+
+                // Dead-zone indicator, as in WinHub.
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Color.argb(40, 255, 0, 0));
+                canvas.drawCircle(cx, cy, snappingSize * 1.8f * scale * STICK_DEAD_ZONE, paint);
+
+                boolean stickHeld = currentPointerId != -1;
+                float knobX = stickHeld && currentPosition != null ? currentPosition.x : cx;
+                float knobY = stickHeld && currentPosition != null ? currentPosition.y : cy;
+                drawFlatStick(canvas, paint, cx, cy, ringRadius, knobX, knobY, stickHeld, pal);
+                break;
+            }
+            case D_PAD: {
+                float cx = boundingBox.centerX();
+                float cy = boundingBox.centerY();
+                float radius = Math.min(boundingBox.width(), boundingBox.height()) * 0.5f;
+                drawFlatDpad(canvas, paint, cx, cy, radius, pal);
+                break;
+            }
+            case TRACKPAD: {
+                float radius = boundingBox.height() * 0.18f;
+                boolean held = currentPointerId != -1;
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(held ? pal.pFill : pal.fill);
+                canvas.drawRoundRect(boundingBox.left, boundingBox.top, boundingBox.right, boundingBox.bottom, radius, radius, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setColor(held ? pal.pStroke : pal.stroke);
+                canvas.drawRoundRect(boundingBox.left, boundingBox.top, boundingBox.right, boundingBox.bottom, radius, radius, paint);
+                break;
+            }
+            case RANGE_BUTTON: {
+                Range range = getRange();
+                float radius = snappingSize * 0.75f * scale;
+                float elementSize = scroller.getElementSize();
+                float minTextSize = snappingSize * 2 * scale;
+                float scrollOffset = scroller.getScrollOffset();
+                byte[] rangeIndex = scroller.getRangeIndex();
+
+                drawGameHubShape(canvas, paint, boundingBox, engaged ? pal.pFill : pal.fill, true, Shape.ROUND_RECT);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setColor(engaged ? pal.pStroke : pal.stroke);
+                drawGameHubShape(canvas, paint, boundingBox, 0, false, Shape.ROUND_RECT);
+
+                Path clipPath = new Path();
+                clipPath.addRoundRect(boundingBox.left, boundingBox.top, boundingBox.right, boundingBox.bottom,
+                        radius, radius, Path.Direction.CW);
+                canvas.save();
+                canvas.clipPath(clipPath);
+
+                if (orientation == 0) {
+                    float lineTop = boundingBox.top + strokeWidth * 0.5f;
+                    float lineBottom = boundingBox.bottom - strokeWidth * 0.5f;
+                    float startX = boundingBox.left - (scrollOffset % elementSize);
+                    for (byte i = rangeIndex[0]; i < rangeIndex[1]; i++) {
+                        int index = i % range.max;
+                        paint.setStyle(Paint.Style.STROKE);
+                        paint.setColor(pal.stroke);
+                        if (startX > boundingBox.left && startX < boundingBox.right)
+                            canvas.drawLine(startX, lineTop, startX, lineBottom, paint);
+                        String text = getRangeTextForIndex(range, index);
+                        if (startX < boundingBox.right && startX + elementSize > boundingBox.left) {
+                            paint.setStyle(Paint.Style.FILL);
+                            paint.setColor(engaged ? pal.pText : pal.text);
+                            paint.setTextSize(Math.min(getTextSizeForWidth(paint, text, elementSize - strokeWidth * 2), minTextSize));
+                            paint.setTextAlign(Paint.Align.CENTER);
+                            canvas.drawText(text, startX + elementSize * 0.5f, (boundingBox.centerY() - ((paint.descent() + paint.ascent()) * 0.5f)), paint);
+                        }
+                        startX += elementSize;
+                    }
+                }
+                else {
+                    float lineLeft = boundingBox.left + strokeWidth * 0.5f;
+                    float lineRight = boundingBox.right - strokeWidth * 0.5f;
+                    float startY = boundingBox.top - (scrollOffset % elementSize);
+                    for (byte i = rangeIndex[0]; i < rangeIndex[1]; i++) {
+                        int index = i % range.max;
+                        paint.setStyle(Paint.Style.STROKE);
+                        paint.setColor(pal.stroke);
+                        if (startY > boundingBox.top && startY < boundingBox.bottom)
+                            canvas.drawLine(lineLeft, startY, lineRight, startY, paint);
+                        String text = getRangeTextForIndex(range, index);
+                        if (startY < boundingBox.bottom && startY + elementSize > boundingBox.top) {
+                            paint.setStyle(Paint.Style.FILL);
+                            paint.setColor(engaged ? pal.pText : pal.text);
+                            paint.setTextSize(Math.min(getTextSizeForWidth(paint, text, elementSize - strokeWidth * 2), minTextSize));
+                            paint.setTextAlign(Paint.Align.CENTER);
+                            canvas.drawText(text, boundingBox.centerX(), startY + elementSize * 0.5f - ((paint.descent() + paint.ascent()) * 0.5f), paint);
+                        }
+                        startY += elementSize;
+                    }
+                }
+                canvas.restore();
+                break;
+            }
+            default:
+                break;
         }
     }
 

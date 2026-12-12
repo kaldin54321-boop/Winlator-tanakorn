@@ -127,9 +127,23 @@ public class ControlsProfile implements Comparable<ControlsProfile>, GamepadSlot
         return elementsLoaded;
     }
 
-    public void save() {
-        File file = getProfileFile(context, id);
+    public interface SaveListener {
+        void onSaved();
+    }
 
+    private SaveListener saveListener;
+
+    public void setSaveListener(SaveListener saveListener) {
+        this.saveListener = saveListener;
+    }
+
+    public void save() {
+        String json = toJSONString();
+        if (json != null) FileUtils.writeString(getProfileFile(context, id), json);
+        if (saveListener != null) saveListener.onSaved();
+    }
+
+    public String toJSONString() {
         try {
             JSONObject data = new JSONObject();
             data.put("id", id);
@@ -138,16 +152,16 @@ public class ControlsProfile implements Comparable<ControlsProfile>, GamepadSlot
             if (disableMouseInput) data.put("disableMouseInput", disableMouseInput);
 
             JSONArray elementsJSONArray = new JSONArray();
-            if (!elementsLoaded && file.isFile()) {
-                JSONObject profileJSONObject = new JSONObject(FileUtils.readString(file));
+            if (!elementsLoaded && getProfileFile(context, id).isFile()) {
+                JSONObject profileJSONObject = new JSONObject(FileUtils.readString(getProfileFile(context, id)));
                 elementsJSONArray = profileJSONObject.getJSONArray("elements");
             }
             else for (ControlElement element : elements) elementsJSONArray.put(element.toJSONObject());
             data.put("elements", elementsJSONArray);
 
             JSONArray controllersJSONArray = new JSONArray();
-            if (!controllersLoaded && file.isFile()) {
-                JSONObject profileJSONObject = new JSONObject(FileUtils.readString(file));
+            if (!controllersLoaded && getProfileFile(context, id).isFile()) {
+                JSONObject profileJSONObject = new JSONObject(FileUtils.readString(getProfileFile(context, id)));
                 if (profileJSONObject.has("controllers")) controllersJSONArray = profileJSONObject.getJSONArray("controllers");
             }
             else {
@@ -158,9 +172,11 @@ public class ControlsProfile implements Comparable<ControlsProfile>, GamepadSlot
             }
             if (controllersJSONArray.length() > 0) data.put("controllers", controllersJSONArray);
 
-            FileUtils.writeString(file, data.toString());
+            return data.toString();
         }
-        catch (JSONException e) {}
+        catch (JSONException e) {
+            return null;
+        }
     }
 
     public static File getProfileFile(Context context, int id) {

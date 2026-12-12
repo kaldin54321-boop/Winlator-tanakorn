@@ -22,6 +22,8 @@ import com.winlator.R;
 import com.winlator.core.AppUtils;
 import com.winlator.core.EnvVars;
 import com.winlator.core.UnitUtils;
+import com.winlator.ui.ModernSpinner;
+import com.winlator.ui.theme.AppThemeState;
 
 import java.util.Arrays;
 
@@ -73,6 +75,7 @@ public class EnvVarsView extends FrameLayout {
 
     public EnvVarsView(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) {
         super(context, attrs, defStyleAttr, defStyleRes);
+        AppThemeState.init(context.getApplicationContext());
         inflater = LayoutInflater.from(context);
         container = new LinearLayout(context);
         container.setOrientation(LinearLayout.VERTICAL);
@@ -81,6 +84,7 @@ public class EnvVarsView extends FrameLayout {
 
         emptyTextView = new TextView(context);
         emptyTextView.setText(R.string.no_items_to_display);
+        emptyTextView.setTextColor(AppUtils.getThemeColor(context, R.attr.colorPrimaryText));
         emptyTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         emptyTextView.setGravity(Gravity.CENTER);
         int padding = (int)UnitUtils.dpToPx(16);
@@ -117,7 +121,9 @@ public class EnvVarsView extends FrameLayout {
     public void add(String name, String value) {
         final Context context = getContext();
         final View itemView = inflater.inflate(R.layout.env_vars_list_item, container, false);
-        ((TextView)itemView.findViewById(R.id.TextView)).setText(name);
+        TextView nameView = itemView.findViewById(R.id.TextView);
+        nameView.setText(name);
+        nameView.setTextColor(AppThemeState.getCurrentOnSurfaceArgb());
 
         String[] knownEnvVar = findKnownEnvVar(name);
         GetValueCallback getValueCallback;
@@ -127,6 +133,8 @@ public class EnvVarsView extends FrameLayout {
         switch (type) {
             case "CHECKBOX":
                 final ToggleButton toggleButton = itemView.findViewById(R.id.ToggleButton);
+                toggleButton.setBackground(com.winlator.ui.ModernLegacyButtons.createToggleBackground(
+                    context.getResources().getDisplayMetrics().density, 52, 28));
                 toggleButton.setVisibility(VISIBLE);
                 toggleButton.setChecked(value.equals("1") || value.equals("true"));
                 getValueCallback = () -> toggleButton.isChecked() ? knownEnvVar[3] : knownEnvVar[2];
@@ -134,8 +142,9 @@ public class EnvVarsView extends FrameLayout {
             case "SELECT":
                 String[] items = Arrays.copyOfRange(knownEnvVar, 2, knownEnvVar.length);
                 final Spinner spinner = itemView.findViewById(R.id.Spinner);
-                spinner.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, items));
+                spinner.setAdapter(new ArrayAdapter<>(context, R.layout.spinner_dropdown_item, items));
                 AppUtils.setSpinnerSelectionFromValue(spinner, value);
+                ModernSpinner.style(spinner);
                 spinner.setVisibility(VISIBLE);
                 getValueCallback = () -> spinner.getSelectedItem().toString();
                 break;
@@ -143,6 +152,11 @@ public class EnvVarsView extends FrameLayout {
                 final MultiSelectionComboBox comboBox = itemView.findViewById(R.id.MultiSelectionComboBox);
                 comboBox.setItems(Arrays.copyOfRange(knownEnvVar, 2, knownEnvVar.length));
                 comboBox.setSelectedItems(value.split(","));
+                comboBox.setBackground(ModernSpinner.createComboBackground(
+                    context.getResources().getDisplayMetrics().density));
+                comboBox.setTextColor(AppThemeState.getCurrentOnSurfaceArgb());
+                ModernSpinner.applyDropdownArrow(comboBox, context,
+                    context.getResources().getDisplayMetrics().density);
                 comboBox.setVisibility(VISIBLE);
                 getValueCallback = comboBox::getSelectedItemsAsString;
                 break;
@@ -150,6 +164,8 @@ public class EnvVarsView extends FrameLayout {
             case "NUMBER":
             default:
                 final EditText editText = itemView.findViewById(R.id.EditText);
+                editText.setTextColor(AppThemeState.getCurrentOnSurfaceArgb());
+                editText.setHintTextColor(AppThemeState.getCurrentOnSurfaceVariantArgb());
                 editText.setVisibility(VISIBLE);
                 editText.setText(value);
                 if (type.equals("NUMBER")) editText.setInputType(InputType.TYPE_CLASS_NUMBER);
@@ -158,7 +174,10 @@ public class EnvVarsView extends FrameLayout {
         }
 
         itemView.setTag(getValueCallback);
-        itemView.findViewById(R.id.BTRemove).setOnClickListener((v) -> {
+        android.widget.ImageButton removeButton = itemView.findViewById(R.id.BTRemove);
+        removeButton.setImageTintList(android.content.res.ColorStateList.valueOf(
+            AppThemeState.getCurrentOnSurfaceVariantArgb()));
+        removeButton.setOnClickListener((v) -> {
             container.removeView(itemView);
             if (container.getChildCount() == 0) emptyTextView.setVisibility(View.VISIBLE);
         });

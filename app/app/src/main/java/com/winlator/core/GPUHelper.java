@@ -192,8 +192,15 @@ public abstract class GPUHelper {
         return gpuInfo.get("renderer");
     }
 
-    public static String glGetVendor(Context context) {
-        final SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
+    public static boolean isMaliGpu(Context context) {
+        return glGetRenderer(context).toLowerCase(Locale.ENGLISH).contains("mali");
+    }
+
+    public static boolean isAdrenoGpu(Context context) {
+        return glGetRenderer(context).toLowerCase(Locale.ENGLISH).contains("adreno");
+    }
+
+    public static String glGetVendor(Context context) {        final SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
         String value = preferences.getString("gpu_vendor", "");
         if (!value.isEmpty()) return value;
 

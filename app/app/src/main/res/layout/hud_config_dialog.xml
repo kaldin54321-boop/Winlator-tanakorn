@@ -8,13 +8,14 @@
     android:orientation="vertical">
 
     <ScrollView
-        android:layout_width="320dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:minWidth="300dp"
             android:orientation="vertical"
             android:padding="8dp">
 
@@ -91,17 +92,19 @@
         android:layout_marginTop="12dp"
         android:layout_marginBottom="4dp" />
 
-    <GridLayout
+    <!-- Two-column checkbox rows (plain LinearLayouts): GridLayout with
+         column weights mis-measures hugely tall under the unbounded height
+         spec used inside scroll containers in landscape. -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:columnCount="2"
-        android:alignmentMode="alignMargins">
+        android:orientation="horizontal">
 
         <CheckBox
             android:id="@+id/CBShowFPS"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_columnWeight="1"
+            android:layout_weight="1"
             android:text="@string/show_fps"
             android:textSize="13sp" />
 
@@ -109,15 +112,21 @@
             android:id="@+id/CBShowRAM"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_columnWeight="1"
+            android:layout_weight="1"
             android:text="@string/show_ram"
             android:textSize="13sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
 
         <CheckBox
             android:id="@+id/CBShowCPU"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_columnWeight="1"
+            android:layout_weight="1"
             android:text="@string/show_cpu"
             android:textSize="13sp" />
 
@@ -125,15 +134,21 @@
             android:id="@+id/CBShowGPU"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_columnWeight="1"
+            android:layout_weight="1"
             android:text="@string/show_gpu"
             android:textSize="13sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
 
         <CheckBox
             android:id="@+id/CBShowBattery"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_columnWeight="1"
+            android:layout_weight="1"
             android:text="@string/show_battery"
             android:textSize="13sp" />
 
@@ -141,15 +156,21 @@
             android:id="@+id/CBShowPower"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_columnWeight="1"
+            android:layout_weight="1"
             android:text="@string/show_power"
             android:textSize="13sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
 
         <CheckBox
             android:id="@+id/CBShowRenderer"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_columnWeight="1"
+            android:layout_weight="1"
             android:text="@string/show_renderer_info"
             android:textSize="13sp" />
 
@@ -157,10 +178,10 @@
             android:id="@+id/CBShowTemp"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_columnWeight="1"
+            android:layout_weight="1"
             android:text="@string/show_temp"
             android:textSize="13sp" />
-    </GridLayout>
+    </LinearLayout>
 
     <TextView
         android:layout_width="wrap_content"

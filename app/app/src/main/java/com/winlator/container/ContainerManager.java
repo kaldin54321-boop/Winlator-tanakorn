@@ -6,17 +6,20 @@ import android.os.Handler;
 import com.winlator.R;
 import com.winlator.core.Callback;
 import com.winlator.core.FileUtils;
+import com.winlator.core.StringUtils;
 import com.winlator.core.TarCompressorUtils;
 import com.winlator.core.WineInfo;
+import com.winlator.core.WineUtils;
+import com.winlator.win32.MSLink;
 import com.winlator.xenvironment.RootFS;
 
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.concurrent.Executors;
 
 public class ContainerManager {
@@ -140,8 +143,9 @@ public class ContainerManager {
         dstContainer.setName(srcContainer.getName()+" ("+context.getString(R.string.copy)+")");
         dstContainer.setScreenSize(srcContainer.getScreenSize());
         dstContainer.setEnvVars(srcContainer.getEnvVars());
-        dstContainer.setCPUList(srcContainer.getCPUList());
-        dstContainer.setCPUListWoW64(srcContainer.getCPUListWoW64());
+        dstContainer.setCPUList(srcContainer.getRawCPUList());
+        dstContainer.setCPUListWoW64(srcContainer.getRawCPUListWoW64());
+        dstContainer.setCpuPerformanceMode(srcContainer.getCpuPerformanceMode());
         dstContainer.setGraphicsDriver(srcContainer.getGraphicsDriver());
         dstContainer.setGraphicsDriverConfig(srcContainer.getGraphicsDriverConfig());
         dstContainer.setDXWrapper(srcContainer.getDXWrapper());
@@ -176,26 +180,11 @@ public class ContainerManager {
         ArrayList<Shortcut> shortcuts = new ArrayList<>();
 
         if (selectedFolder != null) {
-            File[] files = selectedFolder.file.listFiles();
-            if (files != null) {
-                for (File file : files) {
-                    if (file.getName().endsWith(".desktop") || file.isDirectory()) {
-                        shortcuts.add(new Shortcut(selectedFolder.container, file));
-                    }
-                }
-            }
+            loadShortcutsFrom(shortcuts, selectedFolder.container, selectedFolder.file);
         }
         else {
             for (Container container : containers) {
-                File desktopDir = new File(container.getUserDir(), "Desktop");
-                File[] files = desktopDir.listFiles();
-                if (files != null) {
-                    for (File file : files) {
-                        if (file.getName().endsWith(".desktop") || file.isDirectory()) {
-                            shortcuts.add(new Shortcut(container, file));
-                        }
-                    }
-                }
+                loadShortcutsFrom(shortcuts, container, new File(container.getUserDir(), "Desktop"));
             }
         }
 
@@ -205,6 +194,56 @@ public class ContainerManager {
             return value;
         });
         return shortcuts;
+    }
+
+    private void loadShortcutsFrom(ArrayList<Shortcut> shortcuts, Container container, File dir) {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+
+        for (File file : files) {
+            if (file.getName().endsWith(".desktop") || file.isDirectory()) {
+                shortcuts.add(new Shortcut(container, file));
+            }
+            else if (file.isFile() && file.getName().toLowerCase(Locale.ENGLISH).endsWith(".lnk")) {
+                File desktopFile = createDesktopFileFromLink(file);
+                if (desktopFile != null) shortcuts.add(new Shortcut(container, desktopFile));
+            }
+        }
+    }
+
+    public File createDesktopFileFromLink(File linkFile) {
+        String shortcutName = FileUtils.getBasename(linkFile.getName());
+        File desktopFile = new File(linkFile.getParentFile(), shortcutName+".desktop");
+        if (desktopFile.exists()) return null;
+
+        MSLink.LinkInfo linkInfo;
+        try {
+            linkInfo = MSLink.extractLinkInfo(linkFile);
+        }
+        catch (Exception e) {
+            return null;
+        }
+
+        if (linkInfo == null || linkInfo.isDirectory || linkInfo.targetPath == null) return null;
+
+        String targetPath = linkInfo.targetPath.trim();
+        if (targetPath.length() < 2 || targetPath.charAt(1) != ':') return null;
+
+        StringBuilder content = new StringBuilder();
+        content.append("[Desktop Entry]\n");
+        content.append("Name=").append(shortcutName).append("\n");
+        content.append("Exec=wine \"").append(StringUtils.escapeDOSPath(targetPath)).append("\"\n");
+        content.append("Type=Application\n");
+        content.append("StartupNotify=true\n");
+        content.append("Icon=\n");
+
+        if (linkInfo.arguments != null && !linkInfo.arguments.trim().isEmpty()) {
+            content.append("\n[Extra Data]\n");
+            content.append("execArgs=").append(linkInfo.arguments.trim()).append("\n");
+        }
+
+        FileUtils.writeString(desktopFile, content.toString());
+        return desktopFile.isFile() ? desktopFile : null;
     }
 
     public ArrayList<FileInfo> loadFiles(Container container, FileInfo parent) {
@@ -241,39 +280,33 @@ public class ContainerManager {
         return null;
     }
 
-    private void copyCommonDlls(String srcName, String dstName, JSONObject commonDlls, File containerDir) throws JSONException {
-        File srcDir = new File(RootFS.find(context).getRootDir(), "/opt/wine/lib/wine/"+srcName);
-        JSONArray dlnames = commonDlls.getJSONArray(dstName);
-
-        for (int i = 0; i < dlnames.length(); i++) {
-            String dlname = dlnames.getString(i);
-            File dstFile = new File(containerDir, ".wine/drive_c/windows/"+dstName+"/"+dlname);
-            FileUtils.copy(new File(srcDir, dlname), dstFile);
-        }
-    }
-
     private boolean extractContainerPatternFile(String wineVersion, File containerDir) {
+        RootFS rootFS = RootFS.find(context);
         if (WineInfo.isMainWineVersion(wineVersion)) {
             boolean result = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, context, "container_pattern.tzst", containerDir);
-
             if (result) {
-                try {
-                    JSONObject commonDlls = new JSONObject(FileUtils.readString(context, "common_dlls.json"));
-                    copyCommonDlls("x86_64-windows", "system32", commonDlls, containerDir);
-                    copyCommonDlls("i386-windows", "syswow64", commonDlls, containerDir);
-                }
-                catch (JSONException e) {
-                    return false;
-                }
+                WineUtils.copyCommonDlls(context, new File(rootFS.getRootDir(), "opt/wine"), containerDir);
             }
-
             return result;
         }
         else {
-            File installedWineDir = RootFS.find(context).getInstalledWineDir();
+            File installedWineDir = rootFS.getInstalledWineDir();
             WineInfo wineInfo = WineInfo.fromIdentifier(context, wineVersion);
             File file = new File(installedWineDir, "container-pattern-"+wineInfo.fullVersion()+".tzst");
-            return TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, file, containerDir);
+            boolean result = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, file, containerDir);
+            // Patterns that already ship their own builtins (e.g. a .whp
+            // package's matching container-pattern-*.tzst) are left untouched;
+            // the stock-built pattern used for Kron4ek/TKG/Proton has no
+            // kernel32.dll, which makes the first process exit with status 53.
+            if (result && wineInfo.path != null) {
+                if (!new File(containerDir, ".wine/drive_c/windows/system32/kernel32.dll").isFile()) {
+                    WineUtils.copyCommonDlls(context, new File(wineInfo.path), containerDir);
+                }
+                // The pattern's winsxs v6 common controls belong to the main
+                // Wine build; stock builds must use their own comctl32_v6.dll.
+                WineUtils.ensureCustomWineComctl32V6(new File(wineInfo.path), containerDir);
+            }
+            return result;
         }
     }
 }

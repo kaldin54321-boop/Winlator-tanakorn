@@ -31,28 +31,35 @@ import java.util.Locale;
 
 public abstract class GeneralComponents {
     public enum InstallMode {DOWNLOAD, FILE, BOTH}
-    private static final String INSTALLABLE_COMPONENTS_URL_BRUNO = "https://raw.githubusercontent.com/brunodev85/winlator/main/installable_components/%s";
-    private static final String INSTALLABLE_COMPONENTS_URL_WINHUB = "https://raw.githubusercontent.com/winhub-emu/winhub/main/installable_components/%s";
-    private static final String INSTALLABLE_COMPONENTS_URL_AFEI = "https://raw.githubusercontent.com/afeimod/winlator-mod/main/10.0/%s";
-    public static final String COMPONENT_SOURCE_BRUNO = "bruno";
-    public static final String COMPONENT_SOURCE_WINHUB = "winhub";
-    public static final String COMPONENT_SOURCE_AFEI = "afei";
 
-    public static String getInstallableComponentsBaseUrl(Context context) {
-        String source = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getString("component_source", COMPONENT_SOURCE_BRUNO);
-        if (COMPONENT_SOURCE_WINHUB.equals(source)) return INSTALLABLE_COMPONENTS_URL_WINHUB;
-        if (COMPONENT_SOURCE_AFEI.equals(source)) return INSTALLABLE_COMPONENTS_URL_AFEI;
-        return INSTALLABLE_COMPONENTS_URL_BRUNO;
+    /** Optional item filter for component spinners (e.g. restrict the
+     *  Adrenotools driver list of a renderer to its supported drivers). */
+    public interface ItemFilter {
+        boolean accept(String item);
+    }
+
+    /** Optional download provider for the import button. Supplying one adds
+     *  a download entry even to FILE-only component types, letting a single
+     *  config dialog offer its own release-backed flow without changing the
+     *  behavior of the same component type in other dialogs. */
+    public interface DownloadProvider {
+        void onDownloadRequested(Activity activity, Spinner spinner, String defaultItem, ItemFilter filter);
+    }
+    public static final String INSTALLABLE_COMPONENTS_REPO_URL = "https://raw.githubusercontent.com/brunodev85/winlator/main/installable_components";
+    private static final String INSTALLABLE_COMPONENTS_URL = INSTALLABLE_COMPONENTS_REPO_URL + "/%s";
+
+    public static String getInstallableComponentsBaseUrl() {
+        return INSTALLABLE_COMPONENTS_URL;
     }
 
     public enum Type {
-        BOX64, TURNIP, VIRGL, DXVK, VKD3D, WINED3D, SOUNDFONT, ADRENOTOOLS_DRIVER, VEGAS;
+        BOX64, TURNIP, VIRGL, DXVK, VKD3D, WINED3D, SOUNDFONT, ADRENOTOOLS_DRIVER, VEGAS, PANDXVK;
 
         private String lowerName() {
             return name().toLowerCase(Locale.ENGLISH);
         }
 
-        private String title() {
+        public String title() {
             switch (this) {
                 case BOX64:
                     return "Box64";
@@ -72,6 +79,8 @@ public abstract class GeneralComponents {
                     return "Adrenotools Driver";
                 case VEGAS:
                     return "Vegas";
+                case PANDXVK:
+                    return "panDXVK";
             }
 
             return "";
@@ -88,6 +97,7 @@ public abstract class GeneralComponents {
                 case DXVK:
                 case VKD3D:
                 case VEGAS:
+                case PANDXVK:
                     return "dxwrapper";
                 case SOUNDFONT:
                     return "soundfont";
@@ -122,6 +132,7 @@ public abstract class GeneralComponents {
                 case VKD3D:
                 case WINED3D:
                 case VEGAS:
+                case PANDXVK:
                     return new File(rootDir, RootFS.WINEPREFIX+"/drive_c/windows");
                 case SOUNDFONT:
                     File destination = new File(context.getCacheDir(), "soundfont");
@@ -137,7 +148,7 @@ public abstract class GeneralComponents {
             if (this == Type.SOUNDFONT || this == ADRENOTOOLS_DRIVER) {
                 installMode = InstallMode.FILE;
             }
-            else if (this == Type.WINED3D || this == Type.DXVK || this == Type.VKD3D || this == Type.VEGAS || this == Type.BOX64) {
+            else if (this == Type.WINED3D || this == Type.DXVK || this == Type.VKD3D || this == Type.VEGAS || this == Type.PANDXVK || this == Type.BOX64) {
                 installMode = InstallMode.BOTH;
             }
             else installMode = InstallMode.DOWNLOAD;
@@ -145,7 +156,7 @@ public abstract class GeneralComponents {
         }
 
         private boolean isVersioned() {
-            return this == BOX64 || this == TURNIP || this == VIRGL || this == DXVK || this == VKD3D || this == WINED3D || this == VEGAS;
+            return this == BOX64 || this == TURNIP || this == VIRGL || this == DXVK || this == VKD3D || this == WINED3D || this == VEGAS || this == PANDXVK;
         }
     }
 
@@ -154,19 +165,20 @@ public abstract class GeneralComponents {
 
         switch (type) {
             case BOX64:
-                items = new String[]{"0.3.8", "0.4.0", DefaultVersion.BOX64};
+                items = new String[]{"0.3.8", "0.4.0", "0.4.4", "0.4.5"};
                 break;
             case TURNIP:
-                items = new String[]{"26.1.0", DefaultVersion.TURNIP};
+                items = new String[]{"26.1.0", "26.2.0", DefaultVersion.TURNIP};
                 break;
             case VIRGL:
-                // Both VirGL assets ship in the apk: legacy 23.1.9 + fixed 25.0.7.
-                items = DefaultVersion.VIRGL.equals("23.1.9")
-                    ? new String[]{"23.1.9"}
-                    : new String[]{"23.1.9", DefaultVersion.VIRGL};
+                // 24.0.9 is the classic-vtest port (correct rendering,
+                // slightly faster than 23.1.9); 23.1.9 stays selectable as
+                // the pre-upgrade fallback. Mesa 25.x guests still render
+                // corrupted geometry through the frozen host.
+                items = new String[]{"23.1.9", DefaultVersion.VIRGL};
                 break;
             case DXVK:
-                items = new String[]{DefaultVersion.MINOR_DXVK, DefaultVersion.MAJOR_DXVK};
+                items = new String[]{DefaultVersion.MINOR_DXVK, DefaultVersion.MAJOR_DXVK, DefaultVersion.PANVK_WRAPPER_DXVK, "1.8.1"};
                 break;
             case VKD3D:
                 items = new String[]{DefaultVersion.VKD3D};
@@ -183,6 +195,9 @@ public abstract class GeneralComponents {
             case VEGAS:
                 items = new String[]{DefaultVersion.VEGAS};
                 break;
+            case PANDXVK:
+                items = new String[]{DefaultVersion.PANDXVK};
+                break;
         }
 
         return new ArrayList<>(Arrays.asList(items));
@@ -192,6 +207,10 @@ public abstract class GeneralComponents {
         File file = new File(context.getFilesDir(), "/installed_components/"+type.lowerName());
         if (!file.isDirectory()) file.mkdirs();
         return file;
+    }
+
+    public static File getComponentSource(Context context, Type type, String identifier) {
+        return type.getSource(context, identifier);
     }
 
     /**
@@ -239,6 +258,41 @@ public abstract class GeneralComponents {
             for (String name : names) result.add(parseDisplayText(type, name));
         }
         return result;
+    }
+
+    /** True when a package with this identifier is stored locally (not a builtin asset). */
+    public static boolean hasInstalledComponent(Type type, Context context, String identifier) {
+        if (identifier == null || identifier.isEmpty()) return false;
+        return type.getSource(context, identifier).exists();
+    }
+
+    public static boolean removeComponent(Type type, Context context, String identifier) {
+        File source = type.getSource(context, identifier);
+        if (!source.exists()) return false;
+        return FileUtils.delete(source);
+    }
+
+    /** Fetches the repository index for [type]; null means the request failed. */
+    public static void fetchAvailableComponents(Type type, final Callback<ArrayList<String>> callback) {
+        HttpUtils.download(String.format(getInstallableComponentsBaseUrl(), type.lowerName()+"/index.txt"), (content) -> {
+            if (content == null) {
+                callback.call(null);
+                return;
+            }
+            ArrayList<String> names = new ArrayList<>();
+            for (String line : content.split("\n")) {
+                String name = line.trim();
+                if (!name.isEmpty()) names.add(name);
+            }
+            callback.call(names);
+        });
+    }
+
+    /** Downloads a repository package into the local component directory. */
+    public static void downloadComponent(Activity activity, Type type, String filename, Callback<Boolean> onDownloadComplete) {
+        File destination = new File(getComponentDir(type, activity), filename);
+        if (destination.isFile()) destination.delete();
+        HttpUtils.download(activity, String.format(getInstallableComponentsBaseUrl(), type.lowerName()+"/"+filename), destination, onDownloadComplete);
     }
 
     public static boolean isBuiltinComponent(Type type, String identifier) {
@@ -335,14 +389,21 @@ public abstract class GeneralComponents {
         if (!tempDir.isDirectory()) tempDir.mkdirs();
 
         boolean extracted = ZipUtils.extract(sourceFile, tempDir);
-        if (!extracted) {
+        // ZipInputStream returns no entries (and ZipUtils reports success)
+        // for a zstd/xz tar, so an empty temp dir must fall through to the
+        // tar extractors instead of being treated as a valid package.
+        if (!extracted || FileUtils.isEmpty(tempDir)) {
+            FileUtils.delete(tempDir);
+            tempDir.mkdirs();
             extracted = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, sourceFile, tempDir);
         }
-        if (!extracted) {
+        if (!extracted || FileUtils.isEmpty(tempDir)) {
+            FileUtils.delete(tempDir);
+            tempDir.mkdirs();
             extracted = TarCompressorUtils.extract(TarCompressorUtils.Type.XZ, sourceFile, tempDir);
         }
 
-        if (!extracted) {
+        if (!extracted || FileUtils.isEmpty(tempDir)) {
             FileUtils.delete(tempDir);
             return false;
         }
@@ -402,15 +463,11 @@ public abstract class GeneralComponents {
                     if (sourceRel.isEmpty() || targetRel.isEmpty()) continue;
                     File src = new File(sourceRel).isAbsolute() ? new File(sourceRel) : new File(manifestBase, sourceRel);
                     if (!src.exists()) src = new File(tempDir, sourceRel);
-                    if (!src.exists()) continue;
+                    if (!src.exists() || !isWithin(src, tempDir)) continue;
                     File dst = resolveWCPTarget(destinationDir, targetRel);
+                    if (!isWithin(dst, destinationDir)) continue;
                     if (dst.getParentFile() != null) dst.getParentFile().mkdirs();
-                    if (src.isDirectory()) {
-                        FileUtils.copy(src, dst);
-                    } else {
-                        FileUtils.copy(src, dst);
-                    }
-                    copied++;
+                    if (FileUtils.copy(src, dst)) copied++;
                 }
             }
         }
@@ -418,20 +475,45 @@ public abstract class GeneralComponents {
         return copied;
     }
 
+    private static boolean isWithin(File file, File directory) {
+        try {
+            File root = directory.getCanonicalFile();
+            File target = file.getCanonicalFile();
+            return target.equals(root) || target.getPath().startsWith(root.getPath() + File.separator);
+        }
+        catch (Exception e) {
+            return false;
+        }
+    }
+
     private static File resolveWCPTarget(File destinationDir, String targetRel) {
         String t = targetRel.replace('\\', '/');
+        boolean isWindowsDir = destinationDir.getPath().replace('\\', '/').endsWith("windows");
+        // Winlator-glibc / Bannerlator .wcp manifests use rootfs templates
+        // instead of literal paths ("${system32}/dxgi.dll"). Expand them so a
+        // catalog package lands in the same folders as a builtin component.
+        if (isWindowsDir) {
+            t = t.replace("${system32}", "system32/").replace("${syswow64}", "syswow64/");
+        }
+        else {
+            t = t.replace("${system32}", "home/xuser/.wine/drive_c/windows/system32/")
+                 .replace("${syswow64}", "home/xuser/.wine/drive_c/windows/syswow64/")
+                 .replace("${libdir}", "usr/lib/")
+                 .replace("${bindir}", "usr/bin/")
+                 .replace("${sharedir}", "usr/share/");
+        }
         // Absolute windows paths (C:/windows/system32/...) or drive_c paths
         // are anchored under the destination when it is the windows dir,
         // otherwise appended to the rootfs destination.
         String low = t.toLowerCase(Locale.ENGLISH);
         int winIdx = low.indexOf("windows/");
-        if (winIdx >= 0 && destinationDir.getPath().replace('\\', '/').endsWith("windows")) {
+        if (winIdx >= 0 && isWindowsDir) {
             return new File(destinationDir, t.substring(winIdx + "windows/".length()));
         }
         int driveIdx = low.indexOf("drive_c/");
         if (driveIdx >= 0) {
             String sub = t.substring(driveIdx + "drive_c/".length());
-            if (destinationDir.getPath().replace('\\', '/').endsWith("windows")) {
+            if (isWindowsDir) {
                 if (sub.toLowerCase(Locale.ENGLISH).startsWith("windows/")) sub = sub.substring("windows/".length());
                 return new File(destinationDir, sub);
             }
@@ -618,7 +700,7 @@ public abstract class GeneralComponents {
         }
     }
 
-    private static String parseDisplayText(Type type, String filename) {
+    public static String parseDisplayText(Type type, String filename) {
         if (filename == null) return "";
         String name = filename.trim();
         String lower = name.toLowerCase(Locale.ENGLISH);
@@ -644,14 +726,12 @@ public abstract class GeneralComponents {
         return name;
     }
 
-    private static void downloadComponentFile(final Type type, final String filename, final Spinner spinner, final String defaultItem) {
+    private static void downloadComponentFile(final Type type, final String filename, final Spinner spinner, final String defaultItem, final ItemFilter filter) {
         final Activity activity = AppUtils.getActivity(spinner.getContext());
         if (activity == null) return;
-        File destination = new File(getComponentDir(type, activity), filename);
-        if (destination.isFile()) destination.delete();
-        HttpUtils.download(activity, String.format(getInstallableComponentsBaseUrl(activity), type.lowerName()+"/"+filename), destination, (success) -> {
+        downloadComponent(activity, type, filename, (success) -> {
             if (success) {
-                loadSpinner(type, spinner, parseDisplayText(type, filename), defaultItem);
+                loadSpinner(type, spinner, parseDisplayText(type, filename), defaultItem, filter);
             }
             else AppUtils.showToast(activity, R.string.a_network_error_occurred);
         });
@@ -709,7 +789,7 @@ public abstract class GeneralComponents {
         }
     }
 
-    private static void installAdrenotoolsDriver(MainActivity activity, File sourceFile, String originalFileName, Spinner spinner, String defaultItem) {
+    public static String installAdrenotoolsDriver(Activity activity, File sourceFile, String originalFileName) {
         File componentDir = getComponentDir(Type.ADRENOTOOLS_DRIVER, activity);
         File tempDir = new File(activity.getCacheDir(), "adrenotools_temp_" + System.currentTimeMillis());
         if (tempDir.isDirectory()) FileUtils.delete(tempDir);
@@ -718,7 +798,7 @@ public abstract class GeneralComponents {
         if (!ZipUtils.extract(sourceFile, tempDir)) {
             FileUtils.delete(tempDir);
             AppUtils.showToast(activity, R.string.a_network_error_occurred);
-            return;
+            return null;
         }
 
         File[] topFiles = tempDir.listFiles();
@@ -788,7 +868,7 @@ public abstract class GeneralComponents {
         if (libraryName.isEmpty()) {
             FileUtils.delete(tempDir);
             AppUtils.showToast(activity, R.string.a_network_error_occurred);
-            return;
+            return null;
         }
 
         try {
@@ -808,7 +888,7 @@ public abstract class GeneralComponents {
             FileUtils.delete(tempDir);
         }
 
-        loadSpinner(Type.ADRENOTOOLS_DRIVER, spinner, driverName, defaultItem);
+        return driverName;
     }
 
     private static String getFileNameFromUri(Context context, Uri uri) {
@@ -832,76 +912,88 @@ public abstract class GeneralComponents {
         return result != null ? result : "imported_file";
     }
 
-    private static void openFileForInstall(final Context context, final Type type, final Spinner spinner, final String defaultItem) {
+    /**
+     * Copies [uri] into the type's local component directory. Returns the
+     * installed identifier (display name) or null when the file was not a
+     * valid package for [type].
+     */
+    public static String installComponentFromUri(Context context, Type type, Uri uri) {
+        final Activity activity = AppUtils.getActivity(context);
+        if (activity == null || uri == null) return null;
+
+        String fileName = getFileNameFromUri(activity, uri);
+        File tempSourceFile = new File(activity.getCacheDir(), "import_temp_" + System.currentTimeMillis() + "_" + fileName);
+
+        try (InputStream inStream = activity.getContentResolver().openInputStream(uri);
+             FileOutputStream outStream = new FileOutputStream(tempSourceFile)) {
+            if (inStream == null) return null;
+            byte[] buffer = new byte[8192];
+            int bytesRead;
+            while ((bytesRead = inStream.read(buffer)) != -1) {
+                outStream.write(buffer, 0, bytesRead);
+            }
+        }
+        catch (Exception e) {
+            AppUtils.showToast(activity, R.string.a_network_error_occurred);
+            return null;
+        }
+
+        try {
+            switch (type) {
+                case SOUNDFONT: {
+                    File destination = new File(getComponentDir(type, activity), fileName);
+                    if (destination.isFile()) FileUtils.delete(destination);
+                    return FileUtils.copy(tempSourceFile, destination) ? parseDisplayText(type, fileName) : null;
+                }
+                case ADRENOTOOLS_DRIVER:
+                    return installAdrenotoolsDriver(activity, tempSourceFile, fileName);
+                default: {
+                    if (fileName.toLowerCase(Locale.ENGLISH).endsWith(".wcp")) {
+                        String identifier = normalizeComponentIdentifier(type, fileName);
+                        if (identifier.isEmpty()) identifier = normalizeComponentIdentifier(type, fileName.replaceAll("(?i)\\.wcp$", ""));
+                        File destination = new File(getComponentDir(type, activity), type.lowerName()+"-"+identifier+".wcp");
+                        if (destination.isFile()) FileUtils.delete(destination);
+                        // Clean up a legacy doubled file with the same version.
+                        File legacy = new File(getComponentDir(type, activity), type.lowerName()+"-"+type.lowerName()+"-"+identifier+".wcp");
+                        if (legacy.isFile()) FileUtils.delete(legacy);
+                        return FileUtils.copy(tempSourceFile, destination) ? identifier : null;
+                    }
+
+                    TarCompressorUtils.Type compressedType = TarCompressorUtils.Type.ZSTD;
+                    byte[] manifestData = TarCompressorUtils.read(compressedType, tempSourceFile, "*.json");
+                    if (manifestData == null) manifestData = TarCompressorUtils.read(compressedType = TarCompressorUtils.Type.XZ, tempSourceFile, "*.json");
+                    if (manifestData != null) {
+                        JSONObject manifestJSONObject = new JSONObject(new String(manifestData));
+                        String contentType = manifestJSONObject.optString("type", "").toUpperCase(Locale.ENGLISH);
+                        String identifier = StringUtils.parseIdentifier(manifestJSONObject.optString("versionName", ""));
+                        JSONArray filesJSONArray = manifestJSONObject.optJSONArray("files");
+
+                        if (contentType.equals(type.name()) && !identifier.isEmpty() && filesJSONArray != null) {
+                            installFromPackagedFile(activity, compressedType, type, tempSourceFile, identifier, filesJSONArray);
+                            return identifier;
+                        }
+                    }
+                    return null;
+                }
+            }
+        }
+        catch (JSONException e) {
+            return null;
+        }
+        finally {
+            FileUtils.delete(tempSourceFile);
+        }
+    }
+
+    public static void openFileForInstall(final Context context, final Type type, final Spinner spinner, final String defaultItem, final ItemFilter filter) {
         final MainActivity activity = (MainActivity)AppUtils.getActivity(context);
         if (activity == null) return;
 
         activity.setOpenFileCallback((uri) -> {
             if (uri == null) return;
-
-            String fileName = getFileNameFromUri(activity, uri);
-            File tempSourceFile = new File(activity.getCacheDir(), "import_temp_" + System.currentTimeMillis() + "_" + fileName);
-
-            try (InputStream inStream = activity.getContentResolver().openInputStream(uri);
-                 FileOutputStream outStream = new FileOutputStream(tempSourceFile)) {
-                if (inStream == null) return;
-                byte[] buffer = new byte[8192];
-                int bytesRead;
-                while ((bytesRead = inStream.read(buffer)) != -1) {
-                    outStream.write(buffer, 0, bytesRead);
-                }
-            }
-            catch (Exception e) {
-                AppUtils.showToast(activity, R.string.a_network_error_occurred);
-                return;
-            }
-
-            try {
-                switch (type) {
-                    case SOUNDFONT: {
-                        File destination = new File(getComponentDir(type, activity), fileName);
-                        if (destination.isFile()) FileUtils.delete(destination);
-                        if (FileUtils.copy(tempSourceFile, destination)) loadSpinner(type, spinner, parseDisplayText(type, fileName), defaultItem);
-                        break;
-                    }
-                    case ADRENOTOOLS_DRIVER: {
-                        installAdrenotoolsDriver(activity, tempSourceFile, fileName, spinner, defaultItem);
-                        break;
-                    }
-                    default: {
-                        if (fileName.toLowerCase(Locale.ENGLISH).endsWith(".wcp")) {
-                            String identifier = normalizeComponentIdentifier(type, fileName);
-                            if (identifier.isEmpty()) identifier = normalizeComponentIdentifier(type, fileName.replaceAll("(?i)\\.wcp$", ""));
-                            File destination = new File(getComponentDir(type, activity), type.lowerName()+"-"+identifier+".wcp");
-                            if (destination.isFile()) FileUtils.delete(destination);
-                            // Clean up a legacy doubled file with the same version.
-                            File legacy = new File(getComponentDir(type, activity), type.lowerName()+"-"+type.lowerName()+"-"+identifier+".wcp");
-                            if (legacy.isFile()) FileUtils.delete(legacy);
-                            if (FileUtils.copy(tempSourceFile, destination)) loadSpinner(type, spinner, identifier, defaultItem);
-                            break;
-                        }
-
-                        TarCompressorUtils.Type compressedType = TarCompressorUtils.Type.ZSTD;
-                        byte[] manifestData = TarCompressorUtils.read(compressedType, tempSourceFile, "*.json");
-                        if (manifestData == null) manifestData = TarCompressorUtils.read(compressedType = TarCompressorUtils.Type.XZ, tempSourceFile, "*.json");
-                        if (manifestData != null) {
-                            JSONObject manifestJSONObject = new JSONObject(new String(manifestData));
-                            String contentType = manifestJSONObject.optString("type", "").toUpperCase(Locale.ENGLISH);
-                            String identifier = StringUtils.parseIdentifier(manifestJSONObject.optString("versionName", ""));
-                            JSONArray filesJSONArray = manifestJSONObject.optJSONArray("files");
-
-                            if (contentType.equals(type.name()) && !identifier.isEmpty() && filesJSONArray != null) {
-                                installFromPackagedFile(activity, compressedType, type, tempSourceFile, identifier, filesJSONArray);
-                                loadSpinner(type, spinner, identifier, defaultItem);
-                            }
-                        }
-                        break;
-                    }
-                }
-            }
-            catch (JSONException e) {}
-            finally {
-                FileUtils.delete(tempSourceFile);
+            String identifier = installComponentFromUri(activity, type, uri);
+            if (identifier != null) {
+                loadSpinner(type, spinner, identifier, defaultItem, filter);
             }
         });
 
@@ -911,17 +1003,21 @@ public abstract class GeneralComponents {
         activity.startActivityForResult(intent, MainActivity.OPEN_FILE_REQUEST_CODE);
     }
 
-    private static void showDownloadableListDialog(Type type, final Spinner spinner, final String defaultItem) {
+    private static void showDownloadableListDialog(Type type, final Spinner spinner, final String defaultItem, final ItemFilter filter) {
         final Activity activity = AppUtils.getActivity(spinner.getContext());
         if (activity == null) return;
         if (type == Type.VEGAS) {
             VegasReleaseDownloader.showVegasVersionDownloadDialog(activity, spinner, defaultItem);
             return;
         }
+        if (type == Type.PANDXVK) {
+            PanDXVKReleaseDownloader.showPanDXVKVersionDownloadDialog(activity, spinner, defaultItem);
+            return;
+        }
 
         final PreloaderDialog preloaderDialog = new PreloaderDialog(activity);
         preloaderDialog.show(R.string.loading);
-        HttpUtils.download(String.format(getInstallableComponentsBaseUrl(activity), type.lowerName()+"/index.txt"), (content) -> activity.runOnUiThread(() -> {
+        HttpUtils.download(String.format(getInstallableComponentsBaseUrl(), type.lowerName()+"/index.txt"), (content) -> activity.runOnUiThread(() -> {
             preloaderDialog.close();
             if (content != null) {
                 if (content.isEmpty()) {
@@ -935,7 +1031,7 @@ public abstract class GeneralComponents {
                 }
 
                 ContentDialog.showSelectionList(activity, R.string.install_component, items, false, (positions) -> {
-                    if (!positions.isEmpty()) downloadComponentFile(type, filenames[positions.get(0)], spinner, defaultItem);
+                    if (!positions.isEmpty()) downloadComponentFile(type, filenames[positions.get(0)], spinner, defaultItem, filter);
                 });
             }
             else AppUtils.showToast(activity, R.string.a_network_error_occurred);
@@ -943,46 +1039,43 @@ public abstract class GeneralComponents {
     }
 
     public static void initViews(final Type type, View toolbox, final Spinner spinner, final String selectedItem, final String defaultItem) {
+        initViews(type, toolbox, spinner, selectedItem, defaultItem, null, null);
+    }
+
+    public static void initViews(final Type type, View toolbox, final Spinner spinner, final String selectedItem, final String defaultItem, final ItemFilter filter) {
+        initViews(type, toolbox, spinner, selectedItem, defaultItem, filter, null);
+    }
+
+    public static void initViews(final Type type, View toolbox, final Spinner spinner, final String selectedItem, final String defaultItem, final ItemFilter filter, final DownloadProvider downloadProvider) {
+        initViews(type, toolbox, spinner, selectedItem, defaultItem, filter, downloadProvider, null);
+    }
+
+    /**
+     * @param canRemove optional guard for the delete button (e.g. drivers
+     *                  seeded from the apk cannot be removed).
+     */
+    public static void initViews(final Type type, View toolbox, final Spinner spinner, final String selectedItem, final String defaultItem, final ItemFilter filter, final DownloadProvider downloadProvider, final java.util.function.Predicate<String> canRemove) {
         final Context context = spinner.getContext();
         toolbox.findViewWithTag("install").setOnClickListener((v) -> {
             InstallMode installMode = type.getInstallMode();
-            switch (installMode) {
-                case DOWNLOAD:
-                    showDownloadableListDialog(type, spinner, defaultItem);
-                    break;
-                case FILE:
-                    openFileForInstall(context, type, spinner, defaultItem);
-                    break;
-                case BOTH:
-                    PopupMenu popupMenu = new PopupMenu(context, v);
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) popupMenu.setForceShowIcon(true);
-                    popupMenu.inflate(R.menu.open_file_popup_menu);
-                    // The Kron4ek wine build entry belongs to the Wine version
-                    // picker only; hide it for DXVK/VKD3D/WineD3D/Vegas/Box64.
-                    try {
-                        if (popupMenu.getMenu().findItem(R.id.menu_item_download_kron4ek) != null) {
-                            popupMenu.getMenu().findItem(R.id.menu_item_download_kron4ek).setVisible(false);
-                        }
-                    } catch (Exception ignored) {}
-                    popupMenu.setOnMenuItemClickListener((menuItem) -> {
-                        int itemId = menuItem.getItemId();
-                        if (itemId == R.id.menu_item_open_file) {
-                            openFileForInstall(context, type, spinner, defaultItem);
-                        }
-                        else if (itemId == R.id.menu_item_download_file) {
-                            showDownloadableListDialog(type, spinner, defaultItem);
-                        }
-                        return true;
-                    });
-                    popupMenu.show();
-                    break;
+            if (downloadProvider != null || installMode == InstallMode.BOTH) {
+                showImportPopupMenu(context, v, type, spinner, defaultItem, filter, downloadProvider);
+                return;
+            }
+            if (installMode == InstallMode.DOWNLOAD) {
+                showDownloadableListDialog(type, spinner, defaultItem, filter);
+            }
+            else {
+                openFileForInstall(context, type, spinner, defaultItem, filter);
             }
         });
 
         toolbox.findViewWithTag("remove").setOnClickListener((v) -> {
-            String identifier = spinner.getSelectedItem().toString();
+            Object selected = spinner.getSelectedItem();
+            if (selected == null) return;
+            String identifier = selected.toString();
 
-            if (isBuiltinComponent(type, identifier)) {
+            if (isBuiltinComponent(type, identifier) || (canRemove != null && !canRemove.test(identifier))) {
                 AppUtils.showToast(context, R.string.you_cannot_remove_this_component_version);
                 return;
             }
@@ -991,19 +1084,53 @@ public abstract class GeneralComponents {
             if (source.exists()) {
                 ContentDialog.confirm(context, R.string.do_you_want_to_remove_this_component_version, () -> {
                     FileUtils.delete(source);
-                    loadSpinner(type, spinner, selectedItem, defaultItem);
+                    loadSpinner(type, spinner, selectedItem, defaultItem, filter);
                 });
             }
         });
 
-        loadSpinner(type, spinner, selectedItem, defaultItem);
+        loadSpinner(type, spinner, selectedItem, defaultItem, filter);
+    }
+
+    private static void showImportPopupMenu(final Context context, View anchor, final Type type, final Spinner spinner, final String defaultItem, final ItemFilter filter, final DownloadProvider downloadProvider) {
+        PopupMenu popupMenu = new PopupMenu(context, anchor);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) popupMenu.setForceShowIcon(true);
+        popupMenu.inflate(R.menu.open_file_popup_menu);
+        // The Kron4ek wine build entry belongs to the Wine version picker only.
+        try {
+            if (popupMenu.getMenu().findItem(R.id.menu_item_download_kron4ek) != null) {
+                popupMenu.getMenu().findItem(R.id.menu_item_download_kron4ek).setVisible(false);
+            }
+        } catch (Exception ignored) {}
+
+        popupMenu.setOnMenuItemClickListener((menuItem) -> {
+            int itemId = menuItem.getItemId();
+            if (itemId == R.id.menu_item_open_file) {
+                openFileForInstall(context, type, spinner, defaultItem, filter);
+            }
+            else if (itemId == R.id.menu_item_download_file) {
+                if (downloadProvider != null) {
+                    Activity activity = AppUtils.getActivity(context);
+                    if (activity != null) downloadProvider.onDownloadRequested(activity, spinner, defaultItem, filter);
+                }
+                else {
+                    showDownloadableListDialog(type, spinner, defaultItem, filter);
+                }
+            }
+            return true;
+        });
+        popupMenu.show();
     }
 
     public static void loadSpinner(Type type, Spinner spinner, String selectedItem, String defaultItem) {
+        loadSpinner(type, spinner, selectedItem, defaultItem, null);
+    }
+
+    public static void loadSpinner(Type type, Spinner spinner, String selectedItem, String defaultItem, ItemFilter filter) {
         if (!AppUtils.isUiThread()) {
             Activity activity = AppUtils.getActivity(spinner.getContext());
             if (activity != null) {
-                activity.runOnUiThread(() -> loadSpinner(type, spinner, selectedItem, defaultItem));
+                activity.runOnUiThread(() -> loadSpinner(type, spinner, selectedItem, defaultItem, filter));
                 return;
             }
         }
@@ -1014,9 +1141,10 @@ public abstract class GeneralComponents {
         if (type.isVersioned()) {
             items.sort((o1, o2) -> Integer.compare(GPUHelper.vkMakeVersion(o1), GPUHelper.vkMakeVersion(o2)));
         }
+        if (filter != null) items.removeIf(item -> !filter.accept(item));
         Log.d("WinlatorBox64", "loadSpinner type=" + type + ", items=" + items + ", selectedItem=" + selectedItem);
 
-        spinner.setAdapter(new ArrayAdapter<>(spinner.getContext(), android.R.layout.simple_spinner_dropdown_item, items));
+        spinner.setAdapter(new ArrayAdapter<>(spinner.getContext(), R.layout.spinner_dropdown_item, items));
 
         if (selectedItem == null || selectedItem.isEmpty() || !AppUtils.setSpinnerSelectionFromValue(spinner, selectedItem)) {
             AppUtils.setSpinnerSelectionFromValue(spinner, defaultItem);

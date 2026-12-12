@@ -10,19 +10,23 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.KeyEvent;
+import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
+import android.widget.Toast;
 import android.widget.CheckBox;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.Spinner;
 
 import androidx.annotation.NonNull;
@@ -34,6 +38,7 @@ import androidx.preference.PreferenceManager;
 
 import com.google.android.material.navigation.NavigationView;
 import com.winlator.alsaserver.ALSAClient;
+import com.winlator.box64.Box64Utils;
 import com.winlator.box64.rc.RCManager;
 import com.winlator.container.AudioDrivers;
 import com.winlator.container.Container;
@@ -45,6 +50,7 @@ import com.winlator.contentdialog.ActiveWindowsDialog;
 import com.winlator.contentdialog.AudioDriverConfigDialog;
 import com.winlator.contentdialog.ContentDialog;
 import com.winlator.contentdialog.DXVKConfigDialog;
+import com.winlator.contentdialog.PanDXVKConfigDialog;
 import com.winlator.contentdialog.VegasConfigDialog;
 import com.winlator.contentdialog.DebugDialog;
 import com.winlator.contentdialog.ScreenEffectDialog;
@@ -62,12 +68,15 @@ import com.winlator.core.DefaultVersion;
 import com.winlator.core.EnvVars;
 import com.winlator.core.FileUtils;
 import com.winlator.core.GeneralComponents;
+import com.winlator.core.GPUHelper;
 import com.winlator.core.KeyValueSet;
 import com.winlator.core.LocaleHelper;
+import com.winlator.core.PanvkDriver;
 import com.winlator.core.PreloaderDialog;
 import com.winlator.core.ProcessHelper;
 import com.winlator.core.StringUtils;
 import com.winlator.core.TarCompressorUtils;
+import com.winlator.core.UnitUtils;
 import com.winlator.core.Win32AppWorkarounds;
 import com.winlator.core.WineInfo;
 import com.winlator.core.WineInstaller;
@@ -76,11 +85,17 @@ import com.winlator.core.WineRegistryEditor;
 import com.winlator.core.WineStartMenuCreator;
 import com.winlator.core.WineThemeManager;
 import com.winlator.core.WineUtils;
+import com.winlator.inputcontrols.ControlElementSettings;
+import com.winlator.inputcontrols.ControlsEditorHistory;
 import com.winlator.inputcontrols.ControlsProfile;
 import com.winlator.inputcontrols.ExternalController;
 import com.winlator.inputcontrols.InputControlsManager;
 import com.winlator.math.Mathf;
-import com.winlator.box64.Box64Utils;
+import com.winlator.music.MusicArtwork;
+import com.winlator.music.MusicMiniPlayerView;
+import com.winlator.music.MusicPlaybackManager;
+import com.winlator.music.MusicPlayerView;
+import com.winlator.music.MusicTrack;
 import com.winlator.renderer.GLRenderer;
 import com.winlator.services.ForegroundService;
 import com.winlator.widget.FrameRating;
@@ -96,8 +111,12 @@ import com.winlator.xconnector.UnixSocketConfig;
 import com.winlator.xenvironment.RootFS;
 import com.winlator.xenvironment.XEnvironment;
 import com.winlator.xenvironment.components.ALSAServerComponent;
+import com.winlator.xenvironment.components.CpuAffinityComponent;
 import com.winlator.xenvironment.components.GuestProgramLauncherComponent;
+import com.winlator.xenvironment.components.RamBoosterComponent;
+import com.winlator.xenvironment.components.RamLimiterComponent;
 import com.winlator.xenvironment.components.NetworkInfoUpdateComponent;
+import com.winlator.xenvironment.components.PanvkRendererComponent;
 import com.winlator.xenvironment.components.PulseAudioComponent;
 import com.winlator.xenvironment.components.SysVSharedMemoryComponent;
 import com.winlator.xenvironment.components.VirGLRendererComponent;
@@ -134,9 +153,26 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private InputControlsManager inputControlsManager;
     private RootFS rootFS;
     private FrameRating frameRating;
+    private QuickHUDView quickHUDView;
+    private MusicPlayerView musicPlayerView;
+    private MusicMiniPlayerView musicMiniPlayerView;
+    private boolean musicOpenedFromQuickHud;
+    private boolean quickHudMusicActive;
+    private final MusicPlaybackManager.Listener musicPlaybackListener = new MusicPlaybackManager.Listener() {
+        @Override
+        public void onPlaybackStateChanged() {
+            updateMusicFloatingUi();
+        }
+
+        @Override
+        public void onPlaybackError(boolean radio) {}
+    };
+    private View activeHudTouchTarget;
     private Runnable editInputControlsCallback;
     private Shortcut shortcut;
+    private volatile com.winlator.store.xbox.XboxRuntime.Launch xboxLaunch;
     private String[] graphicsDriver = {GraphicsDrivers.DEFAULT_VULKAN_DRIVER, GraphicsDrivers.DEFAULT_OPENGL_DRIVER};
+    private String activeVulkanDriver = GraphicsDrivers.DEFAULT_VULKAN_DRIVER;
     private String audioDriver = Container.DEFAULT_AUDIO_DRIVER;
     private String dxwrapper = Container.DEFAULT_DXWRAPPER;
     private ScreenInfo screenInfo = new ScreenInfo(Container.DEFAULT_SCREEN_SIZE);
@@ -161,8 +197,21 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private GameHubLoadingView gameHubLoadingView;
     private boolean isPortraitOrientation = false;
     private static final long TOUCH_CONTROLS_TIMEOUT_MS = 5000;
+    private static final long CONTROLS_HIDE_HOLD_MS = 3000;
     private final Handler touchControlsTimeoutHandler = new Handler(Looper.getMainLooper());
     private Runnable touchControlsTimeoutRunnable;
+    private ImageButton inputControlsSettingsButton;
+    private View inputControlsToolbox;
+    private boolean editingInputControls = false;
+    private ControlsEditorHistory inputControlsHistory;
+    private boolean controlsHiddenByGear = false;
+    private boolean gearHoldTriggered = false;
+    private final Runnable gearHoldRunnable = () -> {
+        if (editingInputControls) return;
+        if (inputControlsView == null || inputControlsView.getProfile() == null) return;
+        gearHoldTriggered = true;
+        setControlsHiddenByGear(true);
+    };
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -204,6 +253,15 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                     if (status == 0) {
                         container.putExtra("wineprefixNeedsUpdate", null);
                         container.putExtra("wincomponents", null);
+                        // wineboot -u rewrites the prefix's system DLLs and
+                        // registry, removing the copied DXVK/DXWrapper files
+                        // and overrides. Clear the install-state keys so the
+                        // restarted launch reinstalls them instead of assuming
+                        // the old install is still present (the game otherwise
+                        // boots into a clear-colour-only frame).
+                        container.putExtra("dxwrapper", null);
+                        container.putExtra("appVersion", null);
+                        container.putExtra("rfsVersion", null);
                         container.saveData();
                         AppUtils.restartActivity(this);
                     }
@@ -251,9 +309,18 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 if (intent.hasExtra("exec_path")) win32AppWorkarounds.applyStartupWorkarounds(FileUtils.getName(intent.getStringExtra("exec_path")));
             }
 
+            if (!AudioDrivers.isAlsa(audioDriver) && !AudioDrivers.isPulseAudio(audioDriver))
+                audioDriver = Container.DEFAULT_AUDIO_DRIVER;
+
             this.graphicsDriver = GraphicsDrivers.parseIdentifiers(graphicsDriver);
             this.graphicsDriverConfig = GraphicsDrivers.parseConfigs(graphicsDriver, graphicsDriverConfig);
-            if (shortcut != null) {
+            if (GraphicsDrivers.TURNIP.equals(this.graphicsDriver[0]) && !GPUHelper.isAdrenoGpu(this)) {
+                Log.w("XServerDisplayActivity", "Turnip selected on a non-Adreno GPU; falling back to Vortek");
+                this.graphicsDriver[0] = GraphicsDrivers.VORTEK;
+                this.graphicsDriverConfig[0] = new KeyValueSet();
+            }
+            this.activeVulkanDriver = this.graphicsDriver[0];
+            if (shortcut != null && !shortcut.getExtra("communityConfigComplete").equals("1")) {
                 // A per-shortcut graphicsDriverConfig override is stored as one
                 // whole string and shadows the container value completely. An
                 // override saved before a new config key existed (e.g. the
@@ -285,6 +352,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
             this.dxwrapper = DXWrappers.parseIdentifier(dxwrapper);
             this.dxwrapperConfig = DXWrappers.parseConfigs(dxwrapper, dxwrapperConfig);
+            applyWine11OpenGLFallback();
         }
 
         // Both shortcut and container launches use the GameHub-style launching
@@ -301,7 +369,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         xServer.windowManager.addOnWindowModificationListener(new WindowManager.OnWindowModificationListener() {
             @Override
             public void onUpdateWindowContent(Window window) {
-                if (window.id == frameRatingWindowId) frameRating.update();
+                if (window.id == frameRatingWindowId) {
+                    frameRating.update();
+                    xServerView.queueEvent(() -> {
+                        GLRenderer renderer = xServerView.getRenderer();
+                        if (renderer != null) renderer.effectComposer.updateFPS();
+                    });
+                }
             }
 
             @Override
@@ -329,6 +403,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         });
 
         setupUI();
+        MusicPlaybackManager.get(this).addListener(musicPlaybackListener);
 
         // Both launch types are covered by the GameHub overlay from here on:
         // it stays up while the XServer / Wine services initialize and is
@@ -352,6 +427,19 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 setupWineSystemFiles();
                 extractGraphicsDriverFiles();
                 changeWineAudioDriver();
+                try {
+                    prepareXboxLaunch(preloaderDialog);
+                }
+                catch (Exception e) {
+                    Log.e("XServerDisplayActivity", "Xbox launch preparation failed", e);
+                    runOnUiThread(() -> {
+                        preloaderDialog.close();
+                        AppUtils.showToast(this, getString(R.string.xbox_launch_failed,
+                            e.getMessage() != null ? e.getMessage() : ""), Toast.LENGTH_LONG);
+                        finish();
+                    });
+                    return;
+                }
             }
             setupXEnvironment();
         });
@@ -450,16 +538,23 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             environment.onResume();
         }
         ForegroundService.onResumeSession(this);
+        setMusicVisualsActive(true);
     }
 
     @Override
     public void onPause() {
+        setMusicVisualsActive(false);
         ForegroundService.onPauseSession(this);
         super.onPause();
         if (environment != null && !isInPictureInPictureMode()) {
             environment.onPause();
             xServerView.onPause();
         }
+    }
+
+    private void setMusicVisualsActive(boolean active) {
+        if (musicMiniPlayerView != null) musicMiniPlayerView.setSpinEnabled(active);
+        if (quickHUDView != null) quickHUDView.setMusicSpinEnabled(active);
     }
 
     @Override
@@ -470,7 +565,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     @Override
     protected void onDestroy() {
+        closeXboxSession();
         hideGameHubLoading();
+        MusicPlaybackManager playbackManager = MusicPlaybackManager.get(this);
+        playbackManager.removeListener(musicPlaybackListener);
+        playbackManager.stopAndRelease();
         winHandler.stop();
         if (environment != null) environment.stopEnvironmentComponents();
         ForegroundService.stopSession(this);
@@ -479,6 +578,14 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     @Override
     public void onBackPressed() {
+        if (editingInputControls) {
+            exitInputControlsEditor();
+            return;
+        }
+        if (musicPlayerView != null && musicPlayerView.getVisibility() == View.VISIBLE) {
+            minimizeMusicPlayer();
+            return;
+        }
         if (environment != null) {
             showXServerMenuDialog();
         }
@@ -486,6 +593,93 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     public void showXServerMenuDialog() {
         (new XServerMenuDialog(this)).show();
+    }
+
+    public void toggleMusicPlayer(boolean fromQuickHud) {
+        if (!fromQuickHud && musicPlayerView != null && musicPlayerView.getVisibility() == View.VISIBLE) {
+            minimizeMusicPlayer();
+            return;
+        }
+        showMusicPlayer(fromQuickHud);
+    }
+
+    public void showMusicPlayer(boolean fromQuickHud) {
+        if (rootView == null) return;
+        MusicPlaybackManager manager = MusicPlaybackManager.get(this);
+        manager.refreshLibrary();
+
+        musicOpenedFromQuickHud = fromQuickHud;
+        quickHudMusicActive = false;
+        if (quickHUDView != null) quickHUDView.clearMusicCover();
+        if (musicMiniPlayerView != null) musicMiniPlayerView.setVisibility(View.GONE);
+
+        if (musicPlayerView == null) {
+            musicPlayerView = new MusicPlayerView(this);
+            musicPlayerView.setHideCallback(this::minimizeMusicPlayer);
+            addBelowInputControls(musicPlayerView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        musicPlayerView.setVisibility(View.VISIBLE);
+        // The expanded player behaves like a dialog: it is intentionally
+        // brought in front of the controller until it is minimized.
+        musicPlayerView.bringToFront();
+    }
+
+    private void minimizeMusicPlayer() {
+        if (musicPlayerView != null) musicPlayerView.setVisibility(View.GONE);
+
+        MusicPlaybackManager manager = MusicPlaybackManager.get(this);
+        if (!manager.hasMedia()) {
+            quickHudMusicActive = false;
+            if (quickHUDView != null) quickHUDView.clearMusicCover();
+            if (musicMiniPlayerView != null) musicMiniPlayerView.setVisibility(View.GONE);
+            return;
+        }
+
+        if (musicOpenedFromQuickHud && quickHUDView != null) {
+            quickHudMusicActive = true;
+            if (musicMiniPlayerView != null) musicMiniPlayerView.setVisibility(View.GONE);
+        }
+        else {
+            quickHudMusicActive = false;
+            if (quickHUDView != null) quickHUDView.clearMusicCover();
+            if (musicMiniPlayerView == null) {
+                musicMiniPlayerView = new MusicMiniPlayerView(this);
+                musicMiniPlayerView.setOpenCallback(() -> showMusicPlayer(false));
+                musicMiniPlayerView.setHideCallback(this::hideMusicMiniPlayer);
+                addBelowInputControls(musicMiniPlayerView, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            musicMiniPlayerView.setVisibility(View.VISIBLE);
+        }
+        updateMusicFloatingUi();
+    }
+
+    private void updateMusicFloatingUi() {
+        if (rootView == null) return;
+        MusicPlaybackManager manager = MusicPlaybackManager.get(this);
+        boolean playing = manager.isPlaying();
+        MusicTrack track = manager.getCoverTrack();
+        String key = track != null ? track.uri
+            : (manager.getCurrentStation() != null ? manager.getCurrentStation().url : null);
+        boolean hasMedia = key != null;
+
+        if (quickHudMusicActive && quickHUDView != null) {
+            Bitmap cover = track != null
+                ? MusicArtwork.getDiscCover(this, track, (int)UnitUtils.dpToPx(44)) : null;
+            quickHUDView.updateMusicCover(cover, playing, hasMedia, key);
+        }
+
+        if (musicMiniPlayerView != null && musicMiniPlayerView.getVisibility() == View.VISIBLE) {
+            Bitmap cover = track != null
+                ? MusicArtwork.getDiscCover(this, track, (int)UnitUtils.dpToPx(58)) : null;
+            musicMiniPlayerView.update(cover, playing, key);
+        }
+    }
+
+    private void hideMusicMiniPlayer() {
+        if (musicMiniPlayerView != null) musicMiniPlayerView.setVisibility(View.GONE);
+        AppUtils.showToast(this, R.string.music_player_hidden, Toast.LENGTH_LONG);
     }
 
     /**
@@ -515,15 +709,42 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     /**
-     * The Box64 version this session will actually install and run, resolved
+     * Wine 11's stock winex11.drv calls glXCreatePbuffer while initializing
+     * the X11 driver. Gladio only stubs that call, so the desktop window is
+     * never created (the explorer stays alive but the session hangs on the
+     * launching overlay). VirGL implements it. Use VirGL for the OpenGL
+     * slot for Wine 11 sessions that selected Gladio; the container setting
+     * itself is left untouched.
+     */
+    private void applyWine11OpenGLFallback() {
+        if (graphicsDriver == null || graphicsDriver.length < 2
+                || !GraphicsDrivers.GLADIO.equals(graphicsDriver[1])) return;
+        WineInfo info = wineInfo;
+        if (info == null && container != null) {
+            try {
+                info = WineInfo.fromIdentifier(this, container.getWineVersion());
+            }
+            catch (Exception ignored) {}
+        }
+        if (info == null || info.path == null
+                || !WineInstaller.isStockLinuxWine(new File(info.path))
+                || WineInstaller.wineMajorVersion(info.version) < 11) return;
+        graphicsDriver[1] = GraphicsDrivers.VIRGL;
+        if (graphicsDriverConfig != null && graphicsDriverConfig.length > 1) {
+            graphicsDriverConfig[1] = new KeyValueSet();
+        }
+        AppUtils.showToast(this, getString(R.string.wine11_virgl_fallback));
+    }
+
+    /**
+     * The Box64 version this session will install and run, resolved
      * shortcut override -&gt; container -&gt; global and then passed through
-     * the Wine-version compatibility guard. Centralized so the launcher, the
-     * wineserver-patcher smoke test and the HUD never disagree about the
-     * effective version.
+     * the Wine-version compatibility guard. Centralized so the launcher,
+     * the wineserver-patcher smoke test and the HUD never disagree about
+     * the effective version.
      *
-     * @param notify show a toast when the compatibility guard replaces an
-     *     explicitly requested version (launcher path); silent otherwise
-     *     (HUD paths, which run before/after the launcher toast).
+     * @param notify show a toast when the guard upgrades the version
+     *     (launcher path); silent for HUD-only resolutions.
      */
     private String resolveSessionBox64Version(boolean notify) {
         String containerBox64Version = container != null && container.getBox64Version() != null
@@ -537,14 +758,19 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             catch (Exception ignored) {}
         }
         int wineMajor = info != null ? WineInstaller.wineMajorVersion(info.version) : -1;
+        boolean stockLinuxWine = info != null && info.path != null
+            && WineInstaller.isStockLinuxWine(new File(info.path));
         String requestedNorm = Box64Utils.normalizeBox64Version(requested);
-        String compatible = Box64Utils.resolveWineCompatibleBox64Version(requested, wineMajor);
-        // Wine 11.x loaders crash box64 0.4.4 at startup (instant bounce back
-        // to the main menu with no guest output): the guard above falls back
-        // to the bundled 0.4.0 for those sessions so the container boots.
-        if (notify && !requestedNorm.isEmpty() && !compatible.equals(requestedNorm)) {
-            AppUtils.showToast(this, getString(R.string.box64_wine11_fallback,
-                requestedNorm, info != null ? info.version : "?", compatible));
+        String compatible = requested;
+        if (stockLinuxWine && !requestedNorm.isEmpty()) {
+            String resolved = Box64Utils.resolveWineCompatibleBox64Version(requested, wineMajor);
+            if (!resolved.equals(requestedNorm)) compatible = resolved;
+        }
+        // Wine 11.x needs 0.4.5+ for the 64KiB allocation-granularity
+        // retry; older Box64 builds abort in set_mem_area_state().
+        if (notify && !requestedNorm.isEmpty() && !Box64Utils.normalizeBox64Version(compatible).equals(requestedNorm)) {
+            AppUtils.showToast(this, getString(R.string.box64_wine11_auto_upgrade,
+                info != null ? info.version : "?", compatible, requestedNorm));
         }
         return compatible;
     }
@@ -632,7 +858,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         touchControlsTimeoutRunnable = () -> {
             // Temporarily hide only the controller overlay; the selected
             // profile stays active so it can reappear on the next screen press.
-            if (inputControlsView != null && inputControlsView.getProfile() != null
+            if (!editingInputControls && inputControlsView != null && inputControlsView.getProfile() != null
                 && inputControlsView.getVisibility() == View.VISIBLE) hideInputControlsTemporarily();
         };
         touchControlsTimeoutHandler.postDelayed(touchControlsTimeoutRunnable, TOUCH_CONTROLS_TIMEOUT_MS);
@@ -650,17 +876,20 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     private void hideInputControlsTemporarily() {
+        if (editingInputControls) return;
         if (inputControlsView != null && inputControlsView.getProfile() != null) {
             inputControlsView.setVisibility(View.GONE);
+            if (inputControlsSettingsButton != null) inputControlsSettingsButton.setVisibility(View.GONE);
         }
     }
 
     private void showInputControlsTemporarily() {
-        if (inputControlsView != null && inputControlsView.getProfile() != null
-            && inputControlsView.getVisibility() != View.VISIBLE) {
+        if (inputControlsView == null || inputControlsView.getProfile() == null) return;
+        if (inputControlsView.getVisibility() != View.VISIBLE) {
             inputControlsView.setVisibility(View.VISIBLE);
             inputControlsView.invalidate();
         }
+        if (inputControlsSettingsButton != null) inputControlsSettingsButton.setVisibility(View.VISIBLE);
     }
 
     @Override
@@ -673,7 +902,69 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             showInputControlsTemporarily();
             scheduleTouchControlsTimeout();
         }
+        if (relayHudTouch(event)) return true;
         return super.dispatchTouchEvent(event);
+    }
+
+    // The HUDs render below the input controls overlay so they can never hide
+    // controller buttons, but they stay interactive. A gesture starting inside
+    // a HUD is routed to it directly, bypassing the views drawn above it.
+    private boolean relayHudTouch(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            activeHudTouchTarget = null;
+            View target = findHudAt(event);
+            if (target != null && target.dispatchTouchEvent(event)) {
+                activeHudTouchTarget = target;
+                return true;
+            }
+            return false;
+        }
+        if (activeHudTouchTarget == null) return false;
+        activeHudTouchTarget.dispatchTouchEvent(event);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) activeHudTouchTarget = null;
+        return true;
+    }
+
+    private View findHudAt(MotionEvent event) {
+        if (editingInputControls) return null;
+        if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) return null;
+        if (gameHubLoadingView != null && gameHubLoadingView.getVisibility() == View.VISIBLE) return null;
+        // Views deliberately kept above the controls win when they overlap.
+        if (isTouchInside(inputControlsSettingsButton, event)) return null;
+        if (isTouchInside(inputControlsToolbox, event)) return null;
+        if (isTouchInside(magnifierView, event)) return null;
+        if (isTouchInside(musicPlayerView, event)) return null;
+        // A control button drawn above the HUDs keeps the gesture; a HUD only
+        // receives touches where no visible control element is hit.
+        if (isTouchOnControlElement(event)) return null;
+        if (isTouchInside(musicMiniPlayerView, event)) return musicMiniPlayerView;
+        if (isTouchInside(quickHUDView, event)) return quickHUDView;
+        if (isTouchInside(frameRating, event)) return frameRating;
+        return null;
+    }
+
+    private void addBelowInputControls(View view, FrameLayout.LayoutParams params) {
+        int index = inputControlsView != null ? rootView.indexOfChild(inputControlsView) : -1;
+        if (index >= 0) rootView.addView(view, index, params);
+        else rootView.addView(view, params);
+    }
+
+    private boolean isTouchOnControlElement(MotionEvent event) {
+        if (inputControlsView == null || inputControlsView.getVisibility() != View.VISIBLE) return false;
+        int[] location = new int[2];
+        inputControlsView.getLocationInWindow(location);
+        return inputControlsView.isPointOnElement(event.getX() - location[0], event.getY() - location[1]);
+    }
+
+    private static boolean isTouchInside(View view, MotionEvent event) {
+        if (view == null || view.getVisibility() != View.VISIBLE || view.getWidth() == 0 || view.getHeight() == 0) return false;
+        int[] location = new int[2];
+        view.getLocationInWindow(location);
+        float x = event.getX();
+        float y = event.getY();
+        return x >= location[0] && x < location[0] + view.getWidth()
+            && y >= location[1] && y < location[1] + view.getHeight();
     }
 
     @Override
@@ -761,6 +1052,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     public void exit() {
+        closeXboxSession();
         winHandler.stop();
         if (environment != null) environment.stopEnvironmentComponents();
 
@@ -799,6 +1091,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             containerDataChanged = true;
         }
 
+        // Always refresh the guest ALSA plugin: pro-audio apps keep their own
+        // buffer/period now instead of being forced to the latency size.
+        TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "alsa_plugin.tzst", rootFS.getRootDir());
+
         if (verifyUserRegistry()) containerDataChanged = true;
         // The virtual gamepad is enumerated by wine's HID stack, so repair
         // anything that hides it: disabled winebus/winehid/PlugPlay services
@@ -819,6 +1115,19 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             if (WineUtils.healGamepadServices(container)) containerDataChanged = true;
             if (WineUtils.clearHiddenJoystickOverrides(container)) containerDataChanged = true;
             // Backend-less custom builds get the main build's matched
+            // Stock Linux builds (Kron4ek/TKG/Proton) do not ship their shared
+            // builtins inside the bundled container pattern. Without them the
+            // first process cannot resolve kernel32.dll (status c0000135) and
+            // the container exits with status 53. Copy them from this exact
+            // build once; healthy prefixes are left alone.
+            if (!WineInfo.isMainWineVersion(container.getWineVersion())
+                    && WineUtils.ensureCustomWineCommonDlls(this, container)) containerDataChanged = true;
+            // The bundled container pattern carries the main build's winsxs
+            // comctl32, whose versioned classes fail under a stock custom
+            // Wine: taskbar buttons and wfm's list view come up blank. Sync
+            // the pattern's v6 assembly with this build's comctl32_v6.dll.
+            if (!WineInfo.isMainWineVersion(container.getWineVersion())
+                    && WineUtils.ensureCustomWineComctl32V6(this, container)) containerDataChanged = true;
             // winlator_bus driver stack (unix winebus.so + PE trio) so the
             // virtual gamepad enumerates there exactly like on default Wine.
             if (!WineInfo.isMainWineVersion(container.getWineVersion())
@@ -846,19 +1155,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             containerDataChanged = true;
             AppUtils.showToast(this, getString(R.string.custom_wine_missing_gamepad_bus, container.getWineVersion()));
         }
-        // Wine 11.x loaders crash the bundled box64 0.4.4 deterministically
-        // (SIGSEGV in box64's own setbuf wrapper during loader startup, before
-        // Wine prints anything), so the container can only bounce back to the
-        // main menu. Tell the user once per Wine version instead of failing
-        // silently. The boot is still attempted so a future box64 update can
-        // revive these containers without recreating them.
-        if (!WineInfo.isMainWineVersion(container.getWineVersion())
-                && wineInfo != null && WineInstaller.wineMajorVersion(wineInfo.version) >= 11
-                && !container.getExtra("warnedWine11Box64", "").equals(container.getWineVersion())) {
-            container.putExtra("warnedWine11Box64", container.getWineVersion());
-            containerDataChanged = true;
-            AppUtils.showToast(this, getString(R.string.custom_wine11_boot_warning, container.getWineVersion()));
-        }
         if (extractDXWrapperFiles()) containerDataChanged = true;
 
         if (!wincomponents.equals(container.getExtra("wincomponents"))) {
@@ -868,8 +1164,14 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
         String desktopTheme = container.getDesktopTheme();
-        if (!(desktopTheme+","+xServer.screenInfo).equals(container.getExtra("desktopTheme"))) {
-            WineThemeManager.apply(this, new WineThemeManager.ThemeInfo(desktopTheme), xServer.screenInfo);
+        WineThemeManager.ThemeInfo themeInfo = new WineThemeManager.ThemeInfo(desktopTheme);
+        // Stock Wine centers the wallpaper 1:1, so a cached 480p bitmap on a
+        // larger desktop leaves background strips around windows. Regenerate
+        // once whenever the bitmap does not match the current screen.
+        boolean wallpaperStale = themeInfo.backgroundType == WineThemeManager.BackgroundType.IMAGE
+                && !WineThemeManager.isWallpaperSizeCurrent(this, xServer.screenInfo);
+        if (!(desktopTheme+","+xServer.screenInfo).equals(container.getExtra("desktopTheme")) || wallpaperStale) {
+            WineThemeManager.apply(this, themeInfo, xServer.screenInfo);
             container.putExtra("desktopTheme", desktopTheme+","+xServer.screenInfo);
             containerDataChanged = true;
         }
@@ -1006,6 +1308,14 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
             envVars.putAll(container.getEnvVars());
             if (shortcut != null) envVars.putAll(shortcut.getExtra("envVars"));
+            if (xboxLaunch != null) {
+                for (java.util.Map.Entry<String, String> entry : xboxLaunch.getEnv().entrySet()) {
+                    envVars.put(entry.getKey(), entry.getValue());
+                }
+                String overrides = envVars.has("WINEDLLOVERRIDES") ? envVars.get("WINEDLLOVERRIDES") : "";
+                String xboxOverrides = xboxLaunch.getOverrides();
+                envVars.put("WINEDLLOVERRIDES", overrides.isEmpty() ? xboxOverrides : xboxOverrides + ";" + overrides);
+            }
             if (!envVars.has("WINEESYNC")) envVars.put("WINEESYNC", "1");
             // LC_ALL (Wine localization): container setting, overridable per-shortcut.
             // glibc override mapping to Windows locale/codepage inside Wine.
@@ -1038,6 +1348,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             String box64Version = resolveSessionBox64Version(true);
             guestProgramLauncherComponent.setBox64Version(box64Version != null && !box64Version.isEmpty() ? box64Version : null);
             guestProgramLauncherComponent.setContainerRootDir(container.getRootDir());
+            String launchPath = shortcut != null ? shortcut.path : getIntent().getStringExtra("exec_path");
+            String launchWorkingDir = xboxLaunch != null
+                    ? xboxLaunch.getExe().getParentFile().getAbsolutePath()
+                    : resolveLaunchWorkingDir(launchPath);
+            if (launchWorkingDir != null) {
+                guestProgramLauncherComponent.setWorkingDir(new File(launchWorkingDir));
+            }
             if (shortcut != null) {
                 guestProgramLauncherComponent.setBox64RCFileId(RCManager.parseRCFileId(shortcut.getExtra("rcfileId", String.valueOf(container.getRCFileId())), container.getRCFileId()));
             }
@@ -1049,30 +1366,58 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         environment.addComponent(new XServerComponent(xServer, UnixSocketConfig.create(rootPath, UnixSocketConfig.XSERVER_PATH)));
         environment.addComponent(new NetworkInfoUpdateComponent());
 
-        if (audioDriver.equals(AudioDrivers.ALSA)) {
+        if (AudioDrivers.isAlsa(audioDriver)) {
             envVars.put("ANDROID_ALSA_SERVER", rootPath+UnixSocketConfig.ALSA_SERVER_PATH);
             envVars.put("ANDROID_ASERVER_USE_SHM", ALSAClient.USE_SHARED_MEMORY ? "true" : "false");
 
             ALSAClient.Options options = ALSAClient.Options.fromKeyValueSet(audioDriverConfig);
-            environment.addComponent(new ALSAServerComponent(UnixSocketConfig.create(rootPath, UnixSocketConfig.ALSA_SERVER_PATH), options));
+            environment.addComponent(new ALSAServerComponent(
+                UnixSocketConfig.create(rootPath, UnixSocketConfig.ALSA_SERVER_PATH),
+                options,
+                audioDriver.equals(AudioDrivers.ALSA_ENHANCED)
+            ));
         }
-        else if (audioDriver.equals(AudioDrivers.PULSEAUDIO)) {
-            PulseAudioComponent pulseAudioComponent = new PulseAudioComponent(UnixSocketConfig.create(rootPath, UnixSocketConfig.PULSE_SERVER_PATH));
+        else if (AudioDrivers.isPulseAudio(audioDriver)) {
+            PulseAudioComponent pulseAudioComponent = new PulseAudioComponent(
+                UnixSocketConfig.create(rootPath, UnixSocketConfig.PULSE_SERVER_PATH),
+                audioDriver.equals(AudioDrivers.PULSEAUDIO_GN)
+            );
             envVars.put("PULSE_SERVER", rootPath+UnixSocketConfig.PULSE_SERVER_PATH);
 
             if (!audioDriverConfig.isEmpty()) {
                 envVars.put("PULSE_LATENCY_MSEC", audioDriverConfig.getInt("latencyMillis", AudioDriverConfigDialog.DEFAULT_LATENCY_MILLIS));
                 pulseAudioComponent.setVolume(audioDriverConfig.getFloat("volume", AudioDriverConfigDialog.DEFAULT_VOLUME));
                 pulseAudioComponent.setPerformanceMode(audioDriverConfig.getInt("performanceMode", AudioDriverConfigDialog.DEFAULT_PERFORMANCE_MODE));
+                pulseAudioComponent.setSoundOutput(audioDriverConfig.getInt("soundOutput", AudioDriverConfigDialog.DEFAULT_SOUND_OUTPUT));
             }
             else envVars.put("PULSE_LATENCY_MSEC", AudioDriverConfigDialog.DEFAULT_LATENCY_MILLIS);
             environment.addComponent(pulseAudioComponent);
         }
 
         if (graphicsDriver[0].equals(GraphicsDrivers.VORTEK)) {
-            VortekRendererComponent.Options options = VortekRendererComponent.Options.fromKeyValueSet(this, graphicsDriverConfig[0]);
-            VortekRendererComponent vortekRendererComponent = new VortekRendererComponent(xServer, UnixSocketConfig.create(rootPath, UnixSocketConfig.VORTEK_SERVER_PATH), options);
-            environment.addComponent(vortekRendererComponent);
+            // PanVK now lives inside Vortek: the mode decides whether the
+            // renderer loads a PanVK package, an Adrenotools package, or the
+            // system Vulkan loader.
+            String vortekDriverMode = VortekConfigDialog.resolveDriverMode(this, graphicsDriverConfig[0]);
+            UnixSocketConfig vortekSocket = UnixSocketConfig.create(rootPath, UnixSocketConfig.VORTEK_SERVER_PATH);
+            if (vortekDriverMode.equals(VortekConfigDialog.DRIVER_PANVK)) {
+                PanvkRendererComponent.Options options = PanvkRendererComponent.Options.fromKeyValueSet(this, graphicsDriverConfig[0]);
+                if (options.loadError != null) {
+                    Log.e("PanVK", options.loadError);
+                    AppUtils.showToast(this, options.loadError, android.widget.Toast.LENGTH_LONG);
+                }
+                else if (options.loadWarning != null) {
+                    Log.w("PanVK", options.loadWarning);
+                    AppUtils.showToast(this, options.loadWarning, android.widget.Toast.LENGTH_LONG);
+                }
+                Log.i("PanVK", "Selected driver=" + (options.activeDriverName != null ? options.activeDriverName : "(system)")
+                    + " libvulkanPath=" + (options.libvulkanPath != null ? options.libvulkanPath : "(system)"));
+                environment.addComponent(new PanvkRendererComponent(xServer, vortekSocket, options));
+            }
+            else {
+                VortekRendererComponent.Options options = VortekRendererComponent.Options.fromKeyValueSet(this, graphicsDriverConfig[0]);
+                environment.addComponent(new VortekRendererComponent(xServer, vortekSocket, options));
+            }
         }
         if (graphicsDriver[1].equals(GraphicsDrivers.VIRGL)) {
             environment.addComponent(new VirGLRendererComponent(xServer, UnixSocketConfig.create(rootPath, UnixSocketConfig.VIRGL_SERVER_PATH)));
@@ -1084,6 +1429,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             exit();
         });
         environment.addComponent(guestProgramLauncherComponent);
+
+        if (container != null) {
+            environment.addComponent(new CpuAffinityComponent(container));
+            environment.addComponent(new RamBoosterComponent(container));
+            environment.addComponent(new RamLimiterComponent(container, this::exit));
+        }
 
         if (isGenerateWineprefix()) {
             wineInfo = getIntent().getParcelableExtra("wine_info");
@@ -1130,6 +1481,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if (fullscreenStretched) renderer.setFullscreen(true);
 
         xServer.setRenderer(renderer);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                && preferences.getBoolean("native_rendering_enabled", false)) {
+            renderer.setInitialNativeMode(true);
+        }
         rootView.addView(xServerView);
 
         globalCursorSpeed = preferences.getFloat("cursor_speed", 1.0f);
@@ -1142,20 +1497,14 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         });
         rootView.addView(touchpadView);
 
-        inputControlsView = new InputControlsView(this);
-        inputControlsView.setOverlayOpacity(preferences.getFloat("overlay_opacity", InputControlsView.DEFAULT_OVERLAY_OPACITY));
-        inputControlsView.setTouchpadView(touchpadView);
-        inputControlsView.setXServer(xServer);
-        inputControlsView.setVisibility(View.GONE);
-        rootView.addView(inputControlsView);
-
+        // The HUDs sit below the input controls overlay so they can never cover
+        // controller buttons; they stay interactive whenever controls are hidden.
         if (container != null && container.isShowHUD()) {
-            frameRating = new FrameRating(this);
+            frameRating = new FrameRating(this, renderer);
             frameRating.setConfig(container.getHUDConfig());
             // Push the exact version this session will run (shortcut
-            // override -> container -> global, plus the Wine 11 guard), so
-            // the HUD never shows a stale guess or the global default for a
-            // per-container choice.
+            // override -> container -> global), so the HUD never shows a
+            // stale guess or the global default for a per-container choice.
             String hudBox64Version = resolveSessionBox64Version(false);
             frameRating.setBox64Version(hudBox64Version);
             frameRating.setVisibility(View.GONE);
@@ -1163,9 +1512,18 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
         if (container != null && container.isShowQuickHUD()) {
-            QuickHUDView quickHUDView = new QuickHUDView(this);
+            quickHUDView = new QuickHUDView(this);
             rootView.addView(quickHUDView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
+
+        inputControlsView = new InputControlsView(this);
+        inputControlsView.setOverlayOpacity(preferences.getFloat("overlay_opacity", InputControlsView.DEFAULT_OVERLAY_OPACITY));
+        inputControlsView.setTouchpadView(touchpadView);
+        inputControlsView.setXServer(xServer);
+        inputControlsView.setVisibility(View.GONE);
+        rootView.addView(inputControlsView);
+
+        setupInputControlsEditor();
 
         if (shortcut != null) {
             String controlsProfile = shortcut.getExtra("controlsProfile");
@@ -1196,7 +1554,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 profileItems.add(profile.getName());
             }
 
-            sProfile.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, profileItems));
+            sProfile.setAdapter(new ArrayAdapter<>(this, R.layout.spinner_dropdown_item, profileItems));
             sProfile.setSelection(selectedPosition);
         };
         loadProfileSpinner.run();
@@ -1243,9 +1601,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     private void showInputControls(ControlsProfile profile) {
+        exitInputControlsEditor();
         inputControlsView.setVisibility(View.VISIBLE);
         inputControlsView.requestFocus();
         inputControlsView.setProfile(profile);
+        controlsHiddenByGear = false;
+        gearHoldTriggered = false;
+        inputControlsView.setControllerHidden(false);
         touchpadView.setSensitivity(profile.getCursorSpeed() * globalCursorSpeed);
         touchpadView.setPointerButtonRightEnabled(false);
 
@@ -1259,15 +1621,21 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             touchpadView.setEnabled(true);
         }
 
+        if (inputControlsSettingsButton != null) inputControlsSettingsButton.setVisibility(View.VISIBLE);
         inputControlsView.invalidate();
         scheduleTouchControlsTimeout();
     }
 
     private void hideInputControls() {
+        exitInputControlsEditor();
         cancelTouchControlsTimeout();
+        controlsHiddenByGear = false;
+        gearHoldTriggered = false;
         inputControlsView.setShowTouchscreenControls(true);
+        inputControlsView.setControllerHidden(false);
         inputControlsView.setVisibility(View.GONE);
         inputControlsView.setProfile(null);
+        if (inputControlsSettingsButton != null) inputControlsSettingsButton.setVisibility(View.GONE);
 
         touchpadView.setSensitivity(globalCursorSpeed);
         touchpadView.setPointerButtonLeftEnabled(true);
@@ -1279,6 +1647,109 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
         inputControlsView.invalidate();
+    }
+
+    private void setupInputControlsEditor() {
+        View overlay = LayoutInflater.from(this).inflate(R.layout.input_controls_editor_overlay, rootView, false);
+        inputControlsSettingsButton = overlay.findViewById(R.id.BTInputControlsSettings);
+        inputControlsToolbox = overlay.findViewById(R.id.LLInputControlsToolbox);
+
+        inputControlsSettingsButton.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    gearHoldTriggered = false;
+                    inputControlsSettingsButton.postDelayed(gearHoldRunnable, CONTROLS_HIDE_HOLD_MS);
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    inputControlsSettingsButton.removeCallbacks(gearHoldRunnable);
+                    break;
+            }
+            return false;
+        });
+        inputControlsSettingsButton.setOnClickListener((v) -> {
+            if (gearHoldTriggered) {
+                gearHoldTriggered = false;
+                return;
+            }
+            if (controlsHiddenByGear) setControlsHiddenByGear(false);
+            else toggleInputControlsEditor();
+        });
+
+        inputControlsToolbox.findViewById(R.id.BTAddElement).setOnClickListener((v) -> {
+            if (!inputControlsView.addElement()) AppUtils.showToast(this, R.string.no_profile_selected);
+        });
+        inputControlsToolbox.findViewById(R.id.BTRemoveElement).setOnClickListener((v) -> {
+            if (!inputControlsView.removeElement()) AppUtils.showToast(this, R.string.no_control_element_selected);
+        });
+        inputControlsToolbox.findViewById(R.id.BTElementSettings).setOnClickListener((v) -> {
+            if (inputControlsView.getSelectedElement() != null) ControlElementSettings.show(this, v, inputControlsView);
+            else AppUtils.showToast(this, R.string.no_control_element_selected);
+        });
+        inputControlsToolbox.findViewById(R.id.BTUndo).setOnClickListener((v) -> {
+            if (inputControlsHistory == null || !inputControlsHistory.undo()) showNoControllerChangesDetected();
+        });
+        inputControlsToolbox.findViewById(R.id.BTRedo).setOnClickListener((v) -> {
+            if (inputControlsHistory == null || !inputControlsHistory.redo()) showNoControllerChangesDetected();
+        });
+        inputControlsToolbox.findViewById(R.id.BTRestoreController).setOnClickListener((v) -> {
+            if (inputControlsHistory == null || !inputControlsHistory.reset()) showNoControllerChangesDetected();
+        });
+
+        rootView.addView(overlay);
+    }
+
+    private void showNoControllerChangesDetected() {
+        AppUtils.showToast(this, R.string.no_controller_changes_detected);
+    }
+
+    private void toggleInputControlsEditor() {
+        if (editingInputControls) exitInputControlsEditor();
+        else enterInputControlsEditor();
+    }
+
+    private void setControlsHiddenByGear(boolean hidden) {
+        if (inputControlsView == null || controlsHiddenByGear == hidden) return;
+        controlsHiddenByGear = hidden;
+        inputControlsView.setControllerHidden(hidden);
+        if (hidden && touchpadView != null) touchpadView.setPointerButtonLeftEnabled(true);
+    }
+
+    private void enterInputControlsEditor() {
+        ControlsProfile profile = inputControlsView.getProfile();
+        if (profile == null) return;
+        setControlsHiddenByGear(false);
+        editingInputControls = true;
+        cancelTouchControlsTimeout();
+        inputControlsView.setShowTouchscreenControls(true);
+        if (inputControlsView.getVisibility() != View.VISIBLE) inputControlsView.setVisibility(View.VISIBLE);
+        inputControlsView.setInGameEditor(true);
+        inputControlsView.setEditMode(true);
+        inputControlsView.requestFocus();
+        if (!profile.isElementsLoaded()) profile.loadElements(inputControlsView);
+        inputControlsHistory = new ControlsEditorHistory(this, inputControlsView, profile);
+        profile.setSaveListener(inputControlsHistory::record);
+        inputControlsSettingsButton.setImageResource(R.drawable.icon_remove2);
+        inputControlsToolbox.setVisibility(View.VISIBLE);
+        inputControlsView.invalidate();
+    }
+
+    private void exitInputControlsEditor() {
+        if (!editingInputControls) return;
+        editingInputControls = false;
+        ControlsProfile profile = inputControlsView.getProfile();
+        if (profile != null) {
+            profile.save();
+            profile.setSaveListener(null);
+        }
+        inputControlsHistory = null;
+        inputControlsView.clearSelection();
+        inputControlsView.setEditMode(false);
+        inputControlsView.setInGameEditor(false);
+        inputControlsSettingsButton.setImageResource(R.drawable.icon_settings);
+        inputControlsToolbox.setVisibility(View.GONE);
+        inputControlsView.invalidate();
+        scheduleTouchControlsTimeout();
     }
 
     /**
@@ -1327,6 +1798,16 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             String version = graphicsDriverConfig[0].get("version");
             cacheId += graphicsDriver[0]+"-"+(!version.isEmpty() ? version : DefaultVersion.TURNIP);
         }
+        else if (graphicsDriver[0].equals(GraphicsDrivers.VORTEK)) {
+            // System / Adrenotools / PanVK all share the Vortek guest ICD; the
+            // mode and host-side driver stay in the id so switching either
+            // forces a clean guest extraction.
+            String mode = VortekConfigDialog.resolveDriverMode(this, graphicsDriverConfig[0]);
+            String driver = mode.equals(VortekConfigDialog.DRIVER_PANVK)
+                ? VortekConfigDialog.getPanvkDriverName(this, graphicsDriverConfig[0])
+                : (mode.equals(VortekConfigDialog.DRIVER_ADRENOTOOLS) ? graphicsDriverConfig[0].get("adrenotoolsDriver") : "");
+            cacheId += graphicsDriver[0]+"-"+DefaultVersion.VORTEK+"-"+mode+(!driver.isEmpty() ? "-"+driver : "");
+        }
         else cacheId += graphicsDriver[0]+"-"+DefaultVersion.valueOf(graphicsDriver[0]);
         if (graphicsDriver[1].equals(GraphicsDrivers.VIRGL)) {
             String version = graphicsDriverConfig[1].get("version");
@@ -1353,6 +1834,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         if (changed) {
             FileUtils.delete(new File(libDir, "libvulkan_freedreno.so"));
+            FileUtils.delete(new File(libDir, "libvulkan_panfrost.so"));
             FileUtils.delete(new File(libDir, "libvulkan_vortek.so"));
             FileUtils.delete(new File(libDir, "libvulkan_lvp.so"));
             FileUtils.delete(new File(libDir, "libGL.so.1.7.0"));
@@ -1363,8 +1845,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             // them. (Deliberately NOT deleting libzstd.so.1 here: the base
             // rootfs ships its own copy, so deleting would remove a rootfs
             // file when the new driver doesn't bundle one. The xcb libs
-            // below are leftovers of the retired 26.0.0 asset, which is the
-            // only one that ever bundled them.)
+            // below are bundled by assets whose Mesa WSI links them (X11
+            // xfixes/xshmfence); stale copies must not survive a switch.)
             FileUtils.delete(new File(libDir, "libtinfo.so.6"));
             FileUtils.delete(new File(libDir, "libsensors.so.5"));
             FileUtils.delete(new File(libDir, "libxcb-xfixes.so.0"));
@@ -1410,9 +1892,17 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
         }
         else if (graphicsDriver[0].equals(GraphicsDrivers.VORTEK)) {
+            // Screen-independent env shared by every Vortek driver mode
+            // (System, Adrenotools, PanVK); the PanVK heap knobs are
+            // host-process variables applied by PanvkRendererComponent.
             VortekConfigDialog.setEnvVars(this, graphicsDriverConfig[0], envVars);
             if (changed || MainActivity.DEBUG_MODE) {
                 TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "graphics_driver/vortek-" + DefaultVersion.VORTEK + ".tzst", rootDir);
+                if (VortekConfigDialog.DRIVER_PANVK.equals(VortekConfigDialog.resolveDriverMode(this, graphicsDriverConfig[0]))) {
+                    Log.e("GraphicsDriver", "PanVK renderer using driver="
+                        + VortekConfigDialog.getPanvkDriverName(this, graphicsDriverConfig[0])
+                        + " (guest ICD: vortek-" + DefaultVersion.VORTEK + ")");
+                }
             }
         }
         else if (graphicsDriver[0].equals(GraphicsDrivers.LLVMPIPE)) {
@@ -1663,7 +2153,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         ContentDialog dialog = new ContentDialog(this, R.layout.touchpad_help_dialog);
         dialog.setTitle(R.string.touchpad_help);
         dialog.setIcon(R.drawable.icon_help);
-        dialog.findViewById(R.id.BTCancel).setVisibility(View.GONE);
+        dialog.setCancelVisible(false);
         dialog.show();
     }
 
@@ -1682,15 +2172,54 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         return inputControlsView;
     }
 
+    private String resolveDXVKVersion(String configuredVersion) {
+        String defaultVersion = DefaultVersion.DXVK(this, graphicsDriver[0]);
+        if (graphicsDriverConfig[0].getBoolean("fristoneWrapper")) {
+            // The wrapper path uses the patched DXVK by default: stock DXVK
+            // 2.4+ reduces pixel-shader input components, which PanVK
+            // interpolates with a gamma shift. An explicit version still wins.
+            defaultVersion = DefaultVersion.PANVK_WRAPPER_DXVK;
+        }
+        String version = configuredVersion != null && !configuredVersion.isEmpty() ? configuredVersion : defaultVersion;
+        if (graphicsDriverConfig[0].getBoolean("fristoneWrapper") && DefaultVersion.MAJOR_DXVK.equals(version)) {
+            // Stock DXVK 2.4+ trims pixel-shader input components; PanVK
+            // interpolates the trimmed inputs with a gamma shift, so use the
+            // patched build unless the shortcut pinned another version.
+            Log.i("PanVK", "FristOneRR wrapper: replacing DXVK " + version + " with " + DefaultVersion.PANVK_WRAPPER_DXVK);
+            version = DefaultVersion.PANVK_WRAPPER_DXVK;
+        }
+        // DXVK 2.x needs Vulkan 1.3. Without a loadable PanVK package the
+        // session silently runs on the system Mali driver (Vulkan 1.1), so a
+        // stored 2.x selection (e.g. accepted from the old PanVK default)
+        // would abort D3D instead of rendering.
+        if (VortekConfigDialog.DRIVER_PANVK.equals(VortekConfigDialog.resolveDriverMode(this, graphicsDriverConfig[0]))
+            && DefaultVersion.MAJOR_DXVK.equals(version)
+            && !PanvkDriver.hasLoadableDriver(this)) {
+            Log.w("PanVK", "DXVK " + version + " requires Vulkan 1.3 but no loadable PanVK driver is installed; using "
+                + DefaultVersion.MINOR_DXVK + " for the system driver fallback");
+            return DefaultVersion.MINOR_DXVK;
+        }
+        return version;
+    }
+
     private boolean extractDXWrapperFiles() {
-        String cacheId = "";
+        // Bumped for the WCP extractor fix: earlier builds cached this id even
+        // when a downloaded .wcp silently failed to extract, so force one
+        // re-apply for existing containers.
+        String cacheId = "v2-";
+        String dxvkVersion = null;
         if (dxwrapper.equals(DXWrappers.DXVK)) {
             DXVKConfigDialog.setEnvVars(this, dxwrapperConfig[0], envVars);
-            cacheId += dxwrapper+"-"+dxwrapperConfig[0].get("version", DefaultVersion.DXVK(graphicsDriver[0]));
+            dxvkVersion = resolveDXVKVersion(dxwrapperConfig[0].get("version"));
+            cacheId += dxwrapper+"-"+dxvkVersion;
         }
         else if (dxwrapper.equals(DXWrappers.VEGAS)) {
             VegasConfigDialog.setEnvVars(this, dxwrapperConfig[0], envVars);
             cacheId += dxwrapper+"-"+dxwrapperConfig[0].get("version", DefaultVersion.VEGAS());
+        }
+        else if (dxwrapper.equals(DXWrappers.PANDXVK)) {
+            PanDXVKConfigDialog.setEnvVars(this, dxwrapperConfig[0], envVars);
+            cacheId += dxwrapper+"-"+dxwrapperConfig[0].get("version", DefaultVersion.PANDXVK());
         }
         else if (dxwrapper.equals(DXWrappers.WINED3D)) {
             WineD3DConfigDialog.setEnvVars(dxwrapperConfig[0], envVars);
@@ -1722,7 +2251,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             final boolean[] hasD3D8DllFile = {false};
             final boolean[] hasD3D10DllFile = {false};
 
-            GeneralComponents.extractFile(GeneralComponents.Type.DXVK, this, dxwrapperConfig[0].get("version"), DefaultVersion.DXVK(graphicsDriver[0]), (destination, size) -> {
+            GeneralComponents.extractFile(GeneralComponents.Type.DXVK, this, dxvkVersion, DefaultVersion.DXVK(this, graphicsDriver[0]), (destination, size) -> {
                 String name = destination.getName();
                 if (name.equals("d3d10.dll")) {
                     hasD3D10DllFile[0] = true;
@@ -1740,6 +2269,27 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
         else if (dxwrapper.equals(DXWrappers.VEGAS)) {
             GeneralComponents.extractFile(GeneralComponents.Type.VEGAS, this, dxwrapperConfig[0].get("version"), DefaultVersion.VEGAS());
+        }
+        else if (dxwrapper.equals(DXWrappers.PANDXVK)) {
+            final boolean[] hasD3D8DllFile = {false};
+            final boolean[] hasD3D10DllFile = {false};
+
+            GeneralComponents.extractFile(GeneralComponents.Type.PANDXVK, this, dxwrapperConfig[0].get("version"), DefaultVersion.PANDXVK(), (destination, size) -> {
+                String name = destination.getName();
+                if (name.equals("d3d10.dll")) {
+                    hasD3D10DllFile[0] = true;
+                }
+                else if (name.equals("d3d8.dll")) {
+                    hasD3D8DllFile[0] = true;
+                }
+                return destination;
+            });
+
+            // Some panDXVK packs ship d3d8 but omit the Wine d3d10 stub.
+            if (!hasD3D8DllFile[0]) {
+                TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "dxwrapper/d8vk-"+DefaultVersion.D8VK+".tzst", windowsDir);
+            }
+            if (!hasD3D10DllFile[0]) restoreBuiltinDllFiles("d3d10.dll", "d3d10_1.dll");
         }
 
         GeneralComponents.extractFile(GeneralComponents.Type.VKD3D, this, dxwrapperConfig[1].get("version"), DefaultVersion.VKD3D);
@@ -1836,6 +2386,35 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         return getIntent().getBooleanExtra("generate_wineprefix", false);
     }
 
+    /**
+     * Host directory to run the wine session from for a shortcut/exec launch.
+     * winhandler's /dir is ignored by this Wine build (the guest stays on
+     * Z:\), so games that resolve data relative to the exe (Dead Cells'
+     * res.pak) must inherit the game directory from the wine process itself.
+     */
+    private String resolveLaunchWorkingDir(String launchPath) {
+        // A resolved .lnk carries the Windows "Start in" folder; use it so
+        // games that open data files relative to the working directory (e.g.
+        // S.T.A.L.K.E.R.'s fsgame.ltx) start in the right place even when the
+        // executable lives in a subfolder such as bin\.
+        if (shortcut != null && shortcut.linkWorkingDir != null && !shortcut.linkWorkingDir.isEmpty()) {
+            String unixDir = WineUtils.dosToUnixPath(shortcut.linkWorkingDir, container);
+            if (!unixDir.isEmpty()) {
+                File dir = new File(unixDir);
+                if (dir.isDirectory()) return dir.getAbsolutePath();
+            }
+        }
+        if (launchPath == null || launchPath.isEmpty() || launchPath.contains("://")) return null;
+        if (launchPath.toLowerCase(java.util.Locale.ENGLISH).endsWith(".lnk")) return null;
+        String dosPath = WineUtils.unixToDOSPath(launchPath, container);
+        String execDir = FileUtils.getDirname(dosPath);
+        if (execDir.isEmpty()) return null;
+        String unixDir = WineUtils.dosToUnixPath(execDir, container);
+        if (unixDir.isEmpty()) return null;
+        File dir = new File(unixDir);
+        return dir.isDirectory() ? dir.getAbsolutePath() : null;
+    }
+
     private String getWineStartCommand() {
         String cmdArgs = "";
         String execPath = null;
@@ -1845,7 +2424,21 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             execArgs = shortcut.getExtra("execArgs");
             execArgs = !execArgs.isEmpty() ? " "+execArgs : "";
 
-            if (shortcut.isLinkPath()) {
+            if (xboxLaunch != null) {
+                // Xbox: run the licensed launch view's executable (inside the Wine rootfs, so on Z:),
+                // not the encrypted package file the shortcut points at.
+                String rel;
+                try {
+                    rel = rootFS.getRootDir().getCanonicalFile().toPath()
+                        .relativize(xboxLaunch.getExe().getCanonicalFile().toPath()).toString();
+                }
+                catch (IOException e) {
+                    rel = rootFS.getRootDir().toPath().relativize(xboxLaunch.getExe().toPath()).toString();
+                }
+                String win = "Z:\\" + rel.replace('/', '\\');
+                cmdArgs = "/dir \"" + StringUtils.removeEndSlash(FileUtils.getDirname(win)) + "\" \"" + win + "\"" + execArgs;
+            }
+            else if (shortcut.isLinkPath()) {
                 cmdArgs = "/dir C:\\windows \"command\\start.exe\" \""+shortcut.path+"\""+execArgs;
             }
             else execPath = shortcut.path;
@@ -1863,7 +2456,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
         if (execPath != null) {
-            String execDir = FileUtils.getDirname(execPath);
+            // Prefer the .lnk "Start in" folder as the working directory: GOG
+            // shortcuts run bin\xrEngine.exe from the game root so that
+            // relative data files (e.g. S.T.A.L.K.E.R.'s fsgame.ltx) resolve.
+            String execDir = shortcut != null && shortcut.linkWorkingDir != null && !shortcut.linkWorkingDir.isEmpty()
+                    ? shortcut.linkWorkingDir : FileUtils.getDirname(execPath);
             String filename = FileUtils.getName(execPath);
             int dotIndex, spaceIndex;
             if ((dotIndex = filename.lastIndexOf(".")) != -1 && (spaceIndex = filename.indexOf(" ", dotIndex)) != -1) {
@@ -1886,6 +2483,51 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             overrideEnvVars.remove("EXTRA_EXEC_ARGS");
         }
         return "C:\\windows\\winhandler.exe "+cmdArgs;
+    }
+
+    /**
+     * Xbox store game (shortcut storeSource=xbox, xboxProductId=…): before Wine starts, sign the
+     * launch with the account service and materialise the licensed launch view inside the Wine rootfs.
+     * Runs on the launch worker; a failure stops the launch with the reason on the loading card.
+     */
+    private void prepareXboxLaunch(PreloaderDialog preloaderDialog) {
+        File prefix = new File(rootFS.getRootDir(), RootFS.WINEPREFIX);
+        File system32 = new File(prefix, "drive_c/windows/system32");
+        if (shortcut == null || !"xbox".equals(shortcut.getExtra("storeSource"))) {
+            // An Xbox session that did not end cleanly may have left its modules in this container.
+            com.winlator.store.xbox.XboxRuntime.restoreSystem32(system32);
+            return;
+        }
+        String id = shortcut.getExtra("xboxProductId");
+        if (id == null || id.isEmpty()) throw new IllegalStateException(getString(R.string.xbox_shortcut_missing_id));
+        // Windows Runtime classes only the 32-bit registry view has (PropertySet: Xbox sign-in).
+        com.winlator.store.xbox.XboxWinRt.ensure(this, prefix);
+        preloaderDialog.showOnUiThread(R.string.xbox_preparing_game);
+        try {
+            xboxLaunch = com.winlator.store.xbox.XboxRuntime.prepare(this, id, java.util.UUID.randomUUID().toString(),
+                rootFS.getRootDir(), system32,
+                !"0".equals(shortcut.getExtra(com.winlator.store.xbox.XboxRuntime.NEXUS_RUNTIME_EXTRA)));
+        }
+        catch (Exception e) {
+            com.winlator.store.xbox.XboxRuntime.restoreSystem32(system32);
+            throw e;
+        }
+    }
+
+    /** Ends the Xbox lease (removes the launch view) and the bridge, then the account service, and puts
+     *  the container's own system32 modules back. No-op when this is not an Xbox session. */
+    private void closeXboxSession() {
+        if (xboxLaunch == null) return;
+        try { xboxLaunch.close(); } catch (Throwable ignored) {}
+        xboxLaunch = null;
+        try { com.winlator.store.xbox.XboxRuntime.stop(); } catch (Throwable ignored) {}
+        if (rootFS != null) {
+            try {
+                com.winlator.store.xbox.XboxRuntime.restoreSystem32(
+                    new File(rootFS.getRootDir(), RootFS.WINEPREFIX + "/drive_c/windows/system32"));
+            }
+            catch (Throwable ignored) {}
+        }
     }
 
     public XServer getXServer() {
@@ -1945,6 +2587,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         return screenEffectProfile;
     }
 
+    /** Vulkan driver chosen for this session (Vortek/Turnip/...), kept after graphicsDriver is cleared. */
+    public String getActiveVulkanDriver() {
+        return activeVulkanDriver;
+    }
+
     public void setScreenEffectProfile(String screenEffectProfile) {
         this.screenEffectProfile = screenEffectProfile;
     }
@@ -1977,10 +2624,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             File rootDir = rootFS.getRootDir();
             File userRegFile = new File(rootDir, RootFS.WINEPREFIX+"/user.reg");
             try (WineRegistryEditor registryEditor = new WineRegistryEditor(userRegFile)) {
-                if (audioDriver.equals(AudioDrivers.ALSA)) {
+                if (AudioDrivers.isAlsa(audioDriver)) {
                     registryEditor.setStringValue("Software\\Wine\\Drivers", "Audio", "alsa");
                 }
-                else if (audioDriver.equals(AudioDrivers.PULSEAUDIO)) {
+                else if (AudioDrivers.isPulseAudio(audioDriver)) {
                     registryEditor.setStringValue("Software\\Wine\\Drivers", "Audio", "pulse");
                 }
             }
@@ -2036,8 +2683,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             container.setShowHUD(true);
             container.saveData();
             if (frameRating == null) {
-                frameRating = new FrameRating(this);
-                rootView.addView(frameRating, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                frameRating = new FrameRating(this, xServerView.getRenderer());
+                FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                // Keep the HUD behind the input controls overlay, matching the
+                // order established in setupUI().
+                int index = inputControlsView != null ? rootView.indexOfChild(inputControlsView) : -1;
+                if (index >= 0) rootView.addView(frameRating, index, params);
+                else rootView.addView(frameRating, params);
             }
             // Keep the HUD pinned to this session's effective version (same
             // resolution as the launcher path above).

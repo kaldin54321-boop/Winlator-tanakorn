@@ -1,0 +1,36 @@
+Xbox backend — third-party notices
+==================================
+
+The Xbox store integration in Winlator@Frost uses the native backend and Windows runtime
+modules shipped with Bannerlator 3.2.0 (https://github.com/The412Banner/Bannerlator,
+GPL-3.0), extracted unmodified from the official release APK:
+
+  Bannerlator-3.2.0-standard.apk
+  SHA-256 31f5ddcdaf9de1ec4699259a703e76d9661b5fea95f180b6ab808989544a1eef
+
+Extracted files:
+  jniLibs/arm64-v8a/libxodus_cli.so
+  jniLibs/arm64-v8a/libxodus_service.so
+  assets/xbox/version, bxsaveup.exe, backend.lock.json, runtime.lock.json
+  assets/xbox/windows/*.dll
+
+The backend is built from:
+  Xodus (GPL-3.0) — https://github.com/xodus-gaming/xodus
+    commit 53ea781dcd073e31d7ea68e894134e9c959bff04
+  Xodus Nexus backend (GPL-3.0) — https://github.com/domsvoboda/nexus-backend
+    tag backend-v0.2.15, commit e7884a27f698c7447b96b431b2935f9ed50677f5
+  DroidDeck's Android adaptation and Xodus Nexus patches (GPL-3.0), as published in
+    the Bannerlator repository above (tools/xbox).
+
+The Windows Xbox runtime modules in assets/xbox/windows come from:
+  Xodus Nexus runtime — https://github.com/domsvoboda/nexus-runtime
+    tag runtime-11.0-20261102-g76c6dd13 (xgameruntime 455b1ba9c59984f9478af062fa1aec496bc58ccc)
+  libnghttp2 — https://github.com/nghttp2/nghttp2 (MIT)
+
+bxsaveup.exe is part of Bannerlator's app source (app/src/main/cpp/xbox-saveup,
+GPL-3.0). It is included but not used while Xbox cloud saves are off.
+
+Full license texts are shipped beside this file:
+  LICENSE.xodus (GPL-3.0), LICENSE.nexus, LICENSE.nghttp2, LICENSE.LGPL-2.1.
+
+Winlator@Frost does not modify these binaries.

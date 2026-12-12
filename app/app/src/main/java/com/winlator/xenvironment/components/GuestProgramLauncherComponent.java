@@ -34,6 +34,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
     private String box64Version;
     private int box64RCFileId = -1;
     private File containerRootDir;
+    private File workingDir;
     private Callback<Integer> terminationCallback;
     private static final Object lock = new Object();
 
@@ -75,10 +76,11 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
             // "Box64 0.3.8", "box64-0.3.8" and "0.3.8" are the same version.
             // Comparing/storing raw strings caused phantom "already current"
             // skips and permanent pref/binary mismatches.
-            String requested = Box64Utils.normalizeBox64Version(box64Version);
-            if (requested.isEmpty()) requested = DefaultVersion.BOX64;
+            String requested = resolveBox64Identifier(context, box64Version, true);
+            String requestedNumeric = Box64Utils.normalizeBox64Version(requested);
+            if (requestedNumeric.isEmpty()) requestedNumeric = DefaultVersion.BOX64;
             String currentRaw = preferences.getString("current_box64_version", "");
-            String current = Box64Utils.normalizeBox64Version(currentRaw);
+            String current = resolveBox64Identifier(context, currentRaw, false);
             // Migrate legacy un-normalized pref values in place (same version,
             // canonical form) so the compare below stays truthful. NOTE: this
             // must store the normalized CURRENT, never the requested version,
@@ -103,7 +105,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
                 String normLanded = Box64Utils.normalizeBox64Version(landed);
                 android.util.Log.i("WinlatorBox64",
                     "Box64 extract done requested=" + requested + " landed=" + (landed.isEmpty() ? "<unknown>" : landed));
-                if (!normLanded.isEmpty() && !normLanded.equals(requested)) {
+                if (!normLanded.isEmpty() && !normLanded.equals(requestedNumeric)) {
                     android.util.Log.e("WinlatorBox64",
                         "Requested " + requested + " but binary reports " + landed + "; retrying extract once");
                     GeneralComponents.extractFile(GeneralComponents.Type.BOX64, context, requested, DefaultVersion.BOX64);
@@ -122,7 +124,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
                 try {
                     String binVersion = Box64Utils.extractBinVersion(context);
                     String normBin = Box64Utils.normalizeBox64Version(binVersion);
-                    if (!normBin.isEmpty() && !requested.equals(normBin)) {
+                    if (!normBin.isEmpty() && !requestedNumeric.equals(normBin)) {
                         android.util.Log.e("WinlatorBox64",
                             "Stale binary " + binVersion + " for requested " + requested + "; re-extracting");
                         GeneralComponents.extractFile(GeneralComponents.Type.BOX64, context, requested, DefaultVersion.BOX64);
@@ -200,6 +202,13 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         this.containerRootDir = containerRootDir;
     }
 
+    /** Working directory for the guest session, inherited by winhandler and
+     *  the game. winhandler's /dir does not reach the child process with this
+     *  Wine build, so shortcut launches set the game directory here. */
+    public void setWorkingDir(File workingDir) {
+        this.workingDir = workingDir;
+    }
+
     private int execGuestProgram() {
         RootFS rootFS = environment.getRootFS();
         File rootDir = rootFS.getRootDir();
@@ -223,8 +232,9 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         if (!shmDir.isDirectory()) shmDir.mkdirs();
 
         String command = rootDir+"/usr/local/bin/box64 "+guestExecutable;
+        File processWorkingDir = workingDir != null ? workingDir : rootDir;
 
-        return ProcessHelper.exec(command, envVars, rootDir, (status) -> {
+        return ProcessHelper.exec(command, envVars, processWorkingDir, (status) -> {
             synchronized (lock) {
                 pid = -1;
             }
@@ -274,10 +284,26 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         envVars.put("BOX64_RCFILE", box64RCFile.getPath());
     }
 
+    private static String resolveBox64Identifier(Context context, String raw, boolean useDefault) {
+        String identifier = GeneralComponents.normalizeComponentIdentifier(GeneralComponents.Type.BOX64, raw);
+        if (!identifier.isEmpty() && !GeneralComponents.isBuiltinComponent(GeneralComponents.Type.BOX64, identifier)
+            && GeneralComponents.getComponentSource(context, GeneralComponents.Type.BOX64, identifier).isFile()) {
+            return identifier;
+        }
+        String numeric = Box64Utils.normalizeBox64Version(raw);
+        if (numeric.isEmpty() && useDefault) return DefaultVersion.BOX64;
+        return numeric;
+    }
+
     private File getContainerRCFile(Context context) {
         try {
-            int rcfileId = box64RCFileId <= 0 ? RCManager.getSelectedRCFileId(context) : box64RCFileId;
-            if (rcfileId == 0 || containerRootDir == null) return null;
+            int rcfileId = box64RCFileId == 0 ? RCManager.getSelectedRCFileId(context) : box64RCFileId;
+            if (containerRootDir == null) return null;
+            if (rcfileId < 0) {
+                File file = new File(containerRootDir, ".box64rc");
+                return FileUtils.writeString(file, "") ? file : null;
+            }
+            if (rcfileId == 0) return null;
             RCManager manager = new RCManager(context);
             RCFile rcfile = manager.getRcfile(rcfileId);
             if (rcfile == null) return null;

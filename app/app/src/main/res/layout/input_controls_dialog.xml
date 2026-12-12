@@ -18,15 +18,17 @@
             android:layout_width="330dp" />
 
         <ImageView
+            android:tag="themeAccent"
             android:id="@+id/BTSettings"
             android:layout_width="28dp"
             android:layout_height="28dp"
             android:layout_marginLeft="8dp"
-            app:tint="?attr/colorPrimary"
+            app:tint="?attr/colorAccent"
             android:src="@drawable/icon_settings" />
     </LinearLayout>
 
     <CheckBox
+        android:textColor="?attr/colorPrimaryText"
         android:id="@+id/CBShowTouchscreenControls"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -34,18 +36,21 @@
         android:text="@string/show_touchscreen_controls" />
 
     <CheckBox
+        android:textColor="?attr/colorPrimaryText"
         android:id="@+id/CBRelativeMouseMovement"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/relative_mouse_movement" />
 
     <CheckBox
+        android:textColor="?attr/colorPrimaryText"
         android:id="@+id/CBTouchControlsTimeout"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/touch_controls_timeout" />
 
     <CheckBox
+        android:textColor="?attr/colorPrimaryText"
         android:id="@+id/CBMoveCursorToTouchpoint"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

@@ -25,7 +25,21 @@ import java.util.Map;
  *       replies/comments[]}).</li>
  *   <li>{@code POST /api/forums} accepts one forum object to publish it.</li>
  *   <li>{@code POST /api/forums/{id}/replies} accepts one reply object.</li>
+ *   <li>{@code PUT /api/forums/{id}} accepts {@code {title,body,email}} to
+ *       edit a thread (author email must match).</li>
+ *   <li>{@code DELETE /api/forums/{id}} accepts {@code {email}} to delete a
+ *       thread.</li>
+ *   <li>{@code PUT /api/forums/{id}/replies/{replyId}} accepts
+ *       {@code {body,email}} to edit a reply.</li>
+ *   <li>{@code DELETE /api/forums/{id}/replies/{replyId}} accepts
+ *       {@code {email}} to delete a reply.</li>
  * </ul>
+ * NOTE (Oct 2026 probe): both hosts currently answer the PUT/DELETE routes
+ * with 404, so edits/deletes only stick on the author's own device (sticky
+ * overlays/tombstones below) until those routes are deployed. New posts and
+ * replies propagate because POST works. Once the routes exist, the throttled
+ * retries in {@link #reconcileMutations} converge the server automatically
+ * and every refresh shows the same content everywhere.
  * Local storage is a cache/fallback so the tab stays usable offline and
  * while the backend endpoints are still being rolled out; whenever the
  * device is online the remote list is merged in (remote wins on id clash)
@@ -119,7 +133,10 @@ public final class ForumStore {
      * Records that a forum thread was created on this device. Ownership ids
      * are persisted alongside the identity, so the Edit/Delete buttons stay
      * available for the real author even after leaving the hub or restarting
-     * the app.
+     * the app. The author email is stored per-thread as well, because the
+     * shared backend strips emails from GET responses (privacy), so the
+     * reloaded post.email is empty and email confirmation must be verified
+     * against this local copy instead.
      */
     public static void rememberPostOwnership(Context context, String postId, String email) {
         if (postId == null || postId.isEmpty()) return;
@@ -128,7 +145,12 @@ public final class ForumStore {
                     context.getSharedPreferences(PREFS_IDENTITY, android.content.Context.MODE_PRIVATE);
             java.util.Set<String> copy =
                     new java.util.HashSet<>(prefs.getStringSet("owned_posts", new java.util.HashSet<>()));
-            if (copy.add(postId)) prefs.edit().putStringSet("owned_posts", copy).apply();
+            android.content.SharedPreferences.Editor ed = prefs.edit();
+            if (copy.add(postId)) ed.putStringSet("owned_posts", copy);
+            if (email != null && !email.trim().isEmpty()) {
+                ed.putString("owned_post_email_" + postId, email.trim());
+            }
+            ed.apply();
         } catch (Exception ignored) {}
     }
 
@@ -140,7 +162,12 @@ public final class ForumStore {
                     context.getSharedPreferences(PREFS_IDENTITY, android.content.Context.MODE_PRIVATE);
             java.util.Set<String> copy =
                     new java.util.HashSet<>(prefs.getStringSet("owned_replies", new java.util.HashSet<>()));
-            if (copy.add(replyId)) prefs.edit().putStringSet("owned_replies", copy).apply();
+            android.content.SharedPreferences.Editor ed = prefs.edit();
+            if (copy.add(replyId)) ed.putStringSet("owned_replies", copy);
+            if (email != null && !email.trim().isEmpty()) {
+                ed.putString("owned_reply_email_" + replyId, email.trim());
+            }
+            ed.apply();
         } catch (Exception ignored) {}
     }
 
@@ -152,7 +179,10 @@ public final class ForumStore {
                     context.getSharedPreferences(PREFS_IDENTITY, android.content.Context.MODE_PRIVATE);
             java.util.Set<String> copy =
                     new java.util.HashSet<>(prefs.getStringSet("owned_posts", new java.util.HashSet<>()));
-            if (copy.remove(postId)) prefs.edit().putStringSet("owned_posts", copy).apply();
+            android.content.SharedPreferences.Editor ed = prefs.edit();
+            if (copy.remove(postId)) ed.putStringSet("owned_posts", copy);
+            ed.remove("owned_post_email_" + postId);
+            ed.apply();
         } catch (Exception ignored) {}
     }
 
@@ -164,8 +194,115 @@ public final class ForumStore {
                     context.getSharedPreferences(PREFS_IDENTITY, android.content.Context.MODE_PRIVATE);
             java.util.Set<String> copy =
                     new java.util.HashSet<>(prefs.getStringSet("owned_replies", new java.util.HashSet<>()));
-            if (copy.remove(replyId)) prefs.edit().putStringSet("owned_replies", copy).apply();
+            android.content.SharedPreferences.Editor ed = prefs.edit();
+            if (copy.remove(replyId)) ed.putStringSet("owned_replies", copy);
+            ed.remove("owned_reply_email_" + replyId);
+            ed.apply();
         } catch (Exception ignored) {}
+    }
+
+    /** Author email stored on this device when the thread was created (may be empty for legacy items). */
+    public static String getOwnedPostEmail(Context context, String postId) {
+        try {
+            if (postId == null || postId.isEmpty()) return "";
+            String v = context.getSharedPreferences(PREFS_IDENTITY, android.content.Context.MODE_PRIVATE)
+                    .getString("owned_post_email_" + postId, "");
+            return v != null ? v : "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** Author email stored on this device when the reply was created (may be empty for legacy items). */
+    public static String getOwnedReplyEmail(Context context, String replyId) {
+        try {
+            if (replyId == null || replyId.isEmpty()) return "";
+            String v = context.getSharedPreferences(PREFS_IDENTITY, android.content.Context.MODE_PRIVATE)
+                    .getString("owned_reply_email_" + replyId, "");
+            return v != null ? v : "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /**
+     * Best-known author email for a thread: the live object first (local-only
+     * posts still carry it), then the per-thread copy stored at creation time
+     * (needed because the backend strips emails from GET responses), then the
+     * last-used email on this device. Never null.
+     */
+    public static String resolvePostAuthorEmail(Context context, ForumPost post) {
+        try {
+            if (post != null && post.email != null && !post.email.trim().isEmpty()) {
+                return post.email.trim();
+            }
+            String owned = post != null ? getOwnedPostEmail(context, post.id) : "";
+            if (owned != null && !owned.trim().isEmpty()) return owned.trim();
+            String last = getLastEmail(context);
+            return last != null ? last.trim() : "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** Best-known author email for a reply (see {@link #resolvePostAuthorEmail}). Never null. */
+    public static String resolveReplyAuthorEmail(Context context, ForumPost.ForumReply reply) {
+        try {
+            if (reply != null && reply.email != null && !reply.email.trim().isEmpty()) {
+                return reply.email.trim();
+            }
+            String owned = reply != null ? getOwnedReplyEmail(context, reply.id) : "";
+            if (owned != null && !owned.trim().isEmpty()) return owned.trim();
+            String last = getLastEmail(context);
+            return last != null ? last.trim() : "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /**
+     * Verifies the email typed into an edit/delete confirmation dialog for a
+     * thread. Accepts it when it matches the live object email, otherwise when
+     * it matches the per-thread copy stored at creation, otherwise (legacy
+     * items with no stored email) when the device owns the thread and the
+     * typed email is a remembered identity on this device. The caller must
+     * still check {@link #canManagePost} first.
+     */
+    public static boolean verifyPostAuthorEmail(Context context, ForumPost post, String enteredEmail) {
+        if (post == null || enteredEmail == null) return false;
+        String entered = enteredEmail.trim();
+        if (entered.isEmpty()) return false;
+        try {
+            String live = post.email != null ? post.email.trim() : "";
+            if (!live.isEmpty()) return entered.equalsIgnoreCase(live);
+            String owned = getOwnedPostEmail(context, post.id);
+            if (owned != null && !owned.trim().isEmpty()) return entered.equalsIgnoreCase(owned.trim());
+            // Legacy fallback: no stored email (item predates the fix or the
+            // backend stripped it) — accept any remembered identity, since
+            // canManagePost already proved this device created the thread.
+            return isMine(context, entered);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Verifies the email typed into an edit/delete confirmation dialog for a
+     * reply (see {@link #verifyPostAuthorEmail}).
+     */
+    public static boolean verifyReplyAuthorEmail(Context context, ForumPost.ForumReply reply, String enteredEmail) {
+        if (reply == null || enteredEmail == null) return false;
+        String entered = enteredEmail.trim();
+        if (entered.isEmpty()) return false;
+        try {
+            String live = reply.email != null ? reply.email.trim() : "";
+            if (!live.isEmpty()) return entered.equalsIgnoreCase(live);
+            String owned = getOwnedReplyEmail(context, reply.id);
+            if (owned != null && !owned.trim().isEmpty()) return entered.equalsIgnoreCase(owned.trim());
+            return isMine(context, entered);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /**
@@ -192,6 +329,40 @@ public final class ForumStore {
             android.content.SharedPreferences prefs =
                     context.getSharedPreferences(PREFS_IDENTITY, android.content.Context.MODE_PRIVATE);
             if (reply.id != null && prefs.getStringSet("owned_replies", new java.util.HashSet<>()).contains(reply.id)) {
+                return true;
+            }
+        } catch (Exception ignored) {}
+        return isMine(context, reply.email);
+    }
+
+    /**
+     * True when this device originally published the thread: either the
+     * ownership id was recorded at creation, or the thread carries an author
+     * email remembered on this device. Used to decide which local-only items
+     * this device may push up to the server (see {@link #pushMissingPosts}).
+     */
+    static boolean isOwnedOrMinePost(Context context, ForumPost post) {
+        if (post == null || post.id == null) return false;
+        try {
+            android.content.SharedPreferences prefs =
+                    context.getSharedPreferences(PREFS_IDENTITY, android.content.Context.MODE_PRIVATE);
+            if (prefs.getStringSet("owned_posts", new java.util.HashSet<>()).contains(post.id)) {
+                return true;
+            }
+        } catch (Exception ignored) {}
+        return isMine(context, post.email);
+    }
+
+    /**
+     * True when this device originally published the reply (see
+     * {@link #isOwnedOrMinePost}).
+     */
+    static boolean isOwnedOrMineReply(Context context, ForumPost.ForumReply reply) {
+        if (reply == null || reply.id == null) return false;
+        try {
+            android.content.SharedPreferences prefs =
+                    context.getSharedPreferences(PREFS_IDENTITY, android.content.Context.MODE_PRIVATE);
+            if (prefs.getStringSet("owned_replies", new java.util.HashSet<>()).contains(reply.id)) {
                 return true;
             }
         } catch (Exception ignored) {}
@@ -354,46 +525,104 @@ public final class ForumStore {
             return local;
         }
         if (remote.isEmpty() && !local.isEmpty()) {
-            // Ambiguous: empty backend vs backend failure. Push local-only posts
-            // up so a fresh backend gets seeded, then keep showing local data.
-            pushMissingPosts(local, remote);
+            // Server truthfully lists nothing (HTTP 200 with an empty list;
+            // transport failures throw and return the cache untouched above).
+            // Push our own unpublished threads up to reseed, then drop every
+            // cached thread published by other users: they were deleted on
+            // the server, otherwise they would be listed. Tombstones are
+            // still honoured so our own confirmed deletes never come back.
+            pushMissingPosts(context, local, remote);
+            java.util.Iterator<ForumPost> pruneStale = local.iterator();
+            while (pruneStale.hasNext()) {
+                if (!isOwnedOrMinePost(context, pruneStale.next())) pruneStale.remove();
+            }
+            filterTombstones(context, local);
+            saveLocal(context, local);
             return local;
         }
         // Self-healing sync: anything created on this device that the server
         // does not know about yet is pushed now (this is what used to leave
         // posts stranded in local-only mode when the first POST failed).
-        pushMissingPosts(local, remote);
-        pushMissingReplies(local, remote);
+        pushMissingPosts(context, local, remote);
+        pushMissingReplies(context, local, remote);
         // Sticky edits/deletes: filter tombstones, re-apply pending overlays
         // and retry unhonoured mutations, so a refresh can never silently
         // revert an edit or resurrect a deleted item.
         reconcileMutations(context, remote);
         Map<String, ForumPost> merged = new LinkedHashMap<>();
         for (ForumPost p : local) merged.put(p.id, p);
-        for (ForumPost p : remote) merged.put(p.id, p); // remote wins
-        // Belt and braces: a tombstoned id must never survive the merge even
-        // if it arrived via the local cache.
-        java.util.Set<String> tombPosts = tombstones(context, KEY_TOMB_POSTS);
-        java.util.Set<String> tombReplies = tombstones(context, KEY_TOMB_REPLIES);
-        if (!tombPosts.isEmpty() || !tombReplies.isEmpty()) {
-            java.util.Iterator<Map.Entry<String, ForumPost>> it = merged.entrySet().iterator();
-            while (it.hasNext()) {
-                ForumPost p = it.next().getValue();
-                boolean postGone = false;
-                for (String t : tombPosts) {
-                    if (p.id.equals(tombPostId(t))) { postGone = true; break; }
-                }
-                if (postGone) { it.remove(); continue; }
-                for (int i = p.replies.size() - 1; i >= 0; i--) {
-                    ForumPost.ForumReply r = p.replies.get(i);
-                    if (isReplyTombstoned(tombReplies, p.id, r.id)) p.replies.remove(i);
+        java.util.Set<String> remoteIds = new java.util.HashSet<>();
+        for (ForumPost p : remote) {
+            merged.put(p.id, p); // remote wins
+            remoteIds.add(p.id);
+        }
+        // Threads deleted on the server by other users must disappear here
+        // too: a stale local copy is not proof the thread still exists.
+        // Only threads published on this device are kept as local-only,
+        // because they may simply not have uploaded yet. Skipped when the
+        // server page looks truncated (server caps the list at MAX_FORUMS),
+        // since a missing id may just be cut off, not deleted.
+        if (remote.size() < 100) {
+            java.util.Iterator<Map.Entry<String, ForumPost>> pruneIt = merged.entrySet().iterator();
+            while (pruneIt.hasNext()) {
+                Map.Entry<String, ForumPost> e = pruneIt.next();
+                if (!remoteIds.contains(e.getKey()) && !isOwnedOrMinePost(context, e.getValue())) {
+                    pruneIt.remove();
                 }
             }
         }
+        // Remote-wins replaces whole threads, which would also drop MY
+        // unsynced replies sitting only in the local cache. Re-attach only
+        // replies published on this device — never other users' ones, so
+        // their deletes still disappear on refresh.
+        Map<String, ForumPost> localById = new LinkedHashMap<>();
+        for (ForumPost p : local) localById.put(p.id, p);
+        for (ForumPost rp : merged.values()) {
+            ForumPost lp = localById.get(rp.id);
+            if (lp == null || lp.replies.isEmpty()) continue;
+            java.util.Set<String> haveReply = new java.util.HashSet<>();
+            for (ForumPost.ForumReply r : rp.replies) haveReply.add(r.id);
+            boolean added = false;
+            for (ForumPost.ForumReply r : lp.replies) {
+                if (!haveReply.contains(r.id) && isOwnedOrMineReply(context, r)) {
+                    rp.replies.add(r);
+                    added = true;
+                }
+            }
+            if (added) rp.replies.sort((a, b) -> Long.compare(a.timestamp, b.timestamp));
+        }
         List<ForumPost> result = new ArrayList<>(merged.values());
+        // Belt and braces: a tombstoned id must never survive the merge even
+        // if it arrived via the local cache.
+        filterTombstones(context, result);
         result.sort((a, b) -> Long.compare(b.timestamp, a.timestamp));
         saveLocal(context, result);
         return result;
+    }
+
+    /**
+     * Removes tombstoned posts/replies (this device's confirmed deletes) from
+     * the given list in place, so neither a stale local cache nor a lagging
+     * server response can resurrect them on refresh.
+     */
+    private static void filterTombstones(Context context, List<ForumPost> posts) {
+        if (posts == null) return;
+        java.util.Set<String> tombPosts = tombstones(context, KEY_TOMB_POSTS);
+        java.util.Set<String> tombReplies = tombstones(context, KEY_TOMB_REPLIES);
+        if (tombPosts.isEmpty() && tombReplies.isEmpty()) return;
+        java.util.Iterator<ForumPost> it = posts.iterator();
+        while (it.hasNext()) {
+            ForumPost p = it.next();
+            boolean postGone = false;
+            for (String t : tombPosts) {
+                if (p.id.equals(tombPostId(t))) { postGone = true; break; }
+            }
+            if (postGone) { it.remove(); continue; }
+            for (int i = p.replies.size() - 1; i >= 0; i--) {
+                ForumPost.ForumReply r = p.replies.get(i);
+                if (isReplyTombstoned(tombReplies, p.id, r.id)) p.replies.remove(i);
+            }
+        }
     }
 
     /** Extracts the post id from a post tombstone value. */
@@ -736,12 +965,15 @@ public final class ForumStore {
     private static boolean putJsonWithFallback(String path, String payload) {
         try {
             NetUtils.httpPutJson(NetUtils.FORUM_API_BASE + path, payload, POST_TIMEOUT_MS);
+            lastHttpStatus.set(200);
             return true;
         } catch (Exception primaryError) {
             try {
                 NetUtils.httpPutJson(NetUtils.FORUM_API_BASE_FALLBACK + path, payload, POST_TIMEOUT_MS);
+                lastHttpStatus.set(200);
                 return true;
             } catch (Exception fallbackError) {
+                lastHttpStatus.set(statusOf(fallbackError));
                 return false;
             }
         }
@@ -750,15 +982,45 @@ public final class ForumStore {
     private static boolean deleteJsonWithFallback(String path, String payload) {
         try {
             NetUtils.httpDeleteJson(NetUtils.FORUM_API_BASE + path, payload, POST_TIMEOUT_MS);
+            lastHttpStatus.set(200);
             return true;
         } catch (Exception primaryError) {
             try {
                 NetUtils.httpDeleteJson(NetUtils.FORUM_API_BASE_FALLBACK + path, payload, POST_TIMEOUT_MS);
+                lastHttpStatus.set(200);
                 return true;
             } catch (Exception fallbackError) {
+                lastHttpStatus.set(statusOf(fallbackError));
                 return false;
             }
         }
+    }
+
+    /**
+     * HTTP status of this thread's last mutation attempt (200 on success,
+     * real status like 403/404 on server rejection, -1 on transport failure).
+     * Read it on the same background thread right after a blocking call:
+     * each attempt overwrites it. Lets the UI tell "server rejected the
+     * email" apart from "offline / server error".
+     */
+    static int takeLastHttpStatus() {
+        Integer s = lastHttpStatus.get();
+        lastHttpStatus.remove();
+        return s != null ? s : -1;
+    }
+
+    private static final ThreadLocal<Integer> lastHttpStatus = new ThreadLocal<>();
+
+    private static int statusOf(Exception e) {
+        try {
+            String m = e != null ? e.getMessage() : null;
+            if (m != null) {
+                java.util.regex.Matcher matcher =
+                        java.util.regex.Pattern.compile("HTTP (\\d{3})").matcher(m);
+                if (matcher.find()) return Integer.parseInt(matcher.group(1));
+            }
+        } catch (Exception ignored) {}
+        return -1;
     }
 
     /**
@@ -791,13 +1053,19 @@ public final class ForumStore {
         }
     }
 
-    /** Pushes local posts the server list does not contain yet. Best-effort. */
-    private static void pushMissingPosts(List<ForumPost> local, List<ForumPost> remote) {
+    /**
+     * Pushes threads the server list does not contain yet. Best-effort.
+     * Only items this device published (ownership id or remembered author
+     * email) are pushed: otherwise every refresh would resurrect threads
+     * other users deleted, because a stale local cache cannot tell "mine,
+     * never uploaded" apart from "theirs, deleted on the server".
+     */
+    private static void pushMissingPosts(Context context, List<ForumPost> local, List<ForumPost> remote) {
         if (local.isEmpty()) return;
         Map<String, Boolean> remoteIds = new LinkedHashMap<>();
         for (ForumPost p : remote) remoteIds.put(p.id, true);
         for (ForumPost p : local) {
-            if (!remoteIds.containsKey(p.id)) {
+            if (!remoteIds.containsKey(p.id) && isOwnedOrMinePost(context, p)) {
                 // Stranded posts may still hold local attachments: upload them
                 // so the retried post goes public complete with its media.
                 // (Local objects are mutated, so the merge below persists URLs.)
@@ -867,8 +1135,13 @@ public final class ForumStore {
         return isVideo ? "video/mp4" : "image/jpeg";
     }
 
-    /** Pushes local replies the server copy of each thread is missing. Best-effort. */
-    private static void pushMissingReplies(List<ForumPost> local, List<ForumPost> remote) {
+    /**
+     * Pushes local replies the server copy of each thread is missing.
+     * Best-effort. Like {@link #pushMissingPosts}, only replies published on
+     * this device are pushed, so refreshing never resurrects replies other
+     * users deleted.
+     */
+    private static void pushMissingReplies(Context context, List<ForumPost> local, List<ForumPost> remote) {
         Map<String, ForumPost> remoteById = new LinkedHashMap<>();
         for (ForumPost p : remote) remoteById.put(p.id, p);
         for (ForumPost p : local) {
@@ -877,7 +1150,7 @@ public final class ForumStore {
             Map<String, Boolean> serverReplyIds = new LinkedHashMap<>();
             for (ForumPost.ForumReply r : server.replies) serverReplyIds.put(r.id, true);
             for (ForumPost.ForumReply r : p.replies) {
-                if (!serverReplyIds.containsKey(r.id)) {
+                if (!serverReplyIds.containsKey(r.id) && isOwnedOrMineReply(context, r)) {
                     try {
                         org.json.JSONObject ro = new org.json.JSONObject();
                         ro.put("id", r.id);

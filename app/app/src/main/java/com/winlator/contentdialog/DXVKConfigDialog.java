@@ -20,7 +20,7 @@ import com.winlator.xenvironment.RootFS;
 import java.io.File;
 
 public class DXVKConfigDialog extends ContentDialog {
-    public static final String[] DXVK_HUD_OPTIONS = {"devinfo", "fps", "frametimes", "submissions", "drawcalls", "pipelines", "descriptors", "memory", "gpuload", "version", "api", "cs", "compiler", "samplers"};
+    public static final String[] DXVK_HUD_OPTIONS = {"devinfo", "fps", "frametimes", "submissions", "drawcalls", "pipelines", "descriptors", "memory", "gpuload", "version", "api", "cs", "compiler", "samplers", "scale=0.5", "scale=0.7", "scale=1.0"};
 
     public DXVKConfigDialog(String graphicsDriver, final View anchor) {
         super(anchor.getContext(), R.layout.dxvk_config_dialog);
@@ -48,10 +48,10 @@ public class DXVKConfigDialog extends ContentDialog {
         if (!dxvkHudVal.isEmpty()) mscbDxvkHud.setSelectedItems(dxvkHudVal.contains(":") ? dxvkHudVal.split(":") : dxvkHudVal.split(","));
 
         String version = config.get("version");
-        String defaultVersion = DefaultVersion.DXVK(graphicsDriver);
-        GeneralComponents.initViews(GeneralComponents.Type.DXVK, findViewById(R.id.DXVKToolbox), sVersion, version, defaultVersion);
+        String defaultVersion = DefaultVersion.DXVK(context, graphicsDriver);
+        GeneralComponents.loadSpinner(GeneralComponents.Type.DXVK, sVersion, version, defaultVersion);
 
-        GPUCardAdapter adapter = new GPUCardAdapter(context, android.R.layout.simple_spinner_dropdown_item, R.string.none);
+        GPUCardAdapter adapter = new GPUCardAdapter(context, R.layout.spinner_dropdown_item, R.string.none);
         sCustomDevice.setAdapter(adapter);
 
         String customDevice = config.get("customDevice");
@@ -130,7 +130,22 @@ public class DXVKConfigDialog extends ContentDialog {
             content += "d3d9.customDeviceDesc = \""+parts[2]+"\"\n";
         }
 
-        content += "d3d11.constantBufferRangeCheck = \"True\"\n\n";
+        // Range-check validation costs CPU on every constant buffer update and is
+        // disabled by default in DXVK; keep it opt-out because a bad buffer range
+        // can fault the GPU on some drivers.
+        if (!config.get("constantBufferRangeCheck", "1").equals("0")) {
+            content += "d3d11.constantBufferRangeCheck = \"True\"\n\n";
+        }
+
+        String cachedDynamicResources = config.get("cachedDynamicResources", "");
+        if (!cachedDynamicResources.isEmpty()) {
+            content += "d3d11.cachedDynamicResources = "+cachedDynamicResources+"\n";
+        }
+
+        String numBackBuffers = config.get("numBackBuffers", "");
+        if (!numBackBuffers.isEmpty()) {
+            content += "dxgi.numBackBuffers = "+numBackBuffers+"\n";
+        }
 
         content += "[GTA5.exe]\n";
         content += "dxgi.maxDeviceMemory = 512\n";

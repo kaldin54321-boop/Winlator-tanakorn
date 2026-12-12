@@ -1,0 +1,13 @@
+name = "winlator-frost-game-configs"
+main = "src/worker.js"
+compatibility_date = "2026-10-28"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "GAME_CONFIGS_KV"
+id = "4a1331f217f34a1686bcad1adede824f"
+
+[[d1_databases]]
+binding = "GAME_CONFIGS_DB"
+database_name = "winlator-frost-game-configs"
+database_id = "c829cd7e-abed-4464-8f96-52b21b448fa7"

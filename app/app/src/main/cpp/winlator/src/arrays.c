@@ -524,6 +524,14 @@ int SparseArray64_indexOfKey(SparseArray64* sparseArray, int64_t key) {
     SPARSEARRAY_BINARY_SEARCH(sparseArray, key, int64_t);
 }
 
+int SparseArray64_indexOfValue(SparseArray64* sparseArray, void* value) {
+    if (!sparseArray->entries) return -1;
+    for (int i = 0; i < sparseArray->size; i++) {
+        if (sparseArray->entries[i].value == value) return i;
+    }
+    return -1;
+}
+
 void SparseArray64_put(SparseArray64* sparseArray, int64_t key, void* value) {
     SPARSEARRAY_PUT(SparseArray64, sparseArray, key, value);
 }

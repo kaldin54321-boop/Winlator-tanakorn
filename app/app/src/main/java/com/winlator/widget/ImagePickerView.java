@@ -47,7 +47,7 @@ public class ImagePickerView extends FrameLayout {
         imageView = new ImageView(context);
         imageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
         addView(imageView, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-        setBackgroundResource(R.drawable.combo_box);
+        setBackgroundResource(R.drawable.combo_box_themed);
         setClickable(true);
         setFocusable(true);
         updatePreview();

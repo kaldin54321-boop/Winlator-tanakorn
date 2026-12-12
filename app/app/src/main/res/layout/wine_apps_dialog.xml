@@ -11,31 +11,31 @@
         android:text="@string/wine_cmd" />
 
     <Button
-        android:id="@+id/BTWineTaskmgr"
+        android:id="@+id/BTWineTaskmgr" android:layout_marginTop="8dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/wine_taskmgr" />
 
     <Button
-        android:id="@+id/BTWineWinecfg"
+        android:id="@+id/BTWineWinecfg" android:layout_marginTop="8dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/wine_winecfg" />
 
     <Button
-        android:id="@+id/BTWineRegedit"
+        android:id="@+id/BTWineRegedit" android:layout_marginTop="8dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/wine_regedit" />
 
     <Button
-        android:id="@+id/BTWineIexplore"
+        android:id="@+id/BTWineIexplore" android:layout_marginTop="8dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/wine_iexplore" />
 
     <Button
-        android:id="@+id/BTWineWordpad"
+        android:id="@+id/BTWineWordpad" android:layout_marginTop="8dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/wine_wordpad" />

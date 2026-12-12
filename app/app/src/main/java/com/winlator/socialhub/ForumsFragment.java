@@ -154,6 +154,7 @@ public class ForumsFragment extends Fragment {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         Button fab = new Button(ctx);
+        com.winlator.ui.ModernLegacyButtons.style(fab, true);
         fab.setText(ctx.getString(com.winlator.R.string.socialhub_new_forum));
         fab.setOnClickListener(v -> showNewPostDialog());
         LinearLayout.LayoutParams fabLp = new LinearLayout.LayoutParams(
@@ -287,10 +288,12 @@ public class ForumsFragment extends Fragment {
             cardManageRow.setOrientation(LinearLayout.HORIZONTAL);
             cardManageRow.setPadding(0, dp(8), 0, 0);
             Button cardEdit = new Button(ctx);
+            com.winlator.ui.ModernLegacyButtons.style(cardEdit, false);
             cardEdit.setText(ctx.getString(com.winlator.R.string.socialhub_edit));
             cardEdit.setTextSize(12f);
             cardEdit.setOnClickListener(v -> showEditPostDialog(post));
             Button cardDelete = new Button(ctx);
+            com.winlator.ui.ModernLegacyButtons.style(cardDelete, false, true);
             cardDelete.setText(ctx.getString(com.winlator.R.string.socialhub_delete));
             cardDelete.setTextSize(12f);
             cardDelete.setOnClickListener(v -> confirmDeletePost(post));
@@ -334,6 +337,7 @@ public class ForumsFragment extends Fragment {
         if (post == null) return;
 
         Button back = new Button(ctx);
+        com.winlator.ui.ModernLegacyButtons.style(back, false);
         back.setText(ctx.getString(com.winlator.R.string.socialhub_back));
         back.setOnClickListener(v -> { openPost = null; renderList(); });
         detailContainer.addView(back);
@@ -362,9 +366,11 @@ public class ForumsFragment extends Fragment {
             manageRow.setOrientation(LinearLayout.HORIZONTAL);
             manageRow.setPadding(0, dp(4), 0, 0);
             Button editBtn = new Button(ctx);
+            com.winlator.ui.ModernLegacyButtons.style(editBtn, false);
             editBtn.setText(ctx.getString(com.winlator.R.string.socialhub_edit));
             editBtn.setOnClickListener(v -> showEditPostDialog(post));
             Button deleteBtn = new Button(ctx);
+            com.winlator.ui.ModernLegacyButtons.style(deleteBtn, false, true);
             deleteBtn.setText(ctx.getString(com.winlator.R.string.socialhub_delete));
             deleteBtn.setOnClickListener(v -> confirmDeletePost(post));
             manageRow.addView(editBtn, new LinearLayout.LayoutParams(0,
@@ -400,6 +406,7 @@ public class ForumsFragment extends Fragment {
         // no inline playback inside the thread). Tap to open it.
         if (hasVideo(post)) {
             Button watchBtn = new Button(ctx);
+            com.winlator.ui.ModernLegacyButtons.style(watchBtn, true);
             watchBtn.setText("\u25B6 " + ctx.getString(com.winlator.R.string.socialhub_play_fullscreen));
             LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -429,6 +436,7 @@ public class ForumsFragment extends Fragment {
         }
 
         Button replyBtn = new Button(ctx);
+        com.winlator.ui.ModernLegacyButtons.style(replyBtn, true);
         replyBtn.setText(ctx.getString(com.winlator.R.string.socialhub_reply));
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -476,10 +484,12 @@ public class ForumsFragment extends Fragment {
             manageRow.setOrientation(LinearLayout.HORIZONTAL);
             manageRow.setPadding(0, dp(6), 0, 0);
             Button editReply = new Button(ctx);
+            com.winlator.ui.ModernLegacyButtons.style(editReply, false);
             editReply.setText(ctx.getString(com.winlator.R.string.socialhub_edit));
             editReply.setTextSize(12f);
             editReply.setOnClickListener(v -> showEditReplyDialog(post, reply));
             Button deleteReply = new Button(ctx);
+            com.winlator.ui.ModernLegacyButtons.style(deleteReply, false, true);
             deleteReply.setText(ctx.getString(com.winlator.R.string.socialhub_delete));
             deleteReply.setTextSize(12f);
             deleteReply.setOnClickListener(v -> confirmDeleteReply(post, reply));
@@ -566,6 +576,7 @@ public class ForumsFragment extends Fragment {
             });
 
             Button close = new Button(ctx);
+            com.winlator.ui.ModernLegacyButtons.style(close, false);
             close.setText(ctx.getString(com.winlator.R.string.socialhub_back));
             FrameLayout.LayoutParams closeLp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -618,6 +629,7 @@ public class ForumsFragment extends Fragment {
             root.addView(hint, hintLp);
 
             Button close = new Button(ctx);
+            com.winlator.ui.ModernLegacyButtons.style(close, false);
             close.setText(ctx.getString(com.winlator.R.string.socialhub_back));
             FrameLayout.LayoutParams closeLp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -849,9 +861,11 @@ public class ForumsFragment extends Fragment {
         LinearLayout attachRow = new LinearLayout(ctx);
         attachRow.setOrientation(LinearLayout.HORIZONTAL);
         Button attachImage = new Button(ctx);
+        com.winlator.ui.ModernLegacyButtons.style(attachImage, false);
         attachImage.setText(ctx.getString(com.winlator.R.string.socialhub_attach_image));
         attachImage.setOnClickListener(v -> pickFile("image/*", REQ_ATTACH_IMAGE));
         Button attachVideo = new Button(ctx);
+        com.winlator.ui.ModernLegacyButtons.style(attachVideo, false);
         attachVideo.setText(ctx.getString(com.winlator.R.string.socialhub_attach_video));
         attachVideo.setOnClickListener(v -> pickFile("video/*", REQ_ATTACH_VIDEO));
         attachRow.addView(attachImage, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -1019,8 +1033,11 @@ public class ForumsFragment extends Fragment {
         EditText etEmail = makeInput(ctx.getString(com.winlator.R.string.socialhub_hint_email_confirm),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         // Pre-fill the author's remembered email (still must match to save).
+        // Uses the live object first, then the per-thread copy stored at
+        // creation (the backend strips emails from GET responses), so the
+        // real author always sees their own address auto-filled.
         try {
-            String known = ForumStore.getLastEmail(ctx.getApplicationContext());
+            String known = ForumStore.resolvePostAuthorEmail(ctx.getApplicationContext(), post);
             if (known != null && !known.isEmpty()) etEmail.setText(known);
         } catch (Exception ignored) {}
         form.addView(etTitle);
@@ -1039,7 +1056,7 @@ public class ForumsFragment extends Fragment {
                                 Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    if (!email.equalsIgnoreCase(post.email)) {
+                    if (!ForumStore.verifyPostAuthorEmail(ctx.getApplicationContext(), post, email)) {
                         Toast.makeText(ctx, ctx.getString(com.winlator.R.string.socialhub_not_author),
                                 Toast.LENGTH_LONG).show();
                         return;
@@ -1048,10 +1065,13 @@ public class ForumsFragment extends Fragment {
                     new Thread(() -> {
                         boolean ok = ForumStore.updatePostBlocking(
                                 ctx.getApplicationContext(), post.id, title, body, email);
+                        int status = ForumStore.takeLastHttpStatus();
                         if (getActivity() == null) return;
                         getActivity().runOnUiThread(() -> {
                             Toast.makeText(ctx, ctx.getString(ok
                                             ? com.winlator.R.string.socialhub_updated
+                                            : status == 403
+                                            ? com.winlator.R.string.socialhub_not_author
                                             : com.winlator.R.string.socialhub_action_failed),
                                     Toast.LENGTH_SHORT).show();
                             if (openPost != null && openPost.id.equals(post.id)) {
@@ -1091,7 +1111,7 @@ public class ForumsFragment extends Fragment {
         EditText etEmail = makeInput(ctx.getString(com.winlator.R.string.socialhub_hint_email_confirm),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         try {
-            String known = ForumStore.getLastEmail(ctx.getApplicationContext());
+            String known = ForumStore.resolvePostAuthorEmail(ctx.getApplicationContext(), post);
             if (known != null && !known.isEmpty()) etEmail.setText(known);
         } catch (Exception ignored) {}
         form.addView(etEmail);
@@ -1100,7 +1120,7 @@ public class ForumsFragment extends Fragment {
                 .setView(form)
                 .setPositiveButton(android.R.string.ok, (d, w) -> {
                     String email = etEmail.getText().toString().trim();
-                    if (!email.equalsIgnoreCase(post.email)) {
+                    if (!ForumStore.verifyPostAuthorEmail(ctx.getApplicationContext(), post, email)) {
                         Toast.makeText(ctx, ctx.getString(com.winlator.R.string.socialhub_not_author),
                                 Toast.LENGTH_LONG).show();
                         return;
@@ -1109,10 +1129,13 @@ public class ForumsFragment extends Fragment {
                     new Thread(() -> {
                         boolean ok = ForumStore.deletePostBlocking(
                                 ctx.getApplicationContext(), post.id, email);
+                        int status = ForumStore.takeLastHttpStatus();
                         if (getActivity() == null) return;
                         getActivity().runOnUiThread(() -> {
                             Toast.makeText(ctx, ctx.getString(ok
                                             ? com.winlator.R.string.socialhub_deleted
+                                            : status == 403
+                                            ? com.winlator.R.string.socialhub_not_author
                                             : com.winlator.R.string.socialhub_action_failed),
                                     Toast.LENGTH_SHORT).show();
                             if (openPost != null && openPost.id.equals(post.id)) openPost = null;
@@ -1141,7 +1164,7 @@ public class ForumsFragment extends Fragment {
         EditText etEmail = makeInput(ctx.getString(com.winlator.R.string.socialhub_hint_email_confirm),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         try {
-            String known = ForumStore.getLastEmail(ctx.getApplicationContext());
+            String known = ForumStore.resolveReplyAuthorEmail(ctx.getApplicationContext(), reply);
             if (known != null && !known.isEmpty()) etEmail.setText(known);
         } catch (Exception ignored) {}
         form.addView(etBody);
@@ -1158,7 +1181,7 @@ public class ForumsFragment extends Fragment {
                                 Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    if (!email.equalsIgnoreCase(reply.email)) {
+                    if (!ForumStore.verifyReplyAuthorEmail(ctx.getApplicationContext(), reply, email)) {
                         Toast.makeText(ctx, ctx.getString(com.winlator.R.string.socialhub_not_author),
                                 Toast.LENGTH_LONG).show();
                         return;
@@ -1166,17 +1189,22 @@ public class ForumsFragment extends Fragment {
                     new Thread(() -> {
                         boolean ok = ForumStore.updateReplyBlocking(
                                 ctx.getApplicationContext(), post.id, reply.id, body, email);
+                        int status = ForumStore.takeLastHttpStatus();
                         if (getActivity() == null) return;
                         getActivity().runOnUiThread(() -> {
-                            if (ok) {
-                                reply.body = body;
-                                reply.edited = true;
-                                renderDetail();
-                            }
                             Toast.makeText(ctx, ctx.getString(ok
                                             ? com.winlator.R.string.socialhub_updated
+                                            : status == 403
+                                            ? com.winlator.R.string.socialhub_not_author
                                             : com.winlator.R.string.socialhub_action_failed),
                                     Toast.LENGTH_SHORT).show();
+                            // Apply locally regardless (offline-first, mirrors
+                            // the thread-edit path): the sticky overlay keeps
+                            // it across refreshes and the throttled retry
+                            // converges the server once it accepts PUTs.
+                            reply.body = body;
+                            reply.edited = true;
+                            renderDetail();
                         });
                     }, "socialhub-reply-update").start();
                 })
@@ -1197,7 +1225,7 @@ public class ForumsFragment extends Fragment {
         EditText etEmail = makeInput(ctx.getString(com.winlator.R.string.socialhub_hint_email_confirm),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         try {
-            String known = ForumStore.getLastEmail(ctx.getApplicationContext());
+            String known = ForumStore.resolveReplyAuthorEmail(ctx.getApplicationContext(), reply);
             if (known != null && !known.isEmpty()) etEmail.setText(known);
         } catch (Exception ignored) {}
         form.addView(etEmail);
@@ -1207,7 +1235,7 @@ public class ForumsFragment extends Fragment {
                 .setView(form)
                 .setPositiveButton(android.R.string.ok, (d, w) -> {
                     String email = etEmail.getText().toString().trim();
-                    if (!email.equalsIgnoreCase(reply.email)) {
+                    if (!ForumStore.verifyReplyAuthorEmail(ctx.getApplicationContext(), reply, email)) {
                         Toast.makeText(ctx, ctx.getString(com.winlator.R.string.socialhub_not_author),
                                 Toast.LENGTH_LONG).show();
                         return;
@@ -1215,21 +1243,26 @@ public class ForumsFragment extends Fragment {
                     new Thread(() -> {
                         boolean ok = ForumStore.deleteReplyBlocking(
                                 ctx.getApplicationContext(), post.id, reply.id, email);
+                        int status = ForumStore.takeLastHttpStatus();
                         if (getActivity() == null) return;
                         getActivity().runOnUiThread(() -> {
-                            if (ok) {
-                                for (int i = 0; i < post.replies.size(); i++) {
-                                    if (post.replies.get(i).id.equals(reply.id)) {
-                                        post.replies.remove(i);
-                                        break;
-                                    }
-                                }
-                                renderDetail();
-                            }
                             Toast.makeText(ctx, ctx.getString(ok
                                             ? com.winlator.R.string.socialhub_deleted
+                                            : status == 403
+                                            ? com.winlator.R.string.socialhub_not_author
                                             : com.winlator.R.string.socialhub_action_failed),
                                     Toast.LENGTH_SHORT).show();
+                            // Remove locally regardless (offline-first): the
+                            // tombstone keeps it gone across refreshes and the
+                            // throttled retry converges the server once it
+                            // accepts DELETEs.
+                            for (int i = 0; i < post.replies.size(); i++) {
+                                if (post.replies.get(i).id.equals(reply.id)) {
+                                    post.replies.remove(i);
+                                    break;
+                                }
+                            }
+                            renderDetail();
                         });
                     }, "socialhub-reply-delete").start();
                 })

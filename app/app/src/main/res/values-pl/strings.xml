@@ -23,6 +23,10 @@
     <string name="toggle_fullscreen">Przełącz pełny ekran</string>
     <string name="exit">Wyjście</string>
     <string name="no_control_element_selected">Nie wybrano elementu sterowania</string>
+    <string name="no_controller_changes_detected">Nie wykryto zmian w kontrolerze</string>
+    <string name="undo">Cofnij</string>
+    <string name="redo">Ponów</string>
+    <string name="reset_controller">Resetuj kontroler</string>
     <string name="scale">Skala</string>
     <string name="shape">Kształt</string>
     <string name="type">Typ</string>
@@ -227,43 +231,62 @@
         <i><b>CNC DDraw</b></i> to implementacja DirectDraw dla lepszej zgodności ze klasycznymi grami.
     ]]></string>
     <string name="box64_env_var_help__dynarec_safeflags"><![CDATA[
-        Obsługa flag dla instrukcji CALL/RET<br /><br />
-        <b>0</b> : Traktuje CALL/RET tak, jakby nigdy nie wymagały flag (szybsze, niestabilne)<br />
-        <b>1</b> : Większość RET wymaga flag, większość CALL nie<br />
-        <b>2</b> : Wszystkie CALL/RET wymagają flag (wolniejsze)
+        Obsługa flag na opcode CALL/RET i innych przypadkach brzegowych.<br /><br /><b>0</b> : Traktuje CALL/RET tak, jakby nigdy nie potrzebowały flag. Najszybsze, ale może zepsuć programy, które odczytują flagi zaraz po wywołaniu/powrocie.<br /><b>1</b> : Większość RET nadal będzie potrzebować flag, większość CALL nie. Zrównoważone ustawienie domyślne.<br /><b>2</b> : Wszystkie CALL/RET będą potrzebować flag i obsługiwane są wszystkie przypadki brzegowe. Najwolniejsze, najbezpieczniejsza zgodność.
     ]]></string>
-    <string name="box64_env_var_help__dynarec_fastnan">Generowanie -NAN jak na x86</string>
+    <string name="box64_env_var_help__dynarec_fastnan"><![CDATA[
+        Generowanie -NaN jak na x86.<br /><br /><b>0</b> : Precyzyjnie emuluje generowanie -NaN (ujemnego cichego NaN) na x86 i jego propagację przez operacje. Dokładne dla oprogramowania, które sprawdza bity znaku NaN, ale wolniejsze, ponieważ trzeba testować przypadki specjalne.<br /><b>1</b> : Nie rób niczego specjalnego z generowaniem -NaN. Znacznie szybsze, a prawie wszystkie prawdziwe programy dają identyczne wyniki; tylko kod, który jawnie sprawdza znak NaN, może zachowywać się inaczej. [Domyślne]
+    ]]></string>
     <string name="box64_env_var_help__dynarec_fastround"><![CDATA[
-        Generowanie precyzyjnego zaokrąglania x86<br /><br />
-        <b>0</b> : Generuj zaokrąglanie float/double -> int jak na x86<br />
-        <b>1</b> : Nie rób nic specjalnego z zaokrąglaniem przypadków skrajnych, aby działać jak najszybciej<br />
-        <b>2</b> : Wszystko z 1 plus szybkie zaokrąglanie double -> float
+        Generowanie precyzyjnego zaokrąglania x86.<br /><br /><b>0</b> : Generuje zaokrąglanie float/double do int dokładnie jak na x86 i używa bieżącego trybu zaokrąglania do obliczeń float/double. Najdokładniejsze, najwolniejsze.<br /><b>1</b> : Nie rób niczego specjalnego w brzegowych przypadkach zaokrąglania, aby działać jak najszybciej (bez konwersji INF/NAN/przepełnienia na MIN_INT). [Domyślne]<br /><b>2</b> : Precyzyjne zaokrąglanie jak tryb 0, ale z szybką konwersją int na float/double.
     ]]></string>
-    <string name="box64_env_var_help__dynarec_x87double">Użycie Float/Double do emulacji x87</string>
+    <string name="box64_env_var_help__dynarec_x87double"><![CDATA[
+        Użycie float/double do emulacji x87.<br /><br /><b>0</b> : Próbuje używać float pojedynczej precyzji do obliczeń x87, gdy wartość się mieści. Szybsze i używa mniej pamięci, ale wyniki pośrednie tracą precyzję. [Domyślne]<br /><b>1</b> : Używa tylko podwójnej precyzji do emulacji x87. Dokładniejsze wyniki, nieco wolniejsze.<br /><b>2</b> : Używa tylko double i dodatkowo respektuje ustawienie kontroli precyzji x87 (tryb niskiej precyzji). Najwierniejsze rzeczywistemu zachowaniu x87, najwolniejsze z trzech.
+    ]]></string>
     <string name="box64_env_var_help__dynarec_bigblock"><![CDATA[
-        Budowanie BigBlock w Dynarec<br /><br />
-        <b>0</b> : Nie próbuj budować bloku tak dużego, jak to możliwe<br />
-        <b>1</b> : Buduj blok Dynarec tak duży, jak to możliwe<br />
-        <b>2</b> : Buduj większy blok Dynarec (kontynuuj przy nakładaniu bloków w pamięci elf)<br />
-        <b>3</b> : Buduj większy blok Dynarec (dla wszystkich typów pamięci)
+        Budowanie BigBlock przez Dynarec.<br /><br /><b>0</b> : Nie próbuj budować bloków tak dużych, jak to możliwe, jest odpowiednie dla programów używających wielu wątków i JIT, jak Unity.<br /><b>1</b> : Buduj blok Dynarec tak duży, jak to możliwe.<br /><b>2</b> : Buduj blok Dynarec większy (kontynuuj, gdy blok się nakłada, ale tylko dla bloków w pamięci ELF). [Domyślne]<br /><b>3</b> : Buduj blok Dynarec większy (kontynuuj, gdy blok się nakłada, dla wszystkich typów pamięci), najlepsza wydajność dla programów Wine.
     ]]></string>
     <string name="box64_env_var_help__dynarec_strongmem"><![CDATA[
-        Symulacja silnego modelu pamięci (Strong Memory)<br /><br />
-        <b>0</b> : Nie próbuj niczego specjalnego<br />
-        <b>1</b> : Włącz barierę pamięci przy zapisie do pamięci (dla niektórych instrukcji MOV)<br />
-        <b>2</b> : Wszystko z 1 plus bariera pamięci przy każdym zapisie do pamięci używającym MOV<br />
-        <b>3</b> : Wszystko z 2 plus bariera pamięci przy odczycie i dla niektórych instrukcji SSE/SSE2
+        Symulacja silnego modelu pamięci x86.<br /><br />ARM ma słaby model pamięci, więc bez barier przetłumaczony kod może zmieniać kolejność dostępu do pamięci w sposób, którego programy x86 się nie spodziewają. Wyższe wartości są wolniejsze, ale bezpieczniejsze.<br /><b>0</b> : Nie próbuj niczego specjalnego. Najszybsze; wystarczające dla większości gier. [Domyślne]<br /><b>1</b> : Włącz niektóre bariery pamięci przy zapisach do pamięci (ograniczony silny model).<br /><b>2</b> : Wszystko z 1 plus bariery pamięci na instrukcjach SIMD.<br /><b>3</b> : Wszystko z 2 plus bariery pamięci przy odczytach z pamięci i na niektórych opcode SSE/SSE2. Najściślejsze tu oferowane, najwolniejsze.
     ]]></string>
     <string name="box64_env_var_help__dynarec_weakbarrier"><![CDATA[
-        Dostosuj bariery pamięci, aby zmniejszyć wpływ strongmem na wydajność<br /><br />
-        <b>0</b> : Użyj zwykłej bezpiecznej bariery<br />
-        <b>1</b> : Użyj słabych barier dla wyższej wydajności<br />
-        <b>2</b> : Wszystko z 1, plus wyłączone ostatnie bariery zapisu
+        Dostrajanie barier pamięci w celu zmniejszenia wpływu strongmem na wydajność.<br /><br /><b>0</b> : Użyj regularnej bezpiecznej bariery.<br /><b>1</b> : Użyj słabych barier, aby uzyskać większy wzrost wydajności [Domyślne]<br /><b>2</b> : Wszystko z 1 plus wyłączone ostatnie bariery zapisu.
     ]]></string>
-    <string name="box64_env_var_help__dynarec_forward">Definiuje maksymalną dozwoloną wartość w przód podczas budowania bloku</string>
-    <string name="box64_env_var_help__dynarec_callret">Optymalizacja instrukcji CALL/RET</string>
-    <string name="box64_env_var_help__dynarec_wait">Określa, czy Dynarec poczeka na gotowość FillBlock</string>
-    <string name="box64_env_var_help__dynarec_nativeflags">Wygenerowany kod użyje natywnych flag, jeśli to możliwe</string>
+    <string name="box64_env_var_help__dynarec_forward"><![CDATA[
+        Maksymalny dozwolony odstęp do przodu podczas budowania bloku.<br /><br />Gdy blok się kończy, Dynarec może rozszerzyć go przez krótką przerwę do następnego celu skoku w przód, zamiast wychodzić wcześniej.<br /><b>0</b> : Bez rozszerzenia do przodu; blok zatrzymuje się na swojej naturalnej granicy.<br /><b>128</b> : Zezwól na odstęp do 128 bajtów. [Domyślne]<br /><b>256 / 512 / 1024</b> : Zezwól na odstęp do tylu bajtów. Większe bloki oznaczają mniej wyjść i lepszą wydajność, ale dłuższy czas kompilacji i większe zużycie pamięci. Nieprawidłowe wartości wracają do 128.
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_callret"><![CDATA[
+        Optymalizacja opcode CALL/RET.<br /><br /><b>0</b> : Nie optymalizuj CALL/RET; wywołania i powroty przechodzą przez tabelę skoków. Najbezpieczniejsza ścieżka, nieco wolniejsza w intensywnym wywoływaniu kodzie.<br /><b>1</b> : Optymalizuj CALL/RET, pomijając tabelę skoków, gdy docelowy blok jest już znany. Szybsze wykonanie, zwłaszcza w kodzie z wieloma wywołaniami. [Domyślne]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_wait"><![CDATA[
+        Czy Dynarec czeka na gotowość bloku budowanego w innym wątku.<br /><br /><b>0</b> : Nie czekaj; używaj interpretera do czasu gotowości bloku. Może szybciej uruchamiać programy z dużą liczbą wątków lub JIT (jak Unity), kosztem podwójnej pracy kompilacji.<br /><b>1</b> : Poczekaj na gotowość FillBlock, a potem wykonuj tylko skompilowany kod. [Domyślne]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_nativeflags"><![CDATA[
+        Użycie natywnych flag (ARM gospodarza) w wygenerowanym kodzie.<br /><br /><b>0</b> : Nie używaj natywnych flag; flagi x86 są zawsze obliczane jawnie, dokładnie jak w prawdziwym sprzęcie. Najbezpieczniejsze dla kodu wrażliwego na flagi, wolniejsze.<br /><b>1</b> : Używaj natywnych flag, gdy to możliwe, i tłumacz je na flagi x86 tylko wtedy, gdy instrukcja je faktycznie odczytuje. Szybsze, z identycznymi wynikami dla prawie wszystkich programów. [Domyślne]
+    ]]></string>
+    <string name="box64_env_var_help__avx"><![CDATA[
+        Udostępnianie rozszerzeń AVX do CPUID i pliku cpuinfo gościa.<br /><br /><b>0</b> : Nie udostępniaj AVX. Programy wracają do ścieżek kodu SSE, a niektóre nowoczesne gry mogą odmówić uruchomienia.<br /><b>1</b> : Udostępnij AVX, BMI1, F16C i VAES. Włącza pierwszą falę optymalizacji AVX w wielu silnikach.<br /><b>2</b> : Wszystko z 1 plus AVX2, BMI2, FMA, ADX, VPCLMULQDQ i RDRAND. Pełny zestaw funkcji AVX2, w pełni zaimplementowany w Dynarec na ARM64 (tam domyślne). Jeśli gra zawiesza się przy 2, zejdź do 1 lub 0, aby wyizolować przyczynę.
+    ]]></string>
+    <string name="box64_env_var_help__maxcpu"><![CDATA[
+        Maksymalna liczba rdzeni CPU udostępnionych programowi gościa.<br /><br /><b>0</b> : Zgłaszaj rzeczywistą liczbę rdzeni urządzenia. [Domyślne]<br /><b>4 / 8 / 16 / 32 / 64</b> : Zgłaszaj dokładnie tyle rdzeni, niezależnie od prawdziwego sprzętu. Gry dobierają rozmiary pul wątków na podstawie tej wartości: niższa liczba może zmniejszyć rywalizację na telefonach big.LITTLE, a wyższa odblokować większą równoległość w dobrze skalujących się silnikach. Zgłaszanie większej liczby rdzeni niż istnieje może też powodować nadsubskrypcję i przycinanie, więc dopasuj do swojego urządzenia.
+    ]]></string>
+    <string name="box64_env_var_help__unityplayer"><![CDATA[
+        Wykrywanie UnityPlayer i stosowanie zachowawczych ustawień.<br /><br /><b>0</b> : Nic nie rób; brak wykrywania UnityPlayer.<br /><b>1</b> : Wykryj UnityPlayer (Windows lub Linux) i zastosuj BOX64_UNITY=1 po wykryciu: specjalny kod wykrywania dla Windows i silny model pamięci, co utrzymuje stabilność gier Unity. [Domyślne]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_aligned_atomics"><![CDATA[
+        Generowanie tylko wyrównanych operacji atomowych (na razie tylko na Arm64).<br /><br /><b>0</b> : Generuj także kod obsługujący niewyrównane operacje atomowe, aby instrukcje z prefiksem LOCK działały na dowolnym adresie. Bezpieczne dla każdego programu. [Domyślne]<br /><b>1</b> : Generuj tylko wyrównane operacje atomowe. Przetłumaczony kod jest szybszy i mniejszy, ale operacja LOCK na niewyrównanym adresie spowoduje SIGBUS zamiast emulacji. Włącz tylko dla gier intensywnie używających atomowych, o których wiadomo, że trzymają dane wyrównane.
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_df"><![CDATA[
+        Włączanie lub wyłączanie użycia odroczonych flag (deferred flags).<br /><br />Przy odroczonych flagach wygenerowany kod nie oblicza flag x86 od razu; zapamiętuje, jak je obliczyć, i materializuje je tylko wtedy, gdy późniejsza instrukcja faktycznie je odczytuje.<br /><b>0</b> : Wyłącz odroczone flagi; flagi są obliczane na bieżąco przez każdą instrukcję, która je ustawia. Najbardziej zgodne, wolniejsze.<br /><b>1</b> : Włącz odroczone flagi. Szybszy wygenerowany kod, identyczne wyniki dla prawie wszystkich programów. [Domyślne]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_dirty"><![CDATA[
+        Zezwalanie na dalsze wykonywanie bloku niechronionego i potencjalnie dirty (jego strona zawiera zarówno kod, jak i zapisywane dane).<br /><br /><b>0</b> : Nie zezwalaj; blok zatrzymuje się i jest ponownie testowany, gdy jego strona jest zapisywana. Najbezpieczniejsze z samomodyfikującym się kodem i pakowaczami. [Domyślne]<br /><b>1</b> : Zezwalaj na dalsze wykonywanie bloku, który zapisuje dane na tej samej stronie co własny kod. Czasy ładowania mogą wyraźnie się poprawić w niektórych grach, ale możliwe są niespodziewane awarie.<br /><b>2</b> : Jak 1 plus: gdy wykryta zostanie HotPage, ta strona jest oznaczana jako NEVERCLEAN: pozostaje niechroniona, a jej bloki zawsze są testowane. Najszybsze, ale niektóre przypadki samomodyfikacji mogą być pominięte. Uwaga: przełącznik w tym oknie dialogowym wybiera tylko między 0 a 1.
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_pause"><![CDATA[
+        Emulacja instrukcji PAUSE x86, której spinlocki używają podczas oczekiwania na inne wątki. Może pomóc wydajności spinlocków.<br /><br /><b>0</b> : Ignoruj instrukcję PAUSE. Wątek wirujący reaguje najszybciej, ale spala pełny CPU. [Domyślne]<br /><b>1</b> : Emuluj PAUSE instrukcją YIELD ARM. Prawie za darmo i bardziej uprzejme dla planisty i innych rdzeni.<br /><b>2</b> : Emuluj PAUSE instrukcją WFI (wait for interrupt). Znacznie niższy pobór mocy podczas wirowania, może dodać trochę latencji.<br /><b>3</b> : Emuluj PAUSE instrukcjami SEVL+WFE. Podobne oszczędzanie energii jak WFI, z sygnałem zdarzenia na początku.
+    ]]></string>
+    <string name="box64_env_var_help__mmap32"><![CDATA[
+        Wymuszanie mapowań pamięci zgodnych z 32 bitami.<br /><br /><b>0</b> : Nie wymuszaj mapowań pamięci 32-bitowych; alokacje mogą lądować w dowolnym miejscu przestrzeni adresowej 64-bitowej.<br /><b>1</b> : Wymuś alokacje mmap w niskiej przestrzeni 4GB, aby programy 64-bitowe uruchamiające kod 32-bitowy (jak Wine WOW64) mogły bezpiecznie używać wskaźników 32-bitowych. Może też poprawić wydajność tytułów WOW64. [Domyślne]
+    ]]></string>
     <string name="columns">Kolumny</string>
     <string name="directinput_mapper_type">Typ mapowania DirectInput</string>
     <string name="desktop">Pulpit</string>
@@ -321,6 +344,11 @@
     <string name="volume">Głośność</string>
     <string name="average_latency">Średnie opóźnienie</string>
     <string name="performance_mode">Tryb wydajności</string>
+    <string name="sound_output">Wyjście dźwięku</string>
+    <string name="sound_output_stereo">Stereo</string>
+    <string name="sound_output_mono">Mono</string>
+    <string name="sound_output_left">Lewy</string>
+    <string name="sound_output_right">Prawy</string>
     <string name="audio">Dźwięk</string>
     <string name="opengl_version">Wersja OpenGL</string>
     <string name="disable_vertex_array_bgra">Wyłącz tablicę wierzchołków BGRA</string>
@@ -437,6 +465,8 @@
     <string name="wizard_files_access_description">Zezwala aplikacji na instalowanie plików systemowych (rootfs).</string>
     <string name="wizard_all_files_access">Dostęp do wszystkich plików (opcjonalny)</string>
     <string name="wizard_all_files_access_description">Zezwala aplikacji na zarządzanie plikami w dowolnym miejscu urządzenia.</string>
+    <string name="wizard_notifications_access">Powiadomienia (zalecane)</string>
+    <string name="wizard_notifications_access_description">Umożliwia powiadomienia o nowych wiadomościach, filmach i postach na forum w Social Hub.</string>
     <string name="wizard_grant">Przyznaj</string>
     <string name="wizard_granted">Przyznano</string>
     <string name="wizard_not_granted">Nie przyznano</string>
@@ -446,8 +476,8 @@
     <string name="wizard_rootfs_installed">Pliki systemowe są zainstalowane.</string>
     <string name="wizard_tap_to_retry">Dotknij, aby spróbować ponownie.</string>
     <string name="wizard_need_files_permission">Przyznaj uprawnienie do dostępu do plików!</string>
-    <string name="wizard_box64_title">Konfiguracja Box64 i Wine</string>
-    <string name="wizard_box64_message">Wybierz profil Box64, zarządzaj plikami RC Box64 oraz wersjami Wine. Możesz je zmienić później w Ustawieniach.</string>
+    <string name="wizard_box64_title">Konfiguracja Box64</string>
+    <string name="wizard_box64_message">Wybierz profil Box64 i zarządzaj plikami RC Box64. To te same opcje, które znajdują się w Ustawieniach i menu głównym; możesz je później zmienić.</string>
     <string name="wizard_container_title">Tworzenie kontenera</string>
     <string name="wizard_container_message">Utwórz swój pierwszy kontener. Możesz go także skonfigurować później lub kontynuować bez tworzenia.</string>
     <string name="wizard_input_controls_title">Konfiguracja sterowania</string>
@@ -503,7 +533,6 @@
     <string name="add_icons_from_storage">Dodaj ikony z pamięci</string>
     <string name="tap_icon_to_remove_hint">Dotknij ikony, aby ją usunąć. Długie listy można przewijać w poziomie.</string>
     <string name="no_icons_in_pack">Brak ikon w tym pakiecie. Użyj przycisku powyżej, aby zaimportować obrazy z pamięci urządzenia.</string>
-    <string name="component_source">Źródło komponentu</string>
     <string name="add_to_home_screen">Dodaj do ekranu głównego</string>
     <string name="export_to_frontend">Eksportuj do nakładki (Front-End)</string>
     <string name="shortcut_added_to_home_screen">Skrót dodany do ekranu głównego. Potwierdź w programie uruchamiającym, jeśli pojawi się monit.</string>
@@ -608,9 +637,10 @@
     <string name="use_device_locale">Użyj języka urządzenia</string>
     <string name="use_device_timezone">Użyj strefy czasowej urządzenia</string>
     <string name="env_var_managed_by_config">Ta zmienna jest zarządzana przez jej okno konfiguracji i nie może być dodana ręcznie</string>
-    <string name="fgs_notification_channel_desc">Utrzymuje Winlator@Frost w tle, dzięki czemu sesja Wine nie zostanie przerwana przez zarządzanie procesami w tle w Androidzie.</string>
-    <string name="fgs_notification_content_container_background">Sesja kontenera działa w tle</string>
-    <string name="fgs_notification_content_container_foreground">Działa sesja kontenera</string>
+    <string name="fgs_notification_channel_desc">Utrzymuje Winlator@Frost w działaniu w tle, aby zarządzanie procesami w tle Androida nie przerwało sesji Wine.</string>
+    <string name="fgs_notification_channel_name">Usługa pierwszego planu Winlator@Frost</string>
+    <string name="fgs_notification_content_container_background">Winlator@Frost działa w tle, nie zamykaj ani nie przesuwaj tego powiadomienia</string>
+    <string name="fgs_notification_content_container_foreground">Winlator@Frost działa, nie zamykaj ani nie przesuwaj tego powiadomienia</string>
     <string name="fgs_notification_content_else">Winlator@Frost działa w tle</string>
     <string name="save_mem_on_run_from_steam">Oszczędzaj pamięć przy uruchamianiu ze Steam</string>
     <string name="present_mode">Tryb prezentacji</string>
@@ -1096,4 +1126,246 @@
         <item quantity="many">%1$d odpowiedzi</item>
         <item quantity="other">%1$d odpowiedzi</item>
     </plurals>
+    <string name="panvk_driver_hint">Dołączony Mesa PanVK 26.3 (upstream Mesa + kbase) jest przeznaczony dla GPU Mali nieobjętych pakietem FristOneRR, w tym nowszych modeli CSF. GPU Mali wymienione przez FristOneRR (np. Mali-G57) korzystają z dołączonego pakietu FristOneRR 3.7. Pakiety zbudowane w Termuxie, takie jak 2.0-rc1, wymagają libz.so.1/libzstd.so.1 i nie można ich załadować w tej aplikacji.</string>
+    <string name="panvk_driver_unloadable">Nie można załadować sterownika PanVK %1$s w tej kompilacji (brakuje: %2$s). Wybierz inny sterownik PanVK. Uruchamianie bez PanVK.</string>
+    <string name="panvk_driver_auto_switched">Nie można załadować sterownika PanVK %1$s (brakuje: %2$s). Zamiast niego zostanie użyty %3$s.</string>
+    <string name="panvk_driver_library_missing">Sterownik PanVK %1$s nie ma biblioteki Vulkan; zainstaluj ponownie kompletny pakiet sterownika.</string>
+    <string name="panvk_driver_none">Nie zainstalowano żadnego sterownika PanVK, który można załadować. Zainstaluj ponownie aplikację lub zaimportuj pakiet sterownika PanVK.</string>
+    <string name="panvk_driver_status_unloadable">Nie można załadować tego sterownika: brakuje %1$s</string>
+    <string name="panvk_fristonerr_wrapper">Wrapper FristOneRR</string>
+    <string name="panvk_fristonerr_wrapper_hint">Ładuje wybrany sterownik PanVK przez wrapper Mesa FristOneRR (BC do ASTC, emulacja funkcji DXVK 1.x) zamiast wbudowanej obsługi PanVK w Vortek.</string>
+    <string name="panvk_heap_mb">Pamięć GPU (PANVK_HEAP_MB)</string>
+    <string name="panvk_tiler_heap_mb">Pamięć Tiler (PANVK_TILER_HEAP_MB)</string>
+    <string name="panvk_poly_heap_mb">Pamięć wielokątów (PANVK_POLY_HEAP_MB)</string>
+    <string name="panvk_auto_default">Automatycznie (domyślne sterownika)</string>
+    <string name="panvk_stencil_late">Stencil Late (naprawia czarne trójkąty; może przyciemnić lub spowolnić renderowanie)</string>
+    <string name="panvk_trace">Śledzenie sterownika (wypisuje dane debugowania PanVK)</string>
+    <string name="panvk_atom_stride">Krok atomów Exynos (PANVK_ATOM_STRIDE=56)</string>
+    <string name="panvk_atom_stride_hint">Wymagane na urządzeniach Samsung z Exynos 2100/1380 (Mali-G78/G68), aby naprawić czarny ekran. Pozostaw wyłączone dla innych GPU.</string>
+    <string name="pandxvk_force_transcode">Wymuś transkodowanie BC→ASTC (PANDXVK_FORCE_TRANSCODE=1)</string>
+    <string name="pandxvk_force_transcode_hint">Włącz, gdy wrapper Vulkan zgłasza obsługę tekstur BC, ale na Mali są one błędne lub czarne. W przeciwnym razie pozostaw wyłączone.</string>
+    <string name="ram_booster">RAM Booster (wyzwalacz LMK)</string>
+    <string name="enable_ram_booster">Włącz RAM Booster</string>
+    <string name="enable_ram_booster_toast">Pokazuj powiadomienia RAM Booster</string>
+    <string name="booster_profile">Profil</string>
+    <string name="booster_manual_tuning">Regulacja ręczna</string>
+    <string name="crisis_threshold">Próg kryzysowy</string>
+    <string name="pre_crisis_level">Próg przedkryzysowy</string>
+    <string name="crisis_intensity">Intensywność kryzysowa</string>
+    <string name="pre_crisis_intensity">Intensywność przedkryzysowa</string>
+    <string name="ram_booster_note">Tworzy krótkotrwałą presję na pamięć, aby Android odzyskał aplikacje w tle, zanim systemowi zabraknie RAM-u.</string>
+    <string name="ram_limiter">Ogranicznik RAM</string>
+    <string name="enable_ram_limiter">Włącz ogranicznik RAM</string>
+    <string name="ram_limiter_limit">Limit pamięci gościa</string>
+    <string name="ram_limiter_device_ram">Fizyczny RAM urządzenia: %1$d MB (bez swapu)</string>
+    <string name="ram_limiter_note">Ogranicza tylko łączną pamięć procesów Wine/box64. Sprawdzane co sekundę; jeśli limit zostanie przekroczony dwa razy z rzędu, gra zostanie bezpiecznie zamknięta. Limity poniżej 1024 MB mogą zamknąć Wine podczas uruchamiania.</string>
+    <string name="ram_limiter_exceeded">Przekroczono limit RAM (%1$d MB / %2$d MB). Zamykanie gry.</string>
+    <string name="ram_booster_profile_smart_auto">Inteligentny automat</string>
+    <string name="ram_booster_profile_low">Niski</string>
+    <string name="ram_booster_profile_medium">Średni</string>
+    <string name="ram_booster_profile_high">Wysoki</string>
+    <string name="ram_booster_profile_aggressive">Agresywny</string>
+    <string name="ram_booster_profile_max">Maksymalny</string>
+    <string name="ram_booster_profile_manual">Ręczny</string>
+    <string name="ram_booster_help_content" formatted="false"><![CDATA[
+        <b>RAM Booster (wyzwalacz LMK)</b><br/><br/>
+        Tworzy krótkotrwałą presję na pamięć, aby Android odzyskał aplikacje w tle, zanim zabraknie RAM-u.<br/><br/>
+        &#8226; <b>Próg kryzysowy:</b> użycie, które uruchamia silny boost.<br/>
+        &#8226; <b>Próg przedkryzysowy:</b> lżejsze czyszczenie przed progiem kryzysowym.<br/>
+        &#8226; <b>Intensywność:</b> siła presji; wyższa wartość zwalnia więcej RAM-u w tle, ale może powodować chwilowe przycięcia.<br/>
+        &#8226; <b>Inteligentny automat:</b> dostosowuje się do urządzenia i unika boostów, gdy pamięć zajmuje sama gra.<br/>
+        &#8226; <b>Zabezpieczenie:</b> zatrzymuje presję, gdy wolnego RAM-u jest zbyt mało.<br/><br/>
+        <b>Ostrzeżenie:</b> próg kryzysowy powyżej 95% lub intensywność powyżej 50% mogą zadziałać zbyt późno lub zdestabilizować system.
+    ]]></string>
+    <string name="ram_booster_manual_pulse">RAM Booster: impuls ręczny (intensywność %1$.0f%%)</string>
+    <string name="ram_booster_boosting">RAM Booster: wzmacnianie...</string>
+    <string name="ram_booster_freed">RAM Booster: +%1$d MB</string>
+    <string name="ram_booster_saturated">RAM Booster: osiągnięto maksimum (nasycenie)</string>
+    <string name="cpu_performance_mode">Tryb wydajności CPU</string>
+    <string name="cpu_performance_mode_turbo">Turbo</string>
+    <string name="cpu_performance_mode_normal">Normalny</string>
+    <string name="cpu_performance_mode_power_saving">Oszczędzanie energii</string>
+    <string name="cpu_performance_mode_manual">Ręczny</string>
+    <string name="cpu_performance_mode_note">Tryb Turbo przypisuje serwer Wine, aplikacje i gry do najszybszych rdzeni CPU w celu uzyskania maksymalnej wydajności, kosztem baterii i temperatury. Normalny pozostawia domyślne powinowactwo. Oszczędzanie energii używa rdzeni energooszczędnych. Ręczny pozwala wybrać powinowactwo poniżej.</string>
+    <string name="box64_wine11_auto_upgrade">Wine %1$s wymaga Box64 %2$s do prawidłowego wyrównania pamięci; używanie go zamiast %3$s w tej sesji.</string>
+    <string name="wine11_virgl_fallback">Wine 11 wymaga renderera OpenGL VirGL w tej kompilacji (Gladio nie implementuje glXCreatePbuffer). Używanie VirGL w tej sesji; wybierz VirGL jako sterownik OpenGL w ustawieniach kontenera, aby go zachować.</string>
+    <string name="fetch">Pobierz</string>
+    <string name="searching_game_info_online">Wyszukiwanie informacji o grze w sieci…</string>
+    <string name="game_info_not_found_online">Nie znaleziono informacji o grze w sieci</string>
+    <string name="game_info_found_online">Znaleziono informacje o grze: %1$s</string>
+    <string name="native_rendering">Renderowanie natywne</string>
+    <string name="native_rendering_note">Wyświetla klatkę gry bezpośrednio na ekranie za pomocą SurfaceControl i pomija etap kompozytora GL. FXAA/CRT/HDR/Toon, regulacja kolorów i generowanie klatek są pomijane podczas jego działania. Wymaga systemu Android 10+. Ze sterownikiem Vortek ścieżka klatek działa w trybie zero-copy.</string>
+    <string name="native_rendering_enabled">Renderowanie natywne włączone</string>
+    <string name="native_rendering_disabled">Renderowanie natywne wyłączone</string>
+    <string name="about_credits_wrapper_mali">Wrapper Mali autorstwa leegao</string>
+    <string name="about_credits_wrapper_mali_vortek">za ulepszenie sterownika Vortek</string>
+    <string name="about_credits_panvk_g57">Sterownik PanVK dla Mali-G57 autorstwa FristOneRR</string>
+    <string name="socialhub_tab_game_configs">Konfiguracje</string>
+    <string name="community_config_share">Udostępnij konfigurację gry</string>
+    <string name="community_config_upload">Prześlij</string>
+    <string name="community_config_game_name">Nazwa gry</string>
+    <string name="community_config_title">Tytuł konfiguracji</string>
+    <string name="community_config_author_optional">Nazwa autora (opcjonalnie)</string>
+    <string name="community_config_notes_optional">Uwagi dla innych użytkowników (opcjonalnie)</string>
+    <string name="community_config_upload_warning">Pakiet zawiera wybrane ustawienia grafiki, Direct3D, dźwięku, składników Windows i Box64. Niestandardowe pliki składników i profil box64rc również zostaną przesłane.</string>
+    <string name="community_config_uploading">Tworzenie i przesyłanie konfiguracji gry…</string>
+    <string name="community_config_upload_success">Konfiguracja gry jest teraz dostępna dla społeczności.</string>
+    <string name="community_config_upload_failed">Przesyłanie nie powiodło się: %1$s</string>
+    <string name="community_config_loading">Wczytywanie konfiguracji społeczności…</string>
+    <string name="community_config_no_items">Nie znaleziono konfiguracji społeczności.</string>
+    <string name="community_config_search_hint">Szukaj według nazwy gry lub pliku EXE</string>
+    <string name="community_config_download_apply">Pobierz i zastosuj</string>
+    <string name="community_config_downloading">Pobieranie konfiguracji i składników…</string>
+    <string name="community_config_installing">Instalowanie składników konfiguracji…</string>
+    <string name="community_config_finding_game">Wyszukiwanie pliku EXE i skrótów gry…</string>
+    <string name="community_config_import_warning">Składniki społeczności są dostarczane przez innych użytkowników i nie są zweryfikowane. Pobieraj i instaluj tę konfigurację tylko wtedy, gdy ufasz autorowi.</string>
+    <string name="community_config_applied">Konfiguracja zastosowana dla %1$s. Zainstalowano %2$d nowy(ch) składnik(ów).</string>
+    <string name="community_config_exe_missing">Nie znaleziono %1$s. Żaden skrót nie został zmieniony. Pobrane składniki (%2$d) zostały zachowane.</string>
+    <string name="community_config_select_shortcut">Wybierz skrót do skonfigurowania</string>
+    <string name="community_config_select_exe">Wybierz pasujący plik EXE gry</string>
+    <string name="community_config_select_container">Wybierz kontener skrótu</string>
+    <string name="community_config_by_author">autor: %1$s</string>
+    <string name="community_config_unknown_author">Użytkownik społeczności</string>
+    <string name="community_config_downloads">%1$d pobrań</string>
+    <string name="community_config_package_size">Pakiet: %1$s</string>
+    <string name="community_config_delete_upload">Usuń przesłanie</string>
+    <string name="community_config_delete_confirm">Czy na pewno usunąć tę konfigurację z Konfiguracji Gier Społeczności?</string>
+    <string name="community_config_deleting">Usuwanie konfiguracji społeczności…</string>
+    <string name="community_config_deleted">Konfiguracja społeczności usunięta.</string>
+    <string name="community_config_delete_failed">Nie można usunąć konfiguracji: %1$s</string>
+    <string name="community_config_your_upload">Twoje przesłanie</string>
+    <string name="community_config_exe_label">Plik EXE gry: %1$s</string>
+    <string name="community_config_components_label">Składniki: %1$d</string>
+    <string name="community_config_settings_label">Grafika: %1$s\nDirect3D: %2$s</string>
+    <string name="community_config_no_container">Brak dostępnego kontenera dla skrótu gry. Pobrane składniki zostały zachowane.</string>
+    <string name="community_config_failed">Import nie powiódł się: %1$s</string>
+    <string name="community_config_required_fields">Nazwa gry i tytuł konfiguracji są wymagane.</string>
+    <string name="community_config_offline">Połącz się z Internetem, aby pobrać konfiguracje społeczności.</string>
+    <string name="vortek_driver">Sterownik Vortek</string>
+    <string name="contents_manager">Menedżer zawartości</string>
+    <string name="import_component">Importuj komponent</string>
+    <string name="download_and_install">Pobierz i zainstaluj</string>
+    <string name="select_component_type">Wybierz typ komponentu</string>
+    <string name="repository">Repozytorium</string>
+    <string name="gpu_drivers">Sterowniki GPU</string>
+    <string name="unable_to_import_component">Nie można zaimportować komponentu</string>
+    <string name="component_installed">Komponent zainstalowany</string>
+    <string name="no_components_installed">Brak zainstalowanych komponentów</string>
+    <string name="music_and_radio">Muzyka i radio</string>
+    <string name="music_player">Odtwarzacz muzyki</string>
+    <string name="music">Muzyka</string>
+    <string name="radio">Radio</string>
+    <string name="play">Odtwórz</string>
+    <string name="pause">Wstrzymaj</string>
+    <string name="next">Następny</string>
+    <string name="previous">Poprzedni</string>
+    <string name="shuffle">Losowo</string>
+    <string name="repeat">Powtórz</string>
+    <string name="repeat_off">Powtarzanie wyłączone</string>
+    <string name="repeat_all">Powtórz wszystko</string>
+    <string name="repeat_one">Powtórz jeden</string>
+    <string name="playlist">Playlista</string>
+    <string name="import_music_files">Importuj pliki</string>
+    <string name="import_music_folder">Importuj folder</string>
+    <string name="remove_all_music">Usuń całą muzykę</string>
+    <string name="no_music_imported">Nie zaimportowano muzyki</string>
+    <string name="music_library_summary">Zaimportowano utworów: %1$d</string>
+    <string name="importing_music">Importowanie muzyki...</string>
+    <string name="music_import_complete">Zaimportowano utworów: %1$d</string>
+    <string name="no_music_files_found">Nie znaleziono obsługiwanych plików muzycznych</string>
+    <string name="unable_to_import_music">Nie można zaimportować muzyki</string>
+    <string name="music_playback_error">Nie można odtworzyć tego pliku muzycznego</string>
+    <string name="radio_country">Kraj radia</string>
+    <string name="custom_radio_stations">Stacje niestandardowe</string>
+    <string name="built_in_radio">Stacje wbudowane</string>
+    <string name="built_in_stations_country">Stacje wbudowane (%1$s)</string>
+    <string name="add_radio_station">Dodaj stację radiową</string>
+    <string name="radio_station_name">Nazwa stacji</string>
+    <string name="radio_station_url">Adres URL strumienia</string>
+    <string name="invalid_radio_url">Podaj prawidłowy adres URL strumienia http:// lub https://</string>
+    <string name="no_radio_stations">Brak stacji radiowych. Dodaj niestandardowe adresy URL strumieni w Ustawieniach.</string>
+    <string name="loading_radio_stations">Ładowanie stacji radiowych...</string>
+    <string name="unable_to_load_radio_stations">Nie można załadować stacji radiowych</string>
+    <string name="radio_playback_error">Nie można odtworzyć tej stacji radiowej</string>
+    <string name="remove_all_music_confirm">Czy chcesz usunąć całą zaimportowaną muzykę?</string>
+    <string name="open_music_player">Otwórz odtwarzacz muzyki</string>
+    <string name="minimize">Zminimalizuj</string>
+    <string name="now_playing">Teraz odtwarzane: %1$s</string>
+    <string name="radio_stations">Stacje radiowe</string>
+    <string name="select_radio_station">Wybierz stację radiową</string>
+    <string name="music_player_hidden">Odtwarzacz muzyki został ukryty na ekranie. Aby go pokazać, otwórz menu xserver i ponownie otwórz odtwarzacz muzyki.</string>
+
+    <!-- Game Stores: Xbox -->
+    <string name="xbox_title">Xbox</string>
+    <string name="xbox_signin_sub">Zaloguj się na swoje konto Microsoft, aby pobierać gry na PC, które posiadasz lub do których masz dostęp w ramach PC Game Pass.</string>
+    <string name="xbox_experimental">Eksperymentalne. Użyj konta, którego utratę możesz zaakceptować.</string>
+    <string name="xbox_backend_missing">W tej kompilacji brakuje backendu Xbox.</string>
+    <string name="xbox_login_btn">Zaloguj się przez Microsoft</string>
+    <string name="xbox_close">Zamknij</string>
+    <string name="xbox_refresh">Odśwież</string>
+    <string name="xbox_view_library">Pokaż bibliotekę gier</string>
+    <string name="xbox_installed_count">Zainstalowano: %1$d</string>
+    <string name="xbox_sign_out_title">Wylogować się z Xbox?</string>
+    <string name="xbox_sign_out_message">Zapisane konto Microsoft zostanie usunięte. Zainstalowane gry pozostaną zainstalowane.</string>
+    <string name="xbox_signed_out">Wylogowano z Xbox. Zainstalowane gry pozostają zainstalowane.</string>
+    <string name="xbox_login_preparing">Przygotowywanie logowania Microsoft…</string>
+    <string name="xbox_login_webview_update">Logowanie do Xbox wymaga Androida 9 lub nowszego i aktualnego Android System WebView.</string>
+    <string name="xbox_login_completing">Kończenie logowania Microsoft…</string>
+    <string name="xbox_login_failed">Logowanie Microsoft nie zakończyło się. Zamknij to okno i spróbuj ponownie.</string>
+    <string name="xbox_login_title">Logowanie Microsoft</string>
+    <string name="xbox_login_required">Najpierw zaloguj się do Xbox.</string>
+    <string name="xbox_search_hint">Szukaj w bibliotece Xbox lub w Microsoft Store…</string>
+    <string name="xbox_search_store">Szukaj w sklepie</string>
+    <string name="xbox_library_button">Biblioteka</string>
+    <string name="xbox_search_no_results">Żadna gra na PC nie pasuje do tego wyszukiwania.</string>
+    <string name="xbox_search_count">Znaleziono gry na PC: %1$d</string>
+    <string name="xbox_search_failed">Wyszukiwanie nie powiodło się: %1$s</string>
+    <string name="xbox_loading_library">Synchronizowanie biblioteki Xbox…</string>
+    <string name="xbox_library_count">Gry na PC w bibliotece: %1$d</string>
+    <string name="xbox_library_failed">Nie udało się wczytać biblioteki: %1$s</string>
+    <string name="xbox_library_empty">Nie znaleziono jeszcze gier na PC. Biblioteka zawiera gry na PC, które Twoje konto posiada lub ma w ramach PC Game Pass.</string>
+    <string name="xbox_owned">Posiadane</string>
+    <string name="xbox_game_pass">PC Game Pass</string>
+    <string name="xbox_installed">Zainstalowano</string>
+    <string name="xbox_not_in_library">Brak w Twojej bibliotece</string>
+    <string name="xbox_open_game">Dotknij, aby otworzyć</string>
+    <string name="xbox_download_progress">Pobieranie… %1$d%% · %2$s / %3$s %4$s</string>
+    <string name="xbox_install_complete">Instalacja zakończona. Dodaj grę do skrótów, aby w nią zagrać.</string>
+    <string name="xbox_download_failed">Pobieranie nie powiodło się: %1$s</string>
+    <string name="xbox_update_verify">Aktualizuj / sprawdź</string>
+    <string name="xbox_view_in_store">Zobacz w Microsoft Store</string>
+    <string name="xbox_how_it_runs">Wersja na PC jest pobierana z Twoją własną licencją i uruchamiana w kontenerze Wine wybranym podczas dodawania do skrótów. Każde uruchomienie weryfikuje licencję z Microsoft, więc pierwszy raz zagraj online. Jeśli gra wymaga VCRUNTIME140.dll, zainstaluj Microsoft Visual C++ Redistributable w kontenerze.</string>
+    <string name="xbox_product_id">ID: %1$s</string>
+    <string name="xbox_installed_version">Zainstalowano · %1$s%2$s</string>
+    <string name="xbox_in_pc_game_pass">W zestawie z PC Game Pass</string>
+    <string name="xbox_checking_package">Sprawdzanie pakietu PC…</string>
+    <string name="xbox_package_choice">Wybierz pakiet PC</string>
+    <string name="xbox_pc_only">Wersja na PC niedostępna</string>
+    <string name="xbox_uninstall_title">Odinstalować %1$s?</string>
+    <string name="xbox_uninstall_message">Pliki gry zostaną usunięte. Skróty wskazujące na grę przestaną działać do czasu jej ponownej instalacji.</string>
+    <string name="xbox_launch_failed">Uruchomienie Xbox nie powiodło się: %1$s</string>
+    <string name="xbox_shortcut_missing_id">Ten skrót Xbox nie ma identyfikatora produktu; dodaj grę ponownie ze sklepu Xbox.</string>
+    <string name="xbox_preparing_game">Przygotowywanie gry Xbox…</string>
+    <string name="stores_desc_xbox">Zaloguj się przez Microsoft, aby pobierać gry na PC, które posiadasz lub do których masz dostęp w ramach PC Game Pass.</string>
+    <string name="containers_empty_hint">Dotknij przycisku +, aby utworzyć pierwszy kontener.</string>
+    <string name="drawer_library">Biblioteka</string>
+    <string name="drawer_system">System</string>
+    <string name="drawer_tagline">Windows na Androidzie</string>
+    <string name="drawer_tools">Narzędzia</string>
+    <string name="export_complete">Zapis wyeksportowany</string>
+    <string name="export_failed">Nie udało się wyeksportować zapisu</string>
+    <string name="import_failed">Nie udało się zaimportować zapisu</string>
+    <string name="import_save_success">Zapis zaimportowano pomyślnie</string>
+    <string name="more_options">Więcej opcji</string>
+    <string name="theme_accent_color">Kolor akcentu</string>
+    <string name="theme_applies_live">Zmiany są stosowane natychmiast</string>
+    <string name="theme_custom_accent">Niestandardowy akcent</string>
+    <string name="theme_custom_hint">Przesuń paletę lub dostroj odcień poniżej.</string>
+    <string name="theme_presets">Szablony motywu</string>
+    <string name="theme_preview">Podgląd</string>
+    <string name="theme_preview_subtitle">Szybki podgląd nowego motywu</string>
+    <string name="theme_reset">Przywróć domyślne</string>
+    <string name="theme_wizard_note">Możesz to później dokładnie dostroić lub zresetować, wybierając Motyw w menu głównym.</string>
+    <string name="wizard_theme_message">Wybierz wygląd Winlator@Frost. Wybierz szablon lub kolor akcentu - możesz to później dokładnie dostroić, wybierając Motyw w menu głównym.</string>
+    <string name="wizard_theme_title">Motyw</string>
 </resources>

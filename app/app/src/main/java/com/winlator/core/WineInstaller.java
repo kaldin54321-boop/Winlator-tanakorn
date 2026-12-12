@@ -3,11 +3,14 @@ package com.winlator.core;
 import android.app.Activity;
 import android.content.Context;
 import android.net.Uri;
+import android.widget.EditText;
 
 import com.winlator.MainActivity;
 import com.winlator.R;
 import com.winlator.box64.Box64Preset;
 import com.winlator.container.Container;
+import com.winlator.container.ContainerManager;
+import com.winlator.contentdialog.ContentDialog;
 import com.winlator.xenvironment.RootFS;
 import com.winlator.xenvironment.XEnvironment;
 import com.winlator.xenvironment.components.GuestProgramLauncherComponent;
@@ -15,6 +18,7 @@ import com.winlator.xenvironment.components.GuestProgramLauncherComponent;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -215,6 +219,7 @@ public abstract class WineInstaller {
     // custom build cannot abort the installation.
     // -------------------------------------------------------------------------
     private static final String TAG = "WineInstaller";
+    private static final long MAX_BINARY_SIZE = 64 * 1024 * 1024;
     /** Name of the marker the bundled container pattern is stashed under. */
     private static final String BUNDLED_PATTERN_MARKER = ".bundled-container-pattern.tzst";
     /** Max directory depth searched when locating "bin/wine" in a package. */
@@ -313,6 +318,33 @@ public abstract class WineInstaller {
      * extraction that dropped hardlink entries). Used to reject a corrupted
      * Kron4ek install at install time and to detect one at container start.
      */
+    /**
+     * Whether this is a stock Linux Wine build (Kron4ek, TKG, Proton, ...)
+     * rather than an Android-aware Winlator build. Stock builds bake the
+     * upstream /tmp/.wine-UID server-dir literals into wineserver/ntdll;
+     * the server-dir and Wine 11 box64 compatibility patches only apply to
+     * them. Android-aware .whp imports contain neither literal and keep the
+     * behavior they were built with.
+     */
+    public static boolean isStockLinuxWine(File wineRoot) {
+        if (wineRoot == null || !wineRoot.isDirectory()) return false;
+        final String needle = "/tmp/.wine-%u";
+        return fileContainsAscii(new File(wineRoot, "bin/wineserver"), needle)
+            || fileContainsAscii(new File(wineRoot, "lib/wine/x86_64-unix/ntdll.so"), needle)
+            || fileContainsAscii(new File(wineRoot, "lib64/wine/x86_64-unix/ntdll.so"), needle);
+    }
+
+    private static boolean fileContainsAscii(File file, String needle) {
+        if (file == null || !file.isFile() || file.length() == 0 || file.length() > MAX_BINARY_SIZE) return false;
+        try {
+            byte[] data = java.nio.file.Files.readAllBytes(file.toPath());
+            return new String(data, java.nio.charset.StandardCharsets.ISO_8859_1).contains(needle);
+        }
+        catch (Exception e) {
+            return false;
+        }
+    }
+
     public static boolean isInstalledWineRootValid(File wineRoot) {
         if (wineRoot == null || !wineRoot.isDirectory()) return false;
         File loader = new File(wineRoot, "bin/wine");
@@ -741,6 +773,144 @@ public abstract class WineInstaller {
     public static void discardStagedCustomWine(Context context) {
         Executors.newSingleThreadExecutor().execute(() -> {
             FileUtils.delete(getCustomWineStagingDir(context));
+        });
+    }
+
+    /**
+     * Downloads a Wine package from one of the dedicated Wine repositories and
+     * runs the same staging/validation/installation flow as Settings.
+     */
+    public static void downloadAndInstallCustomWine(final Activity activity, int source, final Callback<WineInfo> onInstalled) {
+        if (activity == null) return;
+        WineReleaseDownloader.showWineDownloadDialog(activity, source, (whpFile, versionHint) -> {
+            final PreloaderDialog preloaderDialog = new PreloaderDialog(activity);
+            preloaderDialog.show(R.string.extracting_wine);
+            installCustomWHPFileAsync(activity, whpFile, versionHint, (stagedInfo) -> {
+                FileUtils.delete(whpFile);
+                activity.runOnUiThread(() -> {
+                    preloaderDialog.close();
+                    if (stagedInfo == null || stagedInfo.path == null) {
+                        AppUtils.showToast(activity, R.string.unable_to_install_wine);
+                        return;
+                    }
+                    if (!is64BitCapableWineRoot(new File(stagedInfo.path))) {
+                        AppUtils.showToast(activity, R.string.custom_wine_requires_64bit);
+                        discardStagedCustomWine(activity);
+                        return;
+                    }
+                    if (!isInstalledWineRootValid(new File(stagedInfo.path))) {
+                        AppUtils.showToast(activity, R.string.custom_wine_corrupted);
+                        discardStagedCustomWine(activity);
+                        return;
+                    }
+                    showCustomWineInstallDialog(activity, stagedInfo, onInstalled);
+                });
+            });
+        });
+    }
+
+    /**
+     * Imports a Wine package picked from device storage and runs the same
+     * staging/validation/installation flow as the repository downloads.
+     */
+    public static void installCustomWineFromUri(final Activity activity, Uri uri, final Callback<WineInfo> onInstalled) {
+        if (activity == null || uri == null) return;
+        final PreloaderDialog preloaderDialog = new PreloaderDialog(activity);
+        preloaderDialog.show(R.string.extracting_wine);
+        extractCustomWinePackageAsync(activity, uri, null, (stagedInfo) -> activity.runOnUiThread(() -> {
+            preloaderDialog.close();
+            if (stagedInfo == null || stagedInfo.path == null) {
+                AppUtils.showToast(activity, R.string.unable_to_install_wine);
+                return;
+            }
+            if (!is64BitCapableWineRoot(new File(stagedInfo.path))) {
+                AppUtils.showToast(activity, R.string.custom_wine_requires_64bit);
+                discardStagedCustomWine(activity);
+                return;
+            }
+            if (!isInstalledWineRootValid(new File(stagedInfo.path))) {
+                AppUtils.showToast(activity, R.string.custom_wine_corrupted);
+                discardStagedCustomWine(activity);
+                return;
+            }
+            showCustomWineInstallDialog(activity, stagedInfo, onInstalled);
+        }));
+    }
+
+    private static void showCustomWineInstallDialog(final Activity activity, final WineInfo stagedInfo,
+                                                    final Callback<WineInfo> onInstalled) {
+        ContentDialog dialog = new ContentDialog(activity, R.layout.wine_install_dialog);
+        dialog.setCancelable(false);
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.setTitle(R.string.install_wine);
+        dialog.setIcon(R.drawable.icon_wine);
+
+        EditText etVersion = dialog.findViewById(R.id.ETVersion);
+        etVersion.setText("Wine " + stagedInfo.version + (stagedInfo.subversion != null ? " (" + stagedInfo.subversion + ")" : ""));
+
+        final EditText etSize = dialog.findViewById(R.id.ETSize);
+        final AtomicLong totalSizeRef = new AtomicLong();
+        FileUtils.getSizeAsync(new File(stagedInfo.path), (size) -> {
+            totalSizeRef.addAndGet(size);
+            etSize.post(() -> etSize.setText(StringUtils.formatBytes(totalSizeRef.get())));
+        });
+
+        dialog.setOnConfirmCallback(() -> {
+            final PreloaderDialog preloaderDialog = new PreloaderDialog(activity);
+            preloaderDialog.show(R.string.installing_wine);
+            installStagedCustomWineAsync(activity, stagedInfo, (installedInfo) -> activity.runOnUiThread(() -> {
+                preloaderDialog.close();
+                if (installedInfo == null) {
+                    AppUtils.showToast(activity, R.string.unable_to_install_wine);
+                    return;
+                }
+                if (installedInfo.path != null && !hasBuiltInWoW64(new File(installedInfo.path), installedInfo.identifier())) {
+                    AppUtils.showToast(activity, R.string.custom_wine_no_32bit_support);
+                }
+                if (onInstalled != null) onInstalled.call(installedInfo);
+            }));
+        });
+        dialog.setOnCancelCallback(() -> discardStagedCustomWine(activity));
+        dialog.show();
+    }
+
+    /** Deletes an installed custom Wine version and its container pattern. */
+    public static void removeInstalledWineAsync(Context context, WineInfo wineInfo, Callback<Boolean> callback) {
+        if (wineInfo == null || WineInfo.isMainWineVersion(wineInfo.identifier())) {
+            if (callback != null) callback.call(false);
+            return;
+        }
+
+        ContainerManager manager = new ContainerManager(context);
+        for (Container container : manager.getContainers()) {
+            if (container.getWineVersion().equals(wineInfo.identifier())) {
+                if (callback != null) callback.call(false);
+                return;
+            }
+        }
+
+        File installedWineDir = RootFS.find(context).getInstalledWineDir();
+        String identifier = wineInfo.identifier();
+        String patternSuffix = identifier.startsWith("wine-") ? identifier.substring(5) : wineInfo.fullVersion();
+        File wineDir = wineInfo.path != null ? new File(wineInfo.path) : new File(installedWineDir, identifier);
+        File containerPatternFile = new File(installedWineDir, "container-pattern-" + patternSuffix + ".tzst");
+        File legacyPatternFile = new File(installedWineDir, "container-pattern-" + wineInfo.fullVersion() + ".tzst");
+
+        ArrayList<File> targets = new ArrayList<>();
+        if (wineDir.isDirectory()) targets.add(wineDir);
+        if (containerPatternFile.isFile()) targets.add(containerPatternFile);
+        if (!legacyPatternFile.equals(containerPatternFile) && legacyPatternFile.isFile()) targets.add(legacyPatternFile);
+
+        if (targets.isEmpty()) {
+            if (callback != null) callback.call(true);
+            return;
+        }
+
+        Executors.newSingleThreadExecutor().execute(() -> {
+            boolean ok = true;
+            for (File target : targets) ok &= FileUtils.delete(target);
+            for (File target : targets) ok &= !target.exists();
+            if (callback != null) callback.call(ok);
         });
     }
 }

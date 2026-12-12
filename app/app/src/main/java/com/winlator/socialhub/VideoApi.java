@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 public final class VideoApi {
     private VideoApi() {}
 
-    /** "Tech Tanakorn TV" — resolved from https://www.youtube.com/@TechTanakornOfficialTH */
+    /** Resolved from https://www.youtube.com/@frostappsandgames */
     public static final String CHANNEL_ID = "UCIQa0dliPS9mcBWHjMINifQ";
     public static final String RSS_URL =
             "https://www.youtube.com/feeds/videos.xml?channel_id=" + CHANNEL_ID;

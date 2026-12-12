@@ -24,6 +24,7 @@ import androidx.preference.PreferenceManager;
 import com.winlator.MainActivity;
 import com.winlator.R;
 import com.winlator.XServerDisplayActivity;
+import com.winlator.core.LocaleHelper;
 
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -63,16 +64,6 @@ public class ForegroundService extends Service {
     public static void startSession(Context ctx) {
         if (ctx == null) return;
         prefs = PreferenceManager.getDefaultSharedPreferences(ctx.getApplicationContext());
-        if (prefs != null) {
-            if (!prefs.getBoolean("enable_background_protection", false)) {
-                Log.i(TAG, "startSession called with background protection disabled; ignoring");
-                return;
-            }
-        }
-        else {
-            Log.w(TAG, "startSession called with null SharedPreferences; aborting protection");
-            return;
-        }
 
         sessionActive.set(true);
         isSessionInBackground = false;
@@ -196,7 +187,7 @@ public class ForegroundService extends Service {
     public void onCreate() {
         super.onCreate();
 
-        notificationUtils = new NotificationUtils(getApplicationContext());
+        notificationUtils = new NotificationUtils(LocaleHelper.setSystemLocale(getApplicationContext()));
 
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         if (pm != null) {

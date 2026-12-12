@@ -8,6 +8,9 @@
 #define BC_ROUNDUP(x) (x + (-x & 3))
 #define BC_ROUNDDOWN(x) (x & ~3)
 
+#include "bc7_decoder.h"
+#include "bc6h_decoder.h"
+
 typedef struct BCColor {
     uint16_t c0;
     uint16_t c1;
@@ -17,7 +20,8 @@ typedef struct BCColor {
 typedef struct BCTask {
     const uint8_t* src;
     uint8_t* dst;
-    uint16_t width;
+    uint16_t width;   // pixels actually decoded per row (always a multiple of BC_BLOCK)
+    uint16_t stride;  // dst row pitch in bytes, derived from the full destination extent
     uint16_t startY;
     uint16_t endY;
     uint8_t bcN;
@@ -129,7 +133,7 @@ static inline void BCDecoder_decodeColor(const BCColor* color, uint8_t* dst, int
 
 static inline void BCDecoder_decodeThread(void* param) {
     BCTask* task = param;
-    const int stride = task->width * 4;
+    const int stride = task->stride;
     const int dx = 4 * BC_BLOCK;
     const int dy = stride * BC_BLOCK;
 
@@ -190,34 +194,127 @@ static inline void BCDecoder_decodeThread(void* param) {
             }
             break;
         }
+        case 6: {
+            const uint8_t* src = (const uint8_t*)task->src;
+            for (int x, y = task->startY; y < task->endY; y += BC_BLOCK, task->dst += dy) {
+                uint8_t* dstRow = task->dst;
+                for (x = 0; x < task->width; x += BC_BLOCK, src += 16, dstRow += dx) {
+                    uint8_t block[64];
+                    BC6HDecoder_decodeBlock(src, block, 16, task->isSigned);
+
+                    for (int j = 0; j < BC_BLOCK && (y + j) < task->endY; j++) {
+                        for (int i = 0; i < BC_BLOCK && (x + i) < task->width; i++) {
+                            uint8_t* d = dstRow + (j * stride) + (i * 4);
+                            const uint8_t* s = block + (j * 16) + (i * 4);
+                            d[0] = s[0];
+                            d[1] = s[1];
+                            d[2] = s[2];
+                            d[3] = s[3];
+                        }
+                    }
+                }
+            }
+            break;
+        }
+        case 7: {
+            const uint8_t* src = (const uint8_t*)task->src;
+            for (int x, y = task->startY; y < task->endY; y += BC_BLOCK, task->dst += dy) {
+                uint8_t* dstRow = task->dst;
+                for (x = 0; x < task->width; x += BC_BLOCK, src += 16, dstRow += dx) {
+                    uint8_t block[64];
+                    BC7Decoder_decodeBlock(src, block, 16);
+
+                    for (int j = 0; j < BC_BLOCK && (y + j) < task->endY; j++) {
+                        for (int i = 0; i < BC_BLOCK && (x + i) < task->width; i++) {
+                            uint8_t* d = dstRow + (j * stride) + (i * 4);
+                            const uint8_t* s = block + (j * 16) + (i * 4);
+                            d[0] = s[0];
+                            d[1] = s[1];
+                            d[2] = s[2];
+                            d[3] = s[3];
+                        }
+                    }
+                }
+            }
+            break;
+        }
     }
 }
 
-static inline void BCDecoder_decode(const uint8_t* src, uint8_t* dst, int width, int height, int bcN, bool isNoAlphaU, ThreadPool* threadPool) {
+// srcSize/dstSize are the real byte counts behind src/dst. The extent coming down
+// the IPC path is client controlled, so the working extent is shrunk here until
+// every block the workers touch is provably inside both buffers. Without this a
+// wrong extent makes BCDecoder_decodeColor()/decodeChannel() store past dst (or
+// read past src) and kill the process from a worker thread.
+static inline void BCDecoder_decode(const uint8_t* src, uint8_t* dst, int width, int height, int bcN, bool isNoAlphaU,
+                                    size_t srcSize, size_t dstSize, ThreadPool* threadPool) {
+    if (!src || !dst) return;
+    if (width <= 0 || height <= 0) return;
+    if (bcN < 1 || bcN > 7) return;
+    // BCTask stores the extent in 16 bit fields and the loops below walk
+    // stride*BC_BLOCK bytes per block row, so refuse what cannot be represented.
+    if (width > 0xffff || height > 0xffff) return;
+
     const bool isAlpha = (bcN == 1) && !isNoAlphaU;
-    const bool isSigned = (bcN == 4 || bcN == 5) && !isNoAlphaU;
+    // BC6H shares the BC4/BC5 convention: the "no alpha" flag carries the
+    // unsigned variant (UFLOAT) while a cleared flag means signed (SFLOAT).
+    const bool isSigned = ((bcN == 4 || bcN == 5 || bcN == 6)) && !isNoAlphaU;
+    const int blockSize = bcN == 1 ? 8 : 16;
     const int stride = width * 4;
     const int dy = stride * BC_BLOCK;
-    const int skipWidth = BC_ROUNDUP(width) / BC_BLOCK;
-    const int blockSize = bcN == 1 ? 8 : 16;
 
-    int minTasks = height >= 256 ? BC_DECODER_MAX_TASKS : BC_DECODER_MAX_TASKS / 2;
-    int numTasks = threadPool && height >= 128 ? MIN(minTasks, threadPool->numThreads) : 1;
+    int blocksWide = (width + BC_BLOCK - 1) / BC_BLOCK;
+    int blocksHigh = (height + BC_BLOCK - 1) / BC_BLOCK;
+
+    // dst is addressed with the full row pitch, so the footprint only shrinks by
+    // dropping block rows. src shrinks with either dimension.
+    while (blocksHigh > 1) {
+        uint64_t srcNeed = (uint64_t)blocksWide * blocksHigh * blockSize;
+        uint64_t dstNeed = (uint64_t)blocksHigh * dy;
+        if (srcNeed <= srcSize && dstNeed <= dstSize) break;
+        blocksHigh--;
+    }
+
+    while (blocksWide > 1 && (uint64_t)blocksWide * blocksHigh * blockSize > srcSize) blocksWide--;
+
+    int safeWidth = blocksWide * BC_BLOCK;
+    if (safeWidth > width) safeWidth = width;
+
+    int safeHeight = blocksHigh * BC_BLOCK;
+    if (safeHeight > height) safeHeight = height;
+
+    if (safeWidth <= 0 || safeHeight <= 0) return;
+
+    const int skipWidth = blocksWide;
+
+    int minTasks = safeHeight >= 256 ? BC_DECODER_MAX_TASKS : BC_DECODER_MAX_TASKS / 2;
+    int numTasks = threadPool && safeHeight >= 128 ? MIN(minTasks, (int)threadPool->numThreads) : 1;
+    if (numTasks < 1) numTasks = 1;
+
+    // Every task slice must be at least one BC block row, otherwise the slice
+    // boundaries drift and workers would walk off the end of dst.
+    int chunkHeight = BC_ROUNDDOWN(safeHeight / numTasks);
+    while (chunkHeight < BC_BLOCK && numTasks > 1) {
+        numTasks--;
+        chunkHeight = BC_ROUNDDOWN(safeHeight / numTasks);
+    }
+
     BCTask* tasks = calloc(numTasks, sizeof(BCTask));
+    if (!tasks) return;
 
-    int chunkHeight = BC_ROUNDDOWN(height / numTasks);
     for (int i = 0; i < numTasks; i++) {
         BCTask* task = tasks + i;
         task->bcN = bcN;
-        task->width = width;
+        task->width = safeWidth;
+        task->stride = stride;
         task->startY = i * chunkHeight;
-        task->endY = i < numTasks-1 ? task->startY + chunkHeight : height;
+        task->endY = i < numTasks-1 ? task->startY + chunkHeight : safeHeight;
         task->isAlpha = isAlpha;
         task->isSigned = isSigned;
 
-        int skipHeight = BC_ROUNDUP(task->startY) / BC_BLOCK;
-        task->src = src + (skipHeight * skipWidth * blockSize);
-        task->dst = dst + (skipHeight * dy);
+        int skipHeight = task->startY / BC_BLOCK;
+        task->src = src + ((size_t)skipHeight * skipWidth * blockSize);
+        task->dst = dst + ((size_t)skipHeight * dy);
 
         if (numTasks > 1) {
             ThreadPool_run(threadPool, BCDecoder_decodeThread, task);

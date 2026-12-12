@@ -25,10 +25,25 @@ public class GraphicsDriverPicker {
         for (int i = 0; i < apiNames.length; i++) {
             final TaggedSelectionBox taggedSelectionBox = new TaggedSelectionBox(context);
             taggedSelectionBox.setLabel(apiNames[i]);
-            taggedSelectionBox.setItems(GraphicsDrivers.getItems(apiNames[i]));
-            taggedSelectionBox.setSelectedItem(GraphicsDrivers.getName(identifiers[i]));
+            String[] items = GraphicsDrivers.getItems(context, apiNames[i]);
+            String selectedName = GraphicsDrivers.getName(identifiers[i]);
+            boolean available = false;
+            for (String item : items) {
+                if (item.equals(selectedName)) {
+                    available = true;
+                    break;
+                }
+            }
+            if (!available && items.length > 0) {
+                // Stored Turnip config on a non-Adreno device: fall back to
+                // the first valid Vulkan driver and drop the stale config.
+                selectedName = items[0];
+                configs[i] = new KeyValueSet();
+            }
+            taggedSelectionBox.setItems(items);
+            taggedSelectionBox.setSelectedItem(selectedName);
             taggedSelectionBox.setTag(configs[i].toString());
-            taggedSelectionBox.setButtonVisible(hasConfigDialog(identifiers[i]));
+            taggedSelectionBox.setButtonVisible(hasConfigDialog(StringUtils.parseIdentifier(selectedName)));
 
             taggedSelectionBox.setOnItemSelectedListener((item) -> {
                 String graphicsDriver = StringUtils.parseIdentifier(item);

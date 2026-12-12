@@ -30,7 +30,7 @@ public class CreateFolderDialog extends ContentDialog {
         ArrayList<String> items = new ArrayList<>();
         for (Container container : containers) items.add(container.getName());
 
-        sContainer.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, items));
+        sContainer.setAdapter(new ArrayAdapter<>(context, R.layout.spinner_dropdown_item, items));
 
         setOnConfirmCallback(() -> {
             String name = etName.getText().toString().trim();

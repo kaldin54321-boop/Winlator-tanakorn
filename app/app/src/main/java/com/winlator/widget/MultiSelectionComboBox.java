@@ -12,6 +12,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.AppCompatTextView;
 import androidx.appcompat.widget.ListPopupWindow;
+import androidx.core.content.ContextCompat;
 
 import com.winlator.R;
 import com.winlator.core.UnitUtils;
@@ -106,6 +107,11 @@ public class MultiSelectionComboBox extends AppCompatTextView {
             public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
                 CheckedTextView checkedTextView = (CheckedTextView)super.getView(position, convertView, parent);
                 checkedTextView.setChecked(selectedItemSet.contains(items[position]));
+                // Modern checkbox + themed text instead of the stock
+                // simple_list_item_multiple_choice appearance.
+                checkedTextView.setCheckMarkDrawable(
+                    ContextCompat.getDrawable(getContext(), R.drawable.checkbox_button));
+                checkedTextView.setTextColor(com.winlator.ui.theme.AppThemeState.getCurrentOnSurfaceArgb());
                 updateDisplayText();
                 return checkedTextView;
             }
@@ -115,13 +121,24 @@ public class MultiSelectionComboBox extends AppCompatTextView {
         popupWindow.setAdapter(adapter);
         popupWindow.setAnchorView(this);
         popupWindow.setWidth((int)UnitUtils.dpToPx(popupWindowWidth));
+        popupWindow.setBackgroundDrawable(ContextCompat.getDrawable(getContext(), R.drawable.dialog_popup_background));
+        popupWindow.setListSelector(ContextCompat.getDrawable(getContext(), R.drawable.spinner_popup_selector));
+        popupWindow.setHorizontalOffset(0);
+        popupWindow.setVerticalOffset((int)UnitUtils.dpToPx(2));
 
         popupWindow.setOnItemClickListener((parent, view, position, id) -> {
             String item = items[position];
             if (selectedItemSet.contains(item)) {
                 selectedItemSet.remove(item);
             }
-            else selectedItemSet.add(item);
+            else {
+                if (item.startsWith("scale=")) {
+                    for (int i = selectedItemSet.size() - 1; i >= 0; i--) {
+                        if (selectedItemSet.valueAt(i).startsWith("scale=")) selectedItemSet.removeAt(i);
+                    }
+                }
+                selectedItemSet.add(item);
+            }
             adapter.notifyDataSetChanged();
         });
 

@@ -10,6 +10,8 @@
     <string name="containers">Containers</string>
     <string name="input_controls">Input Controls</string>
     <string name="no_items_to_display">No items to display</string>
+    <string name="containers_empty_hint">Tap the + button to create your first container.</string>
+    <string name="more_options">More options</string>
     <string name="new_container">New Container</string>
     <string name="edit_container">Edit Container</string>
     <string name="creating_container">Creating Container...</string>
@@ -23,6 +25,10 @@
     <string name="toggle_fullscreen">Toggle Fullscreen</string>
     <string name="exit">Exit</string>
     <string name="no_control_element_selected">No control element selected</string>
+    <string name="reset_controller">Reset controller</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="no_controller_changes_detected">There\'s no controller changes detected</string>
     <string name="scale">Scale</string>
     <string name="shape">Shape</string>
     <string name="type">Type</string>
@@ -63,6 +69,12 @@
     <string name="value">Value</string>
     <string name="processor_affinity">Processor Affinity</string>
     <string name="processor_affinity_32_bit_apps">Processor Affinity (32-bit apps)</string>
+    <string name="cpu_performance_mode">CPU Performance Mode</string>
+    <string name="cpu_performance_mode_turbo">Turbo</string>
+    <string name="cpu_performance_mode_normal">Normal</string>
+    <string name="cpu_performance_mode_power_saving">Power Saving</string>
+    <string name="cpu_performance_mode_manual">Manual</string>
+    <string name="cpu_performance_mode_note">Turbo pins the wine server, apps and games to every CPU core for maximum performance, at the cost of battery life and heat. Normal caps them at the fastest few cores and skips the prime cores on flagship chips for a balanced load. Power saving limits them to a few of the slowest cores to extend battery life. Manual lets you pick the processor affinity below.</string>
     <string name="cursor_speed">Cursor Speed</string>
     <string name="relative_mouse_movement">Relative Mouse Movement</string>
     <string name="toggle_switch">Toggle Switch</string>
@@ -141,6 +153,8 @@
     <string name="custom_wine_corrupted">Wine package extracted with missing or empty system files and was discarded. Please re-download the build.</string>
     <string name="kron4ek_wine11_unsupported">This release only offers Wine 11.x builds, which crash the bundled Box64 0.4.4 on start. Please choose a Wine 10.x release instead.</string>
     <string name="custom_wine11_boot_warning">Wine %1$s needs a newer Box64 than the bundled 0.4.4 and crashes on start. Use a Wine 10.x build instead.</string>
+    <string name="box64_wine11_auto_upgrade">Wine %1$s needs Box64 %2$s for correct memory alignment; using it instead of %3$s for this session.</string>
+    <string name="wine11_virgl_fallback">Wine 11 needs the VirGL OpenGL renderer on this build (Gladio does not implement glXCreatePbuffer). Using VirGL for this session; select VirGL as the OpenGL driver in the container settings to keep it.</string>
     <string name="box64_wine11_fallback">Box64 %1$s crashes Wine %2$s at startup on this build \u2014 running Box64 %3$s instead so the game can boot.</string>
     <string name="custom_wine_broken_install">Wine %1$s looks corrupted (missing system files). Remove it in Settings and install the build again.</string>
     <string name="removing_wine">Removing Wine...</string>
@@ -227,52 +241,90 @@
         <i><b>CNC DDraw</b></i> is an implementation of DirectDraw for better compatibility with classic games.
     ]]></string>
     <string name="box64_env_var_help__dynarec_safeflags"><![CDATA[
-        Handling of flags on CALL/RET opcodes<br /><br />
-        <b>0</b> : Treats CALL/RET as if it never needed flags (faster, unstable)<br />
-        <b>1</b> : Most RET will need flags, most CALLS will not<br />
-        <b>2</b> : All CALL/RET will need flags (slower)
+        Handling of flags on CALL/RET opcodes and other edge cases.<br /><br /><b>0</b> : Treats CALL/RET as if they never need flags. Fastest, but can break programs that read flags right after a call or return.<br /><b>1</b> : Most RETs still need flags, most CALLs do not. Balanced [Default]<br /><b>2</b> : Every CALL/RET needs flags and all edge cases are handled. Slowest, safest compatibility.
     ]]></string>
-    <string name="box64_env_var_help__dynarec_fastnan">Generation of -NAN like on x86</string>
+    <string name="box64_env_var_help__dynarec_fastnan"><![CDATA[
+        Generation of -NaN like on x86.<br /><br /><b>0</b> : Precisely emulate x86 -NaN (negative quiet NaN) generation and its propagation through operations. Accurate for software that checks NaN sign bits, but slower because special cases must be tested.<br /><b>1</b> : Do not do anything special with -NaN generation. Much faster, and almost all real programs produce identical results; only code that explicitly inspects the sign of a NaN can behave differently. [Default]
+    ]]></string>
     <string name="box64_env_var_help__dynarec_fastround"><![CDATA[
-        Generation of precise x86 rounding<br /><br />
-        <b>0</b> : Generate float/double -> int rounding like on x86<br />
-        <b>1</b> : Don\'t do anything special with edge case Rounding, to go as fast as possible (no INF/NAN/Overflow -> MIN_INT conversion)<br />
-        <b>2</b> : Everything from 1 plus also fast round of double -> float (not taking into account current rounding mode)
+        Generation of precise x86 rounding.<br /><br /><b>0</b> : Generate float/double to int rounding exactly like on x86, and use the current rounding mode for float/double computation. Most accurate, slowest.<br /><b>1</b> : Do not do anything special with edge case rounding, to go as fast as possible (no INF/NAN/overflow to MIN_INT conversion). [Default]<br /><b>2</b> : Precise rounding like mode 0, but with fast int to float/double conversion.
     ]]></string>
-    <string name="box64_env_var_help__dynarec_x87double">Use of Float/Double for x87 emulation</string>
+    <string name="box64_env_var_help__dynarec_x87double"><![CDATA[
+        Use of float/double for x87 emulation.<br /><br /><b>0</b> : Try to use single-precision float for x87 math when the value fits. Faster and uses less memory, but intermediate results lose precision. [Default]<br /><b>1</b> : Only use double precision for x87 emulation. More accurate results, slightly slower.<br /><b>2</b> : Only use double, and also honor the x87 precision-control setting (low-precision mode). Most faithful to real x87 behavior, slowest of the three.
+    ]]></string>
     <string name="box64_env_var_help__dynarec_bigblock"><![CDATA[
-        Dynarec building BigBlock<br /><br />
-        <b>0</b> : Don\'t try to build block as big as possible<br />
-        <b>1</b> : Build Dynarec block as big as possible<br />
-        <b>2</b> : Build Dynarec block bigger (continue when block overlaps, but only for blocks in elf memory)<br />
-        <b>3</b> : Build Dynarec block bigger (continue when block overlaps, for all types of memory)
+        Dynarec building BigBlock.<br /><br /><b>0</b> : Do not try to build block as big as possible, suitable for programs using lots of threads and JIT, like Unity.<br /><b>1</b> : Build Dynarec block as big as possible.<br /><b>2</b> : Build Dynarec block bigger (continue when block overlaps, but only for blocks in elf memory) [Default]<br /><b>3</b> : Build Dynarec block bigger (continue when block overlaps, for all types of memory), best performance for Wine programs.
     ]]></string>
     <string name="box64_env_var_help__dynarec_strongmem"><![CDATA[
-        Simulation of Strong Memory model<br /><br />
-        <b>0</b> : Don\'t try anything special<br />
-        <b>1</b> : Enable some Memory Barrier when writing to memory (on some MOV opcode)<br />
-        <b>2</b> : All 1 plus a Memory Barrier on every write to memory using MOV<br />
-        <b>3</b> : All 2 plus Memory Barrier when reading from memory and on some SSE/SSE2 opcodes
+        Simulation of the strong memory model of x86.<br /><br />ARM has a weak memory model, so without barriers the translated code can reorder memory accesses in ways x86 programs do not expect. Higher values are slower but safer.<br /><b>0</b> : Do not try anything special. Fastest; fine for most games. [Default]<br /><b>1</b> : Enable some memory barriers when writing to memory (limited strong model).<br /><b>2</b> : All of 1, plus memory barriers on SIMD instructions.<br /><b>3</b> : All of 2, plus memory barriers when reading from memory and on some SSE/SSE2 opcodes.
     ]]></string>
     <string name="box64_env_var_help__dynarec_weakbarrier"><![CDATA[
-        Tweak the memory barriers to reduce the performance impact by strongmem<br /><br />
-        <b>0</b> : Use regular safe barrier<br />
-        <b>1</b> : Use weak barriers to have more performance boost<br />
-        <b>2</b> : All in 1, plus disabled the last write barriers
+        Tweak the memory barriers to reduce the performance impact of strongmem.<br /><br /><b>0</b> : Use regular safe barrier.<br /><b>1</b> : Use weak barriers to have more performance boost [Default]<br /><b>2</b> : All in 1, plus disabled the last write barriers.
     ]]></string>
-    <string name="box64_env_var_help__dynarec_forward">Defines the max allowed forward value when building Block</string>
-    <string name="box64_env_var_help__dynarec_callret">Optimization of CALL/RET opcodes</string>
-    <string name="box64_env_var_help__dynarec_wait">Defines whether or not Dynarec will wait for the FillBlock to be ready</string>
-    <string name="box64_env_var_help__dynarec_nativeflags">The generated code will use native flags, if possible</string>
+    <string name="box64_env_var_help__dynarec_forward"><![CDATA[
+        Maximum forward gap allowed when building a block.<br /><br />When a block ends, Dynarec can extend it across a short gap to reach the next forward jump target instead of exiting early.<br /><b>0</b> : No forward extension; the block stops at its natural end.<br /><b>128</b> : Allow up to 128 bytes of gap. [Default]<br /><b>256 / 512 / 1024</b> : Allow up to that many bytes of gap. Bigger blocks mean fewer exits and better performance, but longer compile times and more memory use. Invalid values fall back to 128.
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_callret"><![CDATA[
+        Optimization of CALL/RET opcodes.<br /><br /><b>0</b> : Do not optimize CALL/RET; calls and returns go through the jump table. Safest path, slightly slower in call-heavy code.<br /><b>1</b> : Optimize CALL/RET by skipping the jump table when the target block is already known. Faster execution, especially in functions with many calls. [Default]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_wait"><![CDATA[
+        Whether Dynarec waits for a block being built on another thread.<br /><br /><b>0</b> : Do not wait; use the interpreter until the block is ready. Can speed up massive multithread or JIT-heavy programs (like Unity), at the cost of duplicate compilation work.<br /><b>1</b> : Wait for the FillBlock to be ready, then run only compiled code. [Default]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_nativeflags"><![CDATA[
+        Use of native (host ARM) flags in generated code.<br /><br /><b>0</b> : Do not use native flags; x86 flags are always computed explicitly, exactly like real hardware. Safest for flag-sensitive code, slower.<br /><b>1</b> : Use native flags when possible, translating to x86 flags only when an instruction actually reads them. Faster, with identical results for almost all programs. [Default]
+    ]]></string>
+    <string name="box64_env_var_help__avx"><![CDATA[
+        Expose AVX extensions to the guest CPUID and cpuinfo.<br /><br /><b>0</b> : Do not expose AVX. Programs fall back to SSE code paths, and some modern games may refuse to start.<br /><b>1</b> : Expose AVX, BMI1, F16C and VAES. Enables the first wave of AVX optimizations in many engines.<br /><b>2</b> : All of 1, plus AVX2, BMI2, FMA, ADX, VPCLMULQDQ and RDRAND. Full AVX2 feature set, fully implemented in Dynarec on ARM64 (default there). If a game crashes with 2, fall back to 1 or 0 to isolate the cause.
+    ]]></string>
+    <string name="box64_env_var_help__maxcpu"><![CDATA[
+        Maximum number of CPU cores exposed to the guest program.<br /><br /><b>0</b> : Report the device\'s actual number of CPU cores. [Default]<br /><b>4 / 8 / 16 / 32 / 64</b> : Report exactly that many cores, regardless of the real hardware. Games size their thread pools from this value: a lower number can reduce contention on big.LITTLE phones, while a higher number can unlock more parallelism in well-scaled engines. Reporting more cores than exist can also cause oversubscription and stutter, so match it to your device.
+    ]]></string>
+    <string name="box64_env_var_help__unityplayer"><![CDATA[
+        Detect UnityPlayer and apply conservative settings.<br /><br /><b>0</b> : Does nothing; no UnityPlayer detection.<br /><b>1</b> : Detect UnityPlayer (Windows or Linux) and apply BOX64_UNITY=1 when detected: special Windows detection code and the strong memory model, which keeps Unity games stable. [Default]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_aligned_atomics"><![CDATA[
+        Generate aligned atomics only (ARM64 only).<br /><br /><b>0</b> : Generate handling code for unaligned atomics too, so LOCK-prefixed instructions work on any address. Safe for every program. [Default]<br /><b>1</b> : Generate aligned atomics only. The translated code is faster and smaller, but a LOCK operation on an unaligned data address will crash with SIGBUS instead of being emulated. Enable only for atomic-heavy games known to keep their data aligned.
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_df"><![CDATA[
+        Enable or disable the use of deferred flags.<br /><br />With deferred flags, the generated code does not compute x86 flags immediately; it records how to compute them and only materializes them if a later instruction actually reads them.<br /><b>0</b> : Disable deferred flags; flags are computed eagerly by every instruction that sets them. Most compatible, slower.<br /><b>1</b> : Enable deferred flags. Faster generated code, identical results for almost all programs. [Default]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_dirty"><![CDATA[
+        Allow continuing to run a block that is unprotected and potentially dirty (its page contains both code and data being written).<br /><br /><b>0</b> : Do not allow it; the block stops and is re-tested when its page is written. Safest with self-modifying code and packers. [Default]<br /><b>1</b> : Allow continuing to run a block that writes data into the same page as its own code. Loading times can improve noticeably in some games, but unexpected crashes are possible.<br /><b>2</b> : Like 1, plus pages detected as hot (executed and written at the same time) are flagged NEVERCLEAN: they stay unprotected and their blocks are always re-tested. Fastest, but some self-modifying cases may be missed. Note: this dialog\'s switch only selects between 0 and 1.
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_pause"><![CDATA[
+        Emulation of the x86 PAUSE instruction, which spinlocks use while waiting for other threads. Can help the performance of spinlocks.<br /><br /><b>0</b> : Ignore the PAUSE instruction. The spinning thread reacts fastest but burns full CPU. [Default]<br /><b>1</b> : Emulate PAUSE with the ARM YIELD hint. Almost free, and politer to the scheduler.<br /><b>2</b> : Emulate PAUSE with WFI (wait for interrupt). Much lower power draw while spinning, may add a little latency.<br /><b>3</b> : Emulate PAUSE with SEVL+WFE. Similar power saving to WFI, with an event signal first.
+    ]]></string>
+    <string name="box64_env_var_help__mmap32"><![CDATA[
+        Force 32-bit compatible memory mappings.<br /><br /><b>0</b> : Do not force 32-bit memory mappings; allocations may land anywhere in the 64-bit address space.<br /><b>1</b> : Force mmap allocations into the low 4GB space so 64-bit programs running 32-bit code (like Wine WOW64) can safely use 32-bit pointers. Can also improve performance for WOW64 titles. [Default]
+    ]]></string>
+    <string name="box64_env_var_no_help">No help is available for this option yet.</string>
     <string name="columns">Columns</string>
     <string name="directinput_mapper_type">DirectInput Mapper Type</string>
     <string name="desktop">Desktop</string>
     <string name="theme">Theme</string>
+    <string name="drawer_library">Library</string>
+    <string name="drawer_tools">Tools</string>
+    <string name="drawer_system">System</string>
+    <string name="drawer_tagline">Windows on Android</string>
+    <string name="theme_presets">Theme presets</string>
+    <string name="theme_accent_color">Accent color</string>
+    <string name="theme_custom_accent">Custom accent</string>
+    <string name="theme_custom_hint">Swipe through the palette or fine-tune the hue below.</string>
+    <string name="theme_preview">Preview</string>
+    <string name="theme_preview_subtitle">A quick look at your new theme</string>
+    <string name="theme_reset">Reset to default</string>
+    <string name="theme_applies_live">Changes apply instantly</string>
+    <string name="theme_mode">Theme Mode</string>
+    <string name="theme_wizard_note">You can fine-tune or reset this later from Theme in the main menu.</string>
     <string name="background">Background</string>
     <string name="max_device_memory">Max Device Memory</string>
     <string name="frame_rate">Frame Rate</string>
     <string name="configuration">Configuration</string>
     <string name="browse">Browse</string>
+    <string name="fetch">Fetch</string>
+    <string name="searching_game_info_online">Searching game info online…</string>
+    <string name="game_info_not_found_online">No game information found online</string>
+    <string name="game_info_found_online">Game info found: %1$s</string>
     <string name="magnifier">Magnifier</string>
     <string name="bring_to_front">Bring to Front</string>
     <string name="options">Options</string>
@@ -321,6 +373,11 @@
     <string name="volume">Volume</string>
     <string name="average_latency">Average Latency</string>
     <string name="performance_mode">Performance Mode</string>
+    <string name="sound_output">Sound Output</string>
+    <string name="sound_output_stereo">Stereo</string>
+    <string name="sound_output_mono">Mono</string>
+    <string name="sound_output_left">Left</string>
+    <string name="sound_output_right">Right</string>
     <string name="audio">Audio</string>
     <string name="opengl_version">OpenGL Version</string>
     <string name="disable_vertex_array_bgra">Disable vertex array BGRA</string>
@@ -352,6 +409,10 @@
     <string name="enable_toon_shader">Enable Toon Shader</string>
     <string name="toon_intensity">Toon Intensity</string>
     <string name="enable_frame_pacing">Enable Frame Pacing</string>
+    <string name="native_rendering">Native Rendering</string>
+    <string name="native_rendering_note">Presents the game frame straight to the display through SurfaceControl and skips the GL compositor pass. FXAA/CRT/HDR/Toon, color adjustment and Frame Generation are bypassed while it is on, and only the main game window is shown. Requires Android 10+. With the Vortek driver the frame path is zero-copy; other drivers still copy guest frames but skip GL composition.</string>
+    <string name="native_rendering_enabled">Native Rendering enabled</string>
+    <string name="native_rendering_disabled">Native Rendering disabled</string>
     <string name="launching_game">Launching game...</string>
     <string name="launching_game_name">Launching %1$s. Please wait</string>
     <string name="launching_container_desktop">Launching Container Desktop. Please wait</string>
@@ -433,10 +494,14 @@
     <string name="wizard_welcome_message">Welcome to Winlator@Frost! The most famous and advanced Winlator official mod with its exciting features awaiting for you to try it out! Let\'s get you started with a quick setup</string>
     <string name="wizard_permissions_title">Permissions</string>
     <string name="wizard_permissions_message">Winlator@Frost needs file access to install the system files (rootfs). The main Files access permission is required. The All Files access permission is optional and only used to manage files more easily.</string>
+    <string name="wizard_theme_title">Theme</string>
+    <string name="wizard_theme_message">Choose a look for Winlator@Frost. Pick a preset or an accent color - you can fine-tune it later from Theme in the main menu.</string>
     <string name="wizard_files_access">Files access (required)</string>
     <string name="wizard_files_access_description">Allows the app to install the system files (rootfs).</string>
     <string name="wizard_all_files_access">All Files access (optional)</string>
     <string name="wizard_all_files_access_description">Allows the app to manage files anywhere on the device.</string>
+    <string name="wizard_notifications_access">Notifications (recommended)</string>
+    <string name="wizard_notifications_access_description">Allows notifications for new Social Hub news, videos and forum posts.</string>
     <string name="wizard_grant">Grant</string>
     <string name="wizard_granted">Granted</string>
     <string name="wizard_not_granted">Not granted</string>
@@ -446,8 +511,8 @@
     <string name="wizard_rootfs_installed">System files are installed.</string>
     <string name="wizard_tap_to_retry">Tap to retry.</string>
     <string name="wizard_need_files_permission">Please grant Files Access permission!</string>
-    <string name="wizard_box64_title">Box64 &amp; Wine Setup</string>
-    <string name="wizard_box64_message">Choose the Box64 preset, manage the Box64 RC files and manage Wine versions. These are the same options found in Settings and the main menu and can be changed later.</string>
+    <string name="wizard_box64_title">Box64 Setup</string>
+    <string name="wizard_box64_message">Choose the Box64 preset and manage the Box64 RC files. These are the same options found in Settings and the main menu and can be changed later.</string>
     <string name="wizard_container_title">Container Creation</string>
     <string name="wizard_container_message">Create your first container. This is the same setup as New Container and can be changed later. You may also proceed without creating one.</string>
     <string name="wizard_input_controls_title">Input Controls Setup</string>
@@ -503,7 +568,6 @@
     <string name="add_icons_from_storage">Add Icons From Storage</string>
     <string name="tap_icon_to_remove_hint">Tap an icon to remove it. Long lists scroll horizontally.</string>
     <string name="no_icons_in_pack">No icons in this pack yet. Use the button above to import images from device storage.</string>
-    <string name="component_source">Component Source</string>
     <string name="add_to_home_screen">Add to Home Screen</string>
     <string name="export_to_frontend">Export to Front-End</string>
     <string name="shortcut_added_to_home_screen">Shortcut added to Home Screen. Confirm it on your launcher if prompted.</string>
@@ -511,20 +575,20 @@
     <string name="frontend_shortcut_exported">Frontend shortcut exported to</string>
     <string name="unable_to_export_shortcut">Unable to export shortcut</string>
     <string name="about_creator">Creator Information</string>
-    <string name="about_creator_line1">Winlator are originated made in Brazil by &lt;a href="https://github.com/brunodev85"&gt;Brunodev85&lt;/a&gt;</string>
-    <string name="about_creator_line2">Modified from Winlator source code as Frost in Thailand by Thanakorn Phetsuan</string>
+    <string name="about_creator_line1">Winlator was originally created in Brazil by &lt;a href="https://github.com/brunodev85"&gt;Brunodev85&lt;/a&gt;</string>
+    <string name="about_creator_line2">Modified from the Winlator source code as Frost in Thailand by Thanakorn Phetsuan</string>
     <string name="about_social_links">Social Links</string>
     <string name="about_visit">Click Here</string>
     <string name="about_donate">Support the Frost Project</string>
     <string name="about_donate_link">Donate Me</string>
-    <string name="about_support_description">Support the frost project by donating some money to keep the project stay longer as possible💪, don\'t worry the Winlator@Frost will stay free forever</string>
+    <string name="about_support_description">Support the Frost project by donating some money to help the project last as long as possible 💪 — don\'t worry, Winlator@Frost will stay free forever.</string>
     <string name="about_main_website">Main Website</string>
     <string name="about_youtube">YouTube</string>
     <string name="about_discord">Discord Server</string>
     <string name="about_paypal">PayPal</string>
     <string name="about_kofi">Ko-Fi</string>
     <string name="about_buymeacoffee">Buy me a coffee</string>
-    <string name="about_credits_special_thanks">Special thanks to my digital AI, &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; and &lt;a href="https://gemini.google.com"&gt;Gemini 3.8 Flash&lt;/a&gt; for helping me implementing many of useful stuffs inside this winlator mod</string>
+    <string name="about_credits_special_thanks">Special thanks to my digital AIs, &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; and &lt;a href="https://gemini.google.com"&gt;Gemini 3.8 Flash&lt;/a&gt;, for helping me implement many useful features in this Winlator mod</string>
     <string name="about_credits_glibc">GLIBC Patches by</string>
     <string name="about_credits_dgvoodoo">dgVoodoo</string>
     <string name="about_credits_vegas">Vegas by</string>
@@ -535,6 +599,9 @@
     <string name="about_credits_dxvk">DXVK</string>
     <string name="about_credits_vkd3d">VKD3D</string>
     <string name="about_credits_cnc_ddraw">CNC DDraw</string>
+    <string name="about_credits_wrapper_mali">Wrapper Mali by leegao</string>
+    <string name="about_credits_wrapper_mali_vortek">for improving the Vortek driver</string>
+    <string name="about_credits_panvk_g57">PanVK driver for Mali-G57 by FristOneRR</string>
     <string name="device">Device</string>
     <string name="device_os">Operating System</string>
     <string name="device_os_version">Android Version</string>
@@ -609,8 +676,9 @@
     <string name="use_device_timezone">Use device timezone</string>
     <string name="env_var_managed_by_config">This variable is managed by its configuration dialog and cannot be added manually</string>
     <string name="fgs_notification_channel_desc">Keeps Winlator@Frost running in the background so a wine session is not interrupted by Android\'s background process management.</string>
-    <string name="fgs_notification_content_container_background">A container session is running in the background</string>
-    <string name="fgs_notification_content_container_foreground">There is a container session running</string>
+    <string name="fgs_notification_channel_name">Winlator@Frost Foreground Service</string>
+    <string name="fgs_notification_content_container_background">Winlator@Frost is running in the background, do not kill or swipe this notification</string>
+    <string name="fgs_notification_content_container_foreground">Winlator@Frost is running, do not kill or swipe this notification</string>
     <string name="fgs_notification_content_else">Winlator@Frost is running in the background</string>
     <string name="save_mem_on_run_from_steam">Save memory on run from Steam</string>
     <string name="present_mode">Present Mode</string>
@@ -640,6 +708,10 @@
     <string name="unregister">Unregister</string>
     <string name="transfer_complete">Transfer complete</string>
     <string name="transfer_failed">Transfer failed</string>
+    <string name="import_save_success">Save imported successfully</string>
+    <string name="import_failed">Failed to import save</string>
+    <string name="export_complete">Save exported</string>
+    <string name="export_failed">Failed to export save</string>
     <string name="name_required">Name is required</string>
     <string name="no_items_to_display_saves">Register a save file directory from one of your containers to get started!</string>
 
@@ -898,6 +970,57 @@
     <string name="amazon_login_failed">Amazon login failed, please try again</string>
     <string name="amazon_installed_v">Installed: v%1$s…</string>
     <string name="amazon_update_available">Update available!\nInstalled: v%1$s…  →  Latest: v%2$s…</string>
+    <!-- Game Stores: Xbox -->
+    <string name="xbox_title">Xbox</string>
+    <string name="xbox_signin_sub">Sign in with your Microsoft account to download the PC games you own or have through PC Game Pass.</string>
+    <string name="xbox_experimental">Experimental. Use an account you can afford to lose.</string>
+    <string name="xbox_backend_missing">The Xbox backend is missing from this build.</string>
+    <string name="xbox_login_btn">Sign in with Microsoft</string>
+    <string name="xbox_close">Close</string>
+    <string name="xbox_refresh">Refresh</string>
+    <string name="xbox_view_library">View Game Library</string>
+    <string name="xbox_installed_count">%1$d installed</string>
+    <string name="xbox_sign_out_title">Sign out of Xbox?</string>
+    <string name="xbox_sign_out_message">Your saved Microsoft account will be removed. Installed games stay installed.</string>
+    <string name="xbox_signed_out">Signed out of Xbox. Installed games stay installed.</string>
+    <string name="xbox_login_preparing">Preparing Microsoft sign-in…</string>
+    <string name="xbox_login_webview_update">Xbox sign-in requires Android 9 or newer and a current Android System WebView.</string>
+    <string name="xbox_login_completing">Completing Microsoft sign-in…</string>
+    <string name="xbox_login_failed">Microsoft sign-in did not complete. Close this window and try again.</string>
+    <string name="xbox_login_title">Microsoft sign-in</string>
+    <string name="xbox_login_required">Sign in to Xbox first.</string>
+    <string name="xbox_search_hint">Search your Xbox library or the Microsoft Store…</string>
+    <string name="xbox_search_store">Search Store</string>
+    <string name="xbox_library_button">Library</string>
+    <string name="xbox_search_no_results">No PC games match that search.</string>
+    <string name="xbox_search_count">%1$d PC games found</string>
+    <string name="xbox_search_failed">Search failed: %1$s</string>
+    <string name="xbox_loading_library">Syncing your Xbox library…</string>
+    <string name="xbox_library_count">%1$d PC games in your library</string>
+    <string name="xbox_library_failed">Library could not be loaded: %1$s</string>
+    <string name="xbox_library_empty">No PC games found yet. The library lists the PC games your account owns or has through PC Game Pass.</string>
+    <string name="xbox_owned">Owned</string>
+    <string name="xbox_game_pass">PC Game Pass</string>
+    <string name="xbox_installed">Installed</string>
+    <string name="xbox_not_in_library">Not in your library</string>
+    <string name="xbox_open_game">Tap to open</string>
+    <string name="xbox_download_progress">Downloading… %1$d%% · %2$s / %3$s %4$s</string>
+    <string name="xbox_install_complete">Install complete. Add the game to your shortcuts to play it.</string>
+    <string name="xbox_download_failed">Download failed: %1$s</string>
+    <string name="xbox_update_verify">Update / verify</string>
+    <string name="xbox_view_in_store">View in Microsoft Store</string>
+    <string name="xbox_how_it_runs">The PC version is downloaded with your own license and runs in a Wine container you pick when adding it to shortcuts. Each launch checks the license with Microsoft, so play online the first time. If the game asks for VCRUNTIME140.dll, install the Microsoft Visual C++ Redistributable in the container.</string>
+    <string name="xbox_product_id">ID: %1$s</string>
+    <string name="xbox_installed_version">Installed · %1$s%2$s</string>
+    <string name="xbox_in_pc_game_pass">Included with PC Game Pass</string>
+    <string name="xbox_checking_package">Checking the PC package…</string>
+    <string name="xbox_package_choice">Choose the PC package</string>
+    <string name="xbox_pc_only">PC version unavailable</string>
+    <string name="xbox_uninstall_title">Uninstall %1$s?</string>
+    <string name="xbox_uninstall_message">The game\'s files are deleted. Shortcuts that point to it stop working until you install it again.</string>
+    <string name="xbox_launch_failed">Xbox launch failed: %1$s</string>
+    <string name="xbox_shortcut_missing_id">This Xbox shortcut has no product id; add the game again from the Xbox store.</string>
+    <string name="xbox_preparing_game">Preparing the Xbox game…</string>
     <!-- Game Stores: Steam -->
     <string name="steam_signin_title">Sign in to your account</string>
     <string name="steam_username">Username</string>
@@ -1003,6 +1126,7 @@
     <string name="stores_desc_gog">Sign in to access your GOG library, installers and build manifests.</string>
     <string name="stores_desc_epic">Sign in to sync your Epic library and download Windows manifests.</string>
     <string name="stores_desc_amazon">Sign in to access Prime Gaming entitlements and download via manifest.</string>
+    <string name="stores_desc_xbox">Sign in with Microsoft to download the PC games you own or have through PC Game Pass.</string>
     <string name="stores_status_in">Status: signed in</string>
     <string name="stores_status_out">Status: not signed in</string>
     <string name="stores_open_library">Open Library</string>
@@ -1011,6 +1135,47 @@
     <string name="socialhub_tab_news">News Feed</string>
     <string name="socialhub_tab_videos">Official Videos</string>
     <string name="socialhub_tab_forums">Forums</string>
+    <string name="socialhub_tab_game_configs">Game Configs</string>
+    <string name="community_config_share">Share Game Configuration</string>
+    <string name="community_config_upload">Upload</string>
+    <string name="community_config_game_name">Game name</string>
+    <string name="community_config_title">Configuration title</string>
+    <string name="community_config_author_optional">Author name (optional)</string>
+    <string name="community_config_notes_optional">Notes for other users (optional)</string>
+    <string name="community_config_upload_warning">The package includes your selected graphics, Direct3D, audio, Windows component and Box64 settings. Custom component files, your custom Box64 preset and selected box64rc profile are also uploaded. Local paths and unrelated shortcut settings are not shared.</string>
+    <string name="community_config_uploading">Building and uploading the game configuration…</string>
+    <string name="community_config_upload_success">The game configuration is now available to the community.</string>
+    <string name="community_config_upload_failed">Upload failed: %1$s</string>
+    <string name="community_config_loading">Loading community configurations…</string>
+    <string name="community_config_no_items">No community game configurations found.</string>
+    <string name="community_config_search_hint">Search by game or EXE name</string>
+    <string name="community_config_download_apply">Download and Apply</string>
+    <string name="community_config_downloading">Downloading the configuration and components…</string>
+    <string name="community_config_installing">Installing configuration components…</string>
+    <string name="community_config_finding_game">Looking for the game EXE and shortcuts…</string>
+    <string name="community_config_import_warning">Community components are supplied by other users and are not verified. Download and install this configuration only if you trust the uploader.</string>
+    <string name="community_config_applied">Configuration applied to %1$s. Installed %2$d new component(s).</string>
+    <string name="community_config_exe_missing">%1$s was not found. No shortcut or shortcut configuration was changed. The %2$d downloaded component(s), Box64 preset and box64rc data were kept.</string>
+    <string name="community_config_select_shortcut">Select the shortcut to configure</string>
+    <string name="community_config_select_exe">Select the matching game EXE</string>
+    <string name="community_config_select_container">Select the shortcut container</string>
+    <string name="community_config_by_author">by %1$s</string>
+    <string name="community_config_unknown_author">Community user</string>
+    <string name="community_config_downloads">%1$d downloads</string>
+    <string name="community_config_package_size">Package: %1$s</string>
+    <string name="community_config_delete_upload">Delete upload</string>
+    <string name="community_config_delete_confirm">Permanently remove this configuration from the Community Game Configurations?</string>
+    <string name="community_config_deleting">Removing community configuration…</string>
+    <string name="community_config_deleted">Community configuration removed.</string>
+    <string name="community_config_delete_failed">Could not remove configuration: %1$s</string>
+    <string name="community_config_your_upload">Your upload</string>
+    <string name="community_config_exe_label">Game EXE: %1$s</string>
+    <string name="community_config_components_label">Components: %1$d</string>
+    <string name="community_config_settings_label">Graphics: %1$s\nDirect3D: %2$s</string>
+    <string name="community_config_no_container">No container is available for the game shortcut. Downloaded components were kept.</string>
+    <string name="community_config_failed">Import failed: %1$s</string>
+    <string name="community_config_required_fields">Game name and configuration title are required.</string>
+    <string name="community_config_offline">Connect to the Internet to download community configurations.</string>
     <string name="socialhub_refresh">Refresh</string>
     <string name="socialhub_read_more">Read More</string>
     <string name="socialhub_back">Back</string>
@@ -1078,4 +1243,112 @@
         <item quantity="one">%1$d reply</item>
         <item quantity="other">%1$d replies</item>
     </plurals>
+    <string name="panvk_driver_hint">The bundled Mesa PanVK 26.3 (upstream Mesa with kbase) is offered for Mali GPUs the FristOneRR package does not cover, including the newer CSF models. Mali GPUs listed by FristOneRR (e.g. Mali-G57) use the bundled FristOneRR 3.7 package. Termux-built packages such as 2.0-rc1 need libz.so.1/libzstd.so.1 and cannot load in this app.</string>
+    <string name="panvk_driver_unloadable">PanVK driver %1$s cannot load on this build (missing: %2$s). Select a different PanVK driver. Starting without PanVK.</string>
+    <string name="panvk_driver_auto_switched">PanVK driver %1$s cannot load (missing: %2$s). Using %3$s instead.</string>
+    <string name="panvk_driver_library_missing">PanVK driver %1$s has no Vulkan library; reinstall a complete driver package.</string>
+    <string name="panvk_driver_none">No loadable PanVK driver is installed. Reinstall the app or import a PanVK driver package.</string>
+    <string name="panvk_driver_status_unloadable">Cannot load this driver: missing %1$s</string>
+    <string name="panvk_fristonerr_wrapper">FristOneRR wrapper</string>
+    <string name="panvk_fristonerr_wrapper_hint">Loads the selected PanVK driver through the FristOneRR Mesa wrapper (BC to ASTC, DXVK 1.x feature fakes) instead of Vortek’s built-in PanVK handling.</string>
+    <string name="panvk_heap_mb">GPU Heap (PANVK_HEAP_MB)</string>
+    <string name="panvk_tiler_heap_mb">Tiler Heap (PANVK_TILER_HEAP_MB)</string>
+    <string name="panvk_poly_heap_mb">Polygon Heap (PANVK_POLY_HEAP_MB)</string>
+    <string name="panvk_auto_default">Auto (driver default)</string>
+    <string name="panvk_stencil_late">Stencil Late (fixes black triangles; may darken or slow rendering)</string>
+    <string name="panvk_trace">Driver Trace (prints PanVK debug output)</string>
+    <string name="panvk_atom_stride">Exynos Atom Stride (PANVK_ATOM_STRIDE=56)</string>
+    <string name="panvk_atom_stride_hint">Required on Samsung devices with Exynos 2100/1380 (Mali-G78/G68) to fix black screens. Leave off for other GPUs.</string>
+    <string name="pandxvk_force_transcode">Force BC→ASTC transcode (PANDXVK_FORCE_TRANSCODE=1)</string>
+    <string name="pandxvk_force_transcode_hint">Enable when the Vulkan wrapper reports BC texture support but textures are wrong or black on Mali. Leave off otherwise.</string>
+    <string name="ram_booster">RAM Booster (LMK Trigger)</string>
+    <string name="enable_ram_booster">Enable RAM Booster</string>
+    <string name="enable_ram_booster_toast">Show RAM Booster notifications</string>
+    <string name="booster_profile">Profile</string>
+    <string name="booster_manual_tuning">Manual tuning</string>
+    <string name="crisis_threshold">Crisis threshold</string>
+    <string name="pre_crisis_level">Pre-crisis threshold</string>
+    <string name="crisis_intensity">Crisis intensity</string>
+    <string name="pre_crisis_intensity">Pre-crisis intensity</string>
+    <string name="ram_booster_note">Creates short memory pressure so Android reclaims background apps before the system runs out of RAM.</string>
+    <string name="ram_limiter">RAM Limiter</string>
+    <string name="enable_ram_limiter">Enable RAM Limiter</string>
+    <string name="ram_limiter_limit">Guest memory limit</string>
+    <string name="ram_limiter_device_ram">Device physical RAM: %1$d MB (swap excluded)</string>
+    <string name="ram_limiter_note">Limits the combined memory of Wine/box64 processes only. Checked every second; if the limit is exceeded twice in a row the game is closed safely. Limits below 1024 MB may close Wine while it starts.</string>
+    <string name="ram_limiter_exceeded">RAM limit exceeded (%1$d MB / %2$d MB). Closing the game.</string>
+    <string name="ram_booster_profile_smart_auto">Smart Auto</string>
+    <string name="ram_booster_profile_low">Low</string>
+    <string name="ram_booster_profile_medium">Medium</string>
+    <string name="ram_booster_profile_high">High</string>
+    <string name="ram_booster_profile_aggressive">Aggressive</string>
+    <string name="ram_booster_profile_max">Max</string>
+    <string name="ram_booster_profile_manual">Manual</string>
+    <string name="ram_booster_help_content" formatted="false"><![CDATA[
+        <b>RAM Booster (LMK Trigger)</b><br/><br/>
+        Creates short memory pressure so Android reclaims background apps before RAM runs out.<br/><br/>
+        &#8226; <b>Crisis threshold:</b> usage that triggers a strong boost.<br/>
+        &#8226; <b>Pre-crisis threshold:</b> lighter trim before the crisis level.<br/>
+        &#8226; <b>Intensity:</b> how much pressure is created; higher frees more background RAM but may cause brief lag.<br/>
+        &#8226; <b>Smart Auto:</b> adapts to the device and avoids boosting when the game itself owns the memory.<br/>
+        &#8226; <b>Safety floor:</b> stops pressure when free RAM is too low.<br/><br/>
+        <b>Warning:</b> a crisis threshold above 95% or intensity above 50% may act too late or destabilize the system.
+    ]]></string>
+    <string name="ram_booster_manual_pulse">RAM Booster: manual pulse (%1$.0f%% intensity)</string>
+    <string name="ram_booster_boosting">RAM Booster: boosting...</string>
+    <string name="ram_booster_freed">RAM Booster: +%1$d MB</string>
+    <string name="ram_booster_saturated">RAM Booster: max reached (saturated)</string>
+    <string name="vortek_driver">Vortek driver</string>
+    <string name="contents_manager">Contents Manager</string>
+    <string name="import_component">Import Component</string>
+    <string name="download_and_install">Download &amp; Install</string>
+    <string name="select_component_type">Select Component Type</string>
+    <string name="repository">Repository</string>
+    <string name="gpu_drivers">GPU Drivers</string>
+    <string name="unable_to_import_component">Unable to import component</string>
+    <string name="component_installed">Component installed</string>
+    <string name="no_components_installed">No components installed</string>
+    <string name="music_and_radio">Music &amp; Radio</string>
+    <string name="music_player">Music Player</string>
+    <string name="music">Music</string>
+    <string name="radio">Radio</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="repeat">Repeat</string>
+    <string name="repeat_off">Repeat Off</string>
+    <string name="repeat_all">Repeat All</string>
+    <string name="repeat_one">Repeat One</string>
+    <string name="playlist">Playlist</string>
+    <string name="import_music_files">Import Files</string>
+    <string name="import_music_folder">Import Folder</string>
+    <string name="remove_all_music">Remove All Music</string>
+    <string name="no_music_imported">No music imported</string>
+    <string name="music_library_summary">%1$d tracks imported</string>
+    <string name="importing_music">Importing music...</string>
+    <string name="music_import_complete">Imported %1$d tracks</string>
+    <string name="no_music_files_found">No supported music files found</string>
+    <string name="unable_to_import_music">Unable to import music</string>
+    <string name="music_playback_error">Unable to play this music file</string>
+    <string name="radio_country">Radio country</string>
+    <string name="custom_radio_stations">Custom stations</string>
+    <string name="built_in_radio">Built-in stations</string>
+    <string name="built_in_stations_country">Built-in stations (%1$s)</string>
+    <string name="add_radio_station">Add Radio Station</string>
+    <string name="radio_station_name">Station name</string>
+    <string name="radio_station_url">Stream URL</string>
+    <string name="invalid_radio_url">Enter a valid http:// or https:// stream URL</string>
+    <string name="no_radio_stations">No radio stations. Add custom stream URLs in Settings.</string>
+    <string name="loading_radio_stations">Loading radio stations...</string>
+    <string name="unable_to_load_radio_stations">Unable to load radio stations</string>
+    <string name="radio_playback_error">Unable to play this radio station</string>
+    <string name="remove_all_music_confirm">Do you want to remove all imported music?</string>
+    <string name="open_music_player">Open Music Player</string>
+    <string name="minimize">Minimize</string>
+    <string name="now_playing">Now playing: %1$s</string>
+    <string name="radio_stations">Radio Stations</string>
+    <string name="select_radio_station">Select a radio station</string>
+    <string name="music_player_hidden">The music player has been hidden from the screen. To show it, please go to the xserver menu and open the music player again.</string>
 </resources>

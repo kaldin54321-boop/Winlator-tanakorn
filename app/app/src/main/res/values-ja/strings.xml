@@ -23,6 +23,10 @@
     <string name="toggle_fullscreen">全画面切替</string>
     <string name="exit">終了</string>
     <string name="no_control_element_selected">コントロール要素が選択されていません</string>
+    <string name="no_controller_changes_detected">コントローラーの変更は検出されませんでした</string>
+    <string name="undo">元に戻す</string>
+    <string name="redo">やり直し</string>
+    <string name="reset_controller">コントローラーをリセット</string>
     <string name="scale">スケール</string>
     <string name="shape">形状</string>
     <string name="type">タイプ</string>
@@ -226,43 +230,62 @@
         <i><b>CNC DDraw</b></i> はレトロゲームの互換性のための DirectDraw 実装です。
     ]]></string>
     <string name="box64_env_var_help__dynarec_safeflags"><![CDATA[
-        CALL/RET オペコードのフラグ処理<br /><br />
-        <b>0</b> : フラグを必要としないものとして処理 (高速、不安定)<br />
-        <b>1</b> : ほとんどの RET はフラグを必要とし、ほとんどの CALL は不要<br />
-        <b>2</b> : すべての CALL/RET でフラグを必要とする (低速)
+        CALL/RET オブコードやその他のエッジケースでのフラグの扱い。<br /><br /><b>0</b> : CALL/RET はフラグを一切必要としないものとして扱います。最速ですが、call/return 直後にフラグを読むプログラムを壊すことがあります。<br /><b>1</b> : RET のほとんどはやはりフラグを必要とし、CALL のほとんどは必要ありません。バランスの取れたデフォルト。<br /><b>2</b> : すべての CALL/RET がフラグを必要とし、すべてのエッジケースを処理します。最も遅く、最も安全な互換性。
     ]]></string>
-    <string name="box64_env_var_help__dynarec_fastnan">x86 のような -NAN の生成</string>
+    <string name="box64_env_var_help__dynarec_fastnan"><![CDATA[
+        x86 と同じ -NaN の生成。<br /><br /><b>0</b> : x86 の -NaN (負の静かな NaN) の生成と演算を通じた伝播を正確にエミュレートします。NaN の符号ビットを検査するソフトウェアには正確ですが、特殊ケースのテストが必要なため遅くなります。<br /><b>1</b> : -NaN の生成に特別なことはしません。はるかに高速で、実際のプログラムのほぼすべてで同じ結果が得られます。NaN の符号を明示的に調べるコードだけが異なる動作をする可能性があります。[デフォルト]
+    ]]></string>
     <string name="box64_env_var_help__dynarec_fastround"><![CDATA[
-        正確な x86 丸めの生成<br /><br />
-        <b>0</b> : x86 と同様に float/double -> int 丸めを生成<br />
-        <b>1</b> : 最高速度のため境界値の特殊処理を行わない<br />
-        <b>2</b> : double -> float の高速丸め
+        正確な x86 丸めの生成。<br /><br /><b>0</b> : float/double から int への丸めを x86 と全く同じように生成し、float/double 計算には現在の丸めモードを使用します。最も正確で最も遅いです。<br /><b>1</b> : 丸めのエッジケースに特別なことはせず、できるだけ速くします (INF/NAN/オーバーフローから MIN_INT への変換なし)。[デフォルト]<br /><b>2</b> : モード 0 と同じ正確な丸めですが、int から float/double への変換は高速版です。
     ]]></string>
-    <string name="box64_env_var_help__dynarec_x87double">x87 エミュレーションに Float/Double を使用</string>
+    <string name="box64_env_var_help__dynarec_x87double"><![CDATA[
+        x87 エミュレーションでの float/double の使用。<br /><br /><b>0</b> : 値が収まる場合は x87 演算に単精度 float を使うよう試みます。高速でメモリ使用量も少なくなりますが、中間結果の精度が落ちます。[デフォルト]<br /><b>1</b> : x87 エミュレーションでは倍精度 double のみを使用します。結果はより正確になりますが、わずかに遅くなります。<br /><b>2</b> : double のみを使用し、さらに x87 精度制御設定 (低精度モード) を尊重します。実際の x87 の動作に最も忠実で、3つのうち最も遅いです。
+    ]]></string>
     <string name="box64_env_var_help__dynarec_bigblock"><![CDATA[
-        Dynarec BigBlock の構築<br /><br />
-        <b>0</b> : 可能な限り大きなブロックを作成しない<br />
-        <b>1</b> : 可能な限り大きな Dynarec ブロックを作成<br />
-        <b>2</b> : より大きなブロックを作成 (重複時も継続)<br />
-        <b>3</b> : より大きなブロックを作成 (全メモリ)
+        Dynarec による BigBlock の構築。<br /><br /><b>0</b> : ブロックをできるだけ大きくしようとしません。Unity のように多くのスレッドや JIT を使うプログラムに適しています。<br /><b>1</b> : Dynarec ブロックをできるだけ大きく構築します。<br /><b>2</b> : Dynarec ブロックをさらに大きく構築します (ブロックが重なっても続けますが、ELF メモリ内のブロックに限ります)。[デフォルト]<br /><b>3</b> : Dynarec ブロックをさらに大きく構築します (ブロックが重なっても続けます、すべてのメモリ種別対象)、Wine プログラムで最高のパフォーマンスが得られます。
     ]]></string>
     <string name="box64_env_var_help__dynarec_strongmem"><![CDATA[
-        ストロングメモリモデルのシミュレーション<br /><br />
-        <b>0</b> : 特殊な処理を行わない<br />
-        <b>1</b> : メモリ書き込み時にメモリバリアを有効化<br />
-        <b>2</b> : MOV による書き込みごとにメモリバリアを適用<br />
-        <b>3</b> : メモリ読み込み時にもメモリバリアを適用
+        x86 の強いメモリモデルのシミュレーション。<br /><br />ARM は弱いメモリモデルを持つため、バリアがないと変換されたコードが x86 プログラムが想定しない形でメモリアクセスを並べ替えることがあります。値が大きいほど遅くなりますが安全です。<br /><b>0</b> : 特別なことはしません。最速で、ほとんどのゲームで十分です。[デフォルト]<br /><b>1</b> : メモリへの書き込み時にメモリバリアを一部有効化します (限定的な強いモデル)。<br /><b>2</b> : 1 に加えて、SIMD 命令にもメモリバリアを付けます。<br /><b>3</b> : 2 に加えて、メモリからの読み取り時や一部の SSE/SSE2 オブコードにもメモリバリアを付けます。ここで提供される中で最も厳格で最も遅いです。
     ]]></string>
     <string name="box64_env_var_help__dynarec_weakbarrier"><![CDATA[
-        パフォーマンスへの影響を軽減するためメモリバリアを調整<br /><br />
-        <b>0</b> : 通常の安全なバリアを使用<br />
-        <b>1</b> : 性能向上のため弱バリアを使用<br />
-        <b>2</b> : 最後の書き込みバリアを無効化
+        strongmem のパフォーマンスへの影響を減らすためのメモリバリアの調整。<br /><br /><b>0</b> : 通常の安全なバリアを使用します。<br /><b>1</b> : 弱いバリアを使用してパフォーマンス向上を図ります [デフォルト]<br /><b>2</b> : 1 に加えて、最後の書き込みバリアを無効化します。
     ]]></string>
-    <string name="box64_env_var_help__dynarec_forward">ブロック構築時の最大前方許容値を設定</string>
-    <string name="box64_env_var_help__dynarec_callret">CALL/RET オペコードの最適化</string>
-    <string name="box64_env_var_help__dynarec_wait">Dynarec が FillBlock の準備を待機するかどうかを設定</string>
-    <string name="box64_env_var_help__dynarec_nativeflags">可能であれば生成コードでネイティブフラグを使用</string>
+    <string name="box64_env_var_help__dynarec_forward"><![CDATA[
+        ブロック構築時に許可される最大の前方ギャップ。<br /><br />ブロックが終了するとき、Dynarec は短いギャップを越えて次の前方ジャンプ先までブロックを拡張でき、早期終了を避けます。<br /><b>0</b> : 前方拡張なし。ブロックは自然な終端で止まります。<br /><b>128</b> : 最大 128 バイトのギャップを許可します。[デフォルト]<br /><b>256 / 512 / 1024</b> : そのバイト数までのギャップを許可します。ブロックが大きいほど出口が減りパフォーマンスが向上しますが、コンパイル時間とメモリ使用量が増えます。無効な値は 128 にフォールバックします。
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_callret"><![CDATA[
+        CALL/RET オブコードの最適化。<br /><br /><b>0</b> : CALL/RET を最適化しません。呼び出しと復帰はジャンプテーブルを経由します。最も安全な経路で、呼び出しの多いコードではわずかに遅くなります。<br /><b>1</b> : 対象ブロックが既知の場合はジャンプテーブルをスキップして CALL/RET を最適化します。特に呼び出しの多いコードで実行が高速化されます。[デフォルト]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_wait"><![CDATA[
+        Dynarec が別のスレッドで構築中のブロックを待つかどうか。<br /><br /><b>0</b> : 待たず、ブロックの準備ができるまでインタプリタを使用します。Unity のような大量のマルチスレッドや JIT を多用するプログラムでは起動が高速化される場合がありますが、コンパイル作業の重複という代償があります。<br /><b>1</b> : FillBlock の準備ができるまで待ってから、コンパイル済みコードのみを実行します。[デフォルト]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_nativeflags"><![CDATA[
+        生成コードでのネイティブ (ホスト ARM) フラグの使用。<br /><br /><b>0</b> : ネイティブフラグを使用しません。x86 フラグは常に実ハードウェアと全く同じように明示的に計算されます。フラグに敏感なコードには最も安全ですが遅くなります。<br /><b>1</b> : 可能な場合はネイティブフラグを使用し、実際にフラグを読む命令がある場合にのみ x86 フラグへ変換します。ほぼすべてのプログラムで同じ結果が得られ、高速です。[デフォルト]
+    ]]></string>
+    <string name="box64_env_var_help__avx"><![CDATA[
+        ゲストの CPUID と cpuinfo に AVX 拡張を公開します。<br /><br /><b>0</b> : AVX を公開しません。プログラムは SSE コードパスにフォールバックし、一部の最新ゲームは起動を拒否する場合があります。<br /><b>1</b> : AVX、BMI1、F16C、VAES を公開します。多くのエンジンで AVX 最適化の第一波を有効化します。<br /><b>2</b> : 1 に加えて AVX2、BMI2、FMA、ADX、VPCLMULQDQ、RDRAND。完全な AVX2 機能セットで、ARM64 の Dynarec では完全に実装されています (そちらではデフォルト)。2 でゲームがクラッシュする場合は、原因を切り分けるため 1 または 0 に下げてください。
+    ]]></string>
+    <string name="box64_env_var_help__maxcpu"><![CDATA[
+        ゲストプログラムに公開する CPU コアの最大数。<br /><br /><b>0</b> : デバイスの実際の CPU コア数を報告します。[デフォルト]<br /><b>4 / 8 / 16 / 32 / 64</b> : 実際のハードウェアにかかわらず正確にその数のコアを報告します。ゲームはこの値でスレッドプールのサイズを決めます。数を減らすと big.LITTLE スマートフォンでの競合を減らせる場合があり、増やすとスケーラビリティの高いエンジンでより多くの並列処理を引き出せます。存在する数より多いコアを報告すると過剰なサブスクリプションやカクつきの原因にもなるため、デバイスに合わせて調整してください。
+    ]]></string>
+    <string name="box64_env_var_help__unityplayer"><![CDATA[
+        UnityPlayer を検出して保守的な設定を適用します。<br /><br /><b>0</b> : 何もしません。UnityPlayer の検出なし。<br /><b>1</b> : UnityPlayer (Windows または Linux) を検出し、検出時に BOX64_UNITY=1 を適用します。Windows 向けの特殊な検出コードと強いメモリモデルにより、Unity ゲームの安定性が向上します。[デフォルト]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_aligned_atomics"><![CDATA[
+        アライメント済みアトミックのみを生成します (現在は Arm64 のみ利用可能)。<br /><br /><b>0</b> : アライメントされていないアトミックを扱うコードも生成するため、LOCK プレフィックス付き命令が任意のアドレスで動作します。すべてのプログラムで安全です。[デフォルト]<br /><b>1</b> : アライメント済みアトミックのみを生成します。変換後のコードは高速で小さくなりますが、アライメントされていないアドレスへの LOCK 操作はエミュレートされず SIGBUS でクラッシュします。アトミックを多用し、データのアライメントが保たれていることが分かっているゲームでのみ有効化してください。
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_df"><![CDATA[
+        遅延フラグ (deferred flags) の使用を有効化または無効化します。<br /><br />遅延フラグが有効な場合、生成コードは x86 フラグを即座に計算せず、計算方法を記録しておき、後続の命令が実際にフラグを読む場合にのみ実体化します。<br /><b>0</b> : 遅延フラグを無効化します。フラグを設定するすべての命令が即座にフラグを計算します。最も互換性が高く、遅くなります。<br /><b>1</b> : 遅延フラグを有効化します。生成コードが高速化され、ほぼすべてのプログラムで同じ結果が得られます。[デフォルト]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_dirty"><![CDATA[
+        保護されておらず、潜在的に dirty なブロック (コードと書き込み中のデータの両方を含むページ内) の実行を継続できるようにします。<br /><br /><b>0</b> : 許可しません。ブロックは停止し、そのページが書き込まれたときに再テストされます。自己書き換えコードやパッカーには最も安全です。[デフォルト]<br /><b>1</b> : 自身のコードと同じページにデータを書くブロックの実行継続を許可します。一部ゲームでロード時間が大幅に改善する場合がありますが、予期せぬクラッシュが発生する可能性があります。<br /><b>2</b> : 1 に加えて、HotPage (実行と書き込みが同時に行われるページ) が検出されると、そのページに NEVERCLEAN のフラグが付けられます。そのページは保護されずに残り、そのページから構築されたブロックは常にテストされます。最も高速ですが、一部の自己書き換えケースが見逃される場合があります。注: このダイアログのスイッチでは 0 と 1 のみ選択できます。
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_pause"><![CDATA[
+        スピンロックが他のスレッドを待つ間に使用する x86 PAUSE 命令のエミュレーション。スピンロックのパフォーマンス向上に役立つ場合があります。<br /><br /><b>0</b> : PAUSE 命令を無視します。スピンしているスレッドは最も速く反応しますが CPU をフルに消費します。[デフォルト]<br /><b>1</b> : PAUSE を ARM の YIELD ヒントでエミュレートします。ほぼコストがかからず、スケジューラや他のコアに優しくなります。<br /><b>2</b> : PAUSE を WFI (割り込み待ち) でエミュレートします。スピン中の消費電力が大幅に下がりますが、レイテンシが少し増える場合があります。<br /><b>3</b> : PAUSE を SEVL+WFE でエミュレートします。WFI と同様の省電力効果があり、事前にイベント信号を送ります。
+    ]]></string>
+    <string name="box64_env_var_help__mmap32"><![CDATA[
+        32 ビット互換のメモリマッピングを強制します。<br /><br /><b>0</b> : 32 ビットメモリマッピングを強制しません。割り当ては 64 ビットアドレス空間内のどこにでも配置される場合があります。<br /><b>1</b> : mmap 割り当てを下位 4GB 空間に強制し、32 ビットコードを実行する 64 ビットプログラム (Wine WOW64 など) が 32 ビットポインタを安全に使用できるようにします。WOW64 タイトルのパフォーマンスが向上する場合もあります。[デフォルト]
+    ]]></string>
     <string name="columns">列数</string>
     <string name="directinput_mapper_type">DirectInputマッパーのタイプ</string>
     <string name="desktop">デスクトップ</string>
@@ -320,6 +343,11 @@
     <string name="volume">音量</string>
     <string name="average_latency">平均レイテンシー</string>
     <string name="performance_mode">パフォーマンスモード</string>
+    <string name="sound_output">音声出力</string>
+    <string name="sound_output_stereo">ステレオ</string>
+    <string name="sound_output_mono">モノラル</string>
+    <string name="sound_output_left">左</string>
+    <string name="sound_output_right">右</string>
     <string name="audio">オーディオ</string>
     <string name="opengl_version">OpenGLバージョン</string>
     <string name="disable_vertex_array_bgra">頂点配列BGRAを無効化</string>
@@ -436,6 +464,8 @@
     <string name="wizard_files_access_description">システムファイル（rootfs）の設置を許可します。</string>
     <string name="wizard_all_files_access">すべてのファイルへのアクセス（任意）</string>
     <string name="wizard_all_files_access_description">端末上のファイルの自由な管理を許可します。</string>
+    <string name="wizard_notifications_access">通知（推奨）</string>
+    <string name="wizard_notifications_access_description">Social Hub の新しいニュース、動画、フォーラム投稿の通知を許可します。</string>
     <string name="wizard_grant">許可する</string>
     <string name="wizard_granted">許可済み</string>
     <string name="wizard_not_granted">未許可</string>
@@ -445,8 +475,8 @@
     <string name="wizard_rootfs_installed">システムファイルがインストールされました。</string>
     <string name="wizard_tap_to_retry">タップして再試行。</string>
     <string name="wizard_need_files_permission">ファイルアクセス権限を許可してください！</string>
-    <string name="wizard_box64_title">Box64 &amp; Wine設定</string>
-    <string name="wizard_box64_message">Box64のプリセットやWineのバージョンを管理します。</string>
+    <string name="wizard_box64_title">Box64 セットアップ</string>
+    <string name="wizard_box64_message">Box64 プリセットを選択し、Box64 RC ファイルを管理します。設定とメインメニューにあるものと同じオプションで、後から変更できます。</string>
     <string name="wizard_container_title">コンテナの作成</string>
     <string name="wizard_container_message">最初のコンテナを作成してアプリを実行します。</string>
     <string name="wizard_input_controls_title">操作方法の設定</string>
@@ -502,7 +532,6 @@
     <string name="add_icons_from_storage">ストレージからアイコンを追加</string>
     <string name="tap_icon_to_remove_hint">アイコンをタップして削除します。</string>
     <string name="no_icons_in_pack">まだアイコンがありません。</string>
-    <string name="component_source">コンポーネントソース</string>
     <string name="add_to_home_screen">ホーム画面に追加</string>
     <string name="export_to_frontend">フロントエンドに出力</string>
     <string name="shortcut_added_to_home_screen">ホーム画面にショートカットを追加しました。</string>
@@ -607,10 +636,11 @@
     <string name="use_device_locale">端末の言語を使用</string>
     <string name="use_device_timezone">端末のタイムゾーンを使用</string>
     <string name="env_var_managed_by_config">この変数は専用ダイアログから管理されます。</string>
-    <string name="fgs_notification_channel_desc">Winlator@Frostをバックグラウンドで維持します。</string>
-    <string name="fgs_notification_content_container_background">コンテナセッションがバックグラウンドで実行中</string>
-    <string name="fgs_notification_content_container_foreground">コンテナセッションが実行中</string>
-    <string name="fgs_notification_content_else">Winlator@Frostがバックグラウンドで実行中</string>
+    <string name="fgs_notification_channel_desc">Android のバックグラウンドプロセス管理によって Wine セッションが中断されないよう、Winlator@Frost をバックグラウンドで実行し続けます。</string>
+    <string name="fgs_notification_channel_name">Winlator@Frost フォアグラウンドサービス</string>
+    <string name="fgs_notification_content_container_background">Winlator@Frost がバックグラウンドで実行中です。この通知を終了したりスワイプで消したりしないでください</string>
+    <string name="fgs_notification_content_container_foreground">Winlator@Frost が実行中です。この通知を終了したりスワイプで消したりしないでください</string>
+    <string name="fgs_notification_content_else">Winlator@Frost がバックグラウンドで実行中です</string>
     <string name="save_mem_on_run_from_steam">Steamから起動時にメモリを節約</string>
     <string name="present_mode">プレゼンテーションモード</string>
     <string name="saves">セーブデータ</string>
@@ -1077,4 +1107,247 @@
         <item quantity="one">%1$d件の返信</item>
         <item quantity="other">%1$d件の返信</item>
     </plurals>
+    <string name="panvk_driver_hint">同梱の Mesa PanVK 26.3（upstream Mesa + kbase）は、FristOneRR パッケージが対応しない Mali GPU（新しい CSF モデルを含む）向けです。FristOneRR が対応を挙げている Mali GPU（例: Mali-G57）は同梱の FristOneRR 3.7 パッケージを使用します。2.0-rc1 など Termux でビルドしたパッケージは libz.so.1/libzstd.so.1 を必要とし、このアプリでは読み込めません。</string>
+    <string name="panvk_driver_unloadable">PanVK ドライバー %1$s はこのビルドでは読み込めません（不足: %2$s）。別の PanVK ドライバーを選択してください。PanVK なしで起動します。</string>
+    <string name="panvk_driver_auto_switched">PanVK ドライバー %1$s を読み込めません（不足: %2$s）。代わりに %3$s を使用します。</string>
+    <string name="panvk_driver_library_missing">PanVK ドライバー %1$s に Vulkan ライブラリがありません。完全なドライバーパッケージを再インストールしてください。</string>
+    <string name="panvk_driver_none">読み込み可能な PanVK ドライバーがインストールされていません。アプリを再インストールするか、PanVK ドライバーパッケージをインポートしてください。</string>
+    <string name="panvk_driver_status_unloadable">このドライバーを読み込めません: 不足 %1$s</string>
+    <string name="panvk_fristonerr_wrapper">FristOneRRラッパー</string>
+    <string name="panvk_fristonerr_wrapper_hint">選択したPanVKドライバーを、Vortek内蔵のPanVK処理ではなくFristOneRR Mesaラッパー（BC→ASTC、DXVK 1.x機能の偽装）経由で読み込みます。</string>
+    <string name="panvk_heap_mb">GPU ヒープ (PANVK_HEAP_MB)</string>
+    <string name="panvk_tiler_heap_mb">タイラー ヒープ (PANVK_TILER_HEAP_MB)</string>
+    <string name="panvk_poly_heap_mb">ポリゴン ヒープ (PANVK_POLY_HEAP_MB)</string>
+    <string name="panvk_auto_default">自動（ドライバーの既定値）</string>
+    <string name="panvk_stencil_late">Stencil Late（黒い三角形を修正。描画が暗くなる、または遅くなる場合があります）</string>
+    <string name="panvk_trace">ドライバートレース（PanVK のデバッグ出力を表示）</string>
+    <string name="panvk_atom_stride">Exynos アトムストライド (PANVK_ATOM_STRIDE=56)</string>
+    <string name="panvk_atom_stride_hint">Exynos 2100/1380（Mali-G78/G68）搭載の Samsung デバイスで黒画面を修正するために必要です。他の GPU ではオフにしてください。</string>
+    <string name="pandxvk_force_transcode">BC→ASTC 変換を強制 (PANDXVK_FORCE_TRANSCODE=1)</string>
+    <string name="pandxvk_force_transcode_hint">Vulkan ラッパーが BC テクスチャ対応を報告しているのに Mali でテクスチャが崩れる・黒くなる場合に有効にします。それ以外ではオフのままにしてください。</string>
+    <string name="ram_booster">RAMブースター（LMKトリガー）</string>
+    <string name="enable_ram_booster">RAMブースターを有効にする</string>
+    <string name="enable_ram_booster_toast">RAMブースターの通知を表示</string>
+    <string name="booster_profile">プロファイル</string>
+    <string name="booster_manual_tuning">手動調整</string>
+    <string name="crisis_threshold">危機閾値</string>
+    <string name="pre_crisis_level">予備危機閾値</string>
+    <string name="crisis_intensity">危機強度</string>
+    <string name="pre_crisis_intensity">予備危機強度</string>
+    <string name="ram_booster_note">短時間のメモリ圧迫を作り、システムのRAMが尽きる前にAndroidがバックグラウンドアプリを回収できるようにします。</string>
+    <string name="ram_limiter">RAMリミッター</string>
+    <string name="enable_ram_limiter">RAMリミッターを有効にする</string>
+    <string name="ram_limiter_limit">ゲストメモリ上限</string>
+    <string name="ram_limiter_device_ram">デバイスの物理RAM: %1$d MB（スワップ除く）</string>
+    <string name="ram_limiter_note">Wine/box64プロセスの合計メモリのみを制限します。1秒ごとに確認し、上限を2回連続で超えるとゲームを安全に終了します。1024 MB未満の上限ではWineの起動中に終了する場合があります。</string>
+    <string name="ram_limiter_exceeded">RAM上限を超過しました（%1$d MB / %2$d MB）。ゲームを終了します。</string>
+    <string name="ram_booster_profile_smart_auto">スマート自動</string>
+    <string name="ram_booster_profile_low">低</string>
+    <string name="ram_booster_profile_medium">中</string>
+    <string name="ram_booster_profile_high">高</string>
+    <string name="ram_booster_profile_aggressive">強力</string>
+    <string name="ram_booster_profile_max">最大</string>
+    <string name="ram_booster_profile_manual">手動</string>
+    <string name="ram_booster_help_content" formatted="false"><![CDATA[
+        <b>RAMブースター（LMKトリガー）</b><br/><br/>
+        短時間のメモリ圧迫を作り、RAMが尽きる前にAndroidがバックグラウンドアプリを回収できるようにします。<br/><br/>
+        &#8226; <b>危機閾値:</b> 強いブーストを開始する使用率。<br/>
+        &#8226; <b>予備危機閾値:</b> 危機閾値の前に軽く整理します。<br/>
+        &#8226; <b>強度:</b> 圧迫の大きさ。高いほどバックグラウンドRAMを解放しますが、一時的なカクつきが起こる場合があります。<br/>
+        &#8226; <b>スマート自動:</b> デバイスに合わせて調整し、ゲーム自身がメモリを使っている場合はブーストを控えます。<br/>
+        &#8226; <b>安全下限:</b> 空きRAMが少なすぎる場合は圧迫を停止します。<br/><br/>
+        <b>警告:</b> 危機閾値95%超または強度50%超では、動作が遅すぎたりシステムが不安定になったりする可能性があります。
+    ]]></string>
+    <string name="ram_booster_manual_pulse">RAMブースター: 手動パルス（強度 %1$.0f%%）</string>
+    <string name="ram_booster_boosting">RAMブースター: ブースト中...</string>
+    <string name="ram_booster_freed">RAMブースター: +%1$d MB</string>
+    <string name="ram_booster_saturated">RAMブースター: 上限に到達（飽和）</string>
+    <string name="cpu_performance_mode">CPUパフォーマンスモード</string>
+    <string name="cpu_performance_mode_turbo">ターボ</string>
+    <string name="cpu_performance_mode_normal">ノーマル</string>
+    <string name="cpu_performance_mode_power_saving">省電力</string>
+    <string name="cpu_performance_mode_manual">手動</string>
+    <string name="cpu_performance_mode_note">ターボはバッテリー消費と発熱と引き換えに、Wineサーバー、アプリ、ゲームを最も高速なCPUコアに固定して最大のパフォーマンスを発揮します。ノーマルはデフォルト設定を維持します。省電力は高効率コアを使用します。手動は下記でアフィニティを選択できます。</string>
+    <string name="box64_wine11_auto_upgrade">Wine %1$s は正しいメモリアライメントのために Box64 %2$s が必要です。このセッションでは %3$s の代わりに使用します。</string>
+    <string name="wine11_virgl_fallback">Wine 11 にはこのビルドで VirGL OpenGL レンダラーが必要です (Gladio は glXCreatePbuffer を実装していません)。このセッションでは VirGL を使用します。コンテナ設定で OpenGL ドライバーとして VirGL を選択して維持してください。</string>
+    <string name="box64_wine11_fallback">Box64 %1$s はこのビルドの起動時に Wine %2$s をクラッシュさせます — ゲームが起動できるように代わりに Box64 %3$s を実行しています。</string>
+    <string name="fetch">取得</string>
+    <string name="searching_game_info_online">オンラインでゲーム情報を検索中…</string>
+    <string name="game_info_not_found_online">オンラインでゲーム情報が見つかりませんでした</string>
+    <string name="game_info_found_online">ゲーム情報が見つかりました: %1$s</string>
+    <string name="native_rendering">ネイティブレンダリング</string>
+    <string name="native_rendering_note">SurfaceControlを介してゲームフレームをディスプレイに直接表示し、GLコンポジターパスをスキップします。有効時はFXAA/CRT/HDR/Toon、カラー調整、フレーム生成がバイパスされます。Android 10+が必要。Vortekドライバーではフレームパスがゼロコピーになります。</string>
+    <string name="native_rendering_enabled">ネイティブレンダリング有効</string>
+    <string name="native_rendering_disabled">ネイティブレンダリング無効</string>
+    <string name="about_credits_wrapper_mali">leegao による Mali ラッパー</string>
+    <string name="about_credits_wrapper_mali_vortek">Vortek ドライバーの改善に対して</string>
+    <string name="about_credits_panvk_g57">FristOneRR による Mali-G57 用 PanVK ドライバー</string>
+    <string name="socialhub_tab_game_configs">ゲーム設定</string>
+    <string name="community_config_share">ゲーム設定を共有</string>
+    <string name="community_config_upload">アップロード</string>
+    <string name="community_config_game_name">ゲーム名</string>
+    <string name="community_config_title">設定タイトル</string>
+    <string name="community_config_author_optional">作成者名 (任意)</string>
+    <string name="community_config_notes_optional">他ユーザーへのメモ (任意)</string>
+    <string name="community_config_upload_warning">パッケージには選択したグラフィック、Direct3D、オーディオ、Windowsコンポーネント、Box64設定が含まれます。カスタムコンポーネントやbox64rcプロファイルもアップロードされます。</string>
+    <string name="community_config_uploading">ゲーム設定を作成してアップロード中…</string>
+    <string name="community_config_upload_success">ゲーム設定がコミュニティで利用可能になりました。</string>
+    <string name="community_config_upload_failed">アップロード失敗: %1$s</string>
+    <string name="community_config_loading">コミュニティ設定を読み込み中…</string>
+    <string name="community_config_no_items">コミュニティゲーム設定が見つかりません。</string>
+    <string name="community_config_search_hint">ゲーム名またはEXE名で検索</string>
+    <string name="community_config_download_apply">ダウンロードして適用</string>
+    <string name="community_config_downloading">設定とコンポーネントをダウンロード中…</string>
+    <string name="community_config_installing">設定コンポーネントをインストール中…</string>
+    <string name="community_config_finding_game">ゲームEXEとショートカットを検索中…</string>
+    <string name="community_config_import_warning">コミュニティコンポーネントは他ユーザーから提供されており検証されていません。投稿者を信頼できる場合のみダウンロードしてインストールしてください。</string>
+    <string name="community_config_applied">%1$s に設定を適用しました。%2$d 個の新しいコンポーネントをインストールしました。</string>
+    <string name="community_config_exe_missing">%1$s が見つかりませんでした。ショートカットは変更されていません。ダウンロードした %2$d 個のコンポーネントは保持されました。</string>
+    <string name="community_config_select_shortcut">設定するショートカットを選択</string>
+    <string name="community_config_select_exe">一致するゲームEXEを選択</string>
+    <string name="community_config_select_container">ショートカットのコンテナを選択</string>
+    <string name="community_config_by_author">作成者: %1$s</string>
+    <string name="community_config_unknown_author">コミュニティユーザー</string>
+    <string name="community_config_downloads">%1$d 回ダウンロード</string>
+    <string name="community_config_package_size">パッケージ: %1$s</string>
+    <string name="community_config_delete_upload">アップロードを削除</string>
+    <string name="community_config_delete_confirm">この設定をコミュニティゲーム設定から永久に削除しますか？</string>
+    <string name="community_config_deleting">コミュニティ設定を削除中…</string>
+    <string name="community_config_deleted">コミュニティ設定を削除しました。</string>
+    <string name="community_config_delete_failed">設定を削除できませんでした: %1$s</string>
+    <string name="community_config_your_upload">あなたの投稿</string>
+    <string name="community_config_exe_label">ゲームEXE: %1$s</string>
+    <string name="community_config_components_label">コンポーネント: %1$d</string>
+    <string name="community_config_settings_label">グラフィック: %1$s\nDirect3D: %2$s</string>
+    <string name="community_config_no_container">ゲームショートカット用のコンテナが利用できません。ダウンロードしたコンポーネントは保持されました。</string>
+    <string name="community_config_failed">インポート失敗: %1$s</string>
+    <string name="community_config_required_fields">ゲーム名と設定タイトルは必須です。</string>
+    <string name="community_config_offline">コミュニティ設定をダウンロードするにはインターネットに接続してください。</string>
+    <string name="vortek_driver">Vortek ドライバー</string>
+    <string name="contents_manager">コンテンツマネージャー</string>
+    <string name="import_component">コンポーネントをインポート</string>
+    <string name="download_and_install">ダウンロードしてインストール</string>
+    <string name="select_component_type">コンポーネントの種類を選択</string>
+    <string name="repository">リポジトリ</string>
+    <string name="gpu_drivers">GPUドライバー</string>
+    <string name="unable_to_import_component">コンポーネントをインポートできません</string>
+    <string name="component_installed">コンポーネントをインストールしました</string>
+    <string name="no_components_installed">インストール済みのコンポーネントはありません</string>
+    <string name="music_and_radio">音楽とラジオ</string>
+    <string name="music_player">ミュージックプレイヤー</string>
+    <string name="music">音楽</string>
+    <string name="radio">ラジオ</string>
+    <string name="play">再生</string>
+    <string name="pause">一時停止</string>
+    <string name="next">次へ</string>
+    <string name="previous">前へ</string>
+    <string name="shuffle">シャッフル</string>
+    <string name="repeat">リピート</string>
+    <string name="repeat_off">リピートオフ</string>
+    <string name="repeat_all">全曲リピート</string>
+    <string name="repeat_one">1曲リピート</string>
+    <string name="playlist">プレイリスト</string>
+    <string name="import_music_files">ファイルをインポート</string>
+    <string name="import_music_folder">フォルダをインポート</string>
+    <string name="remove_all_music">すべての音楽を削除</string>
+    <string name="no_music_imported">インポートされた音楽はありません</string>
+    <string name="music_library_summary">%1$d曲をインポートしました</string>
+    <string name="importing_music">音楽をインポートしています...</string>
+    <string name="music_import_complete">%1$d曲をインポートしました</string>
+    <string name="no_music_files_found">対応する音楽ファイルが見つかりません</string>
+    <string name="unable_to_import_music">音楽をインポートできません</string>
+    <string name="music_playback_error">この音楽ファイルを再生できません</string>
+    <string name="radio_country">ラジオの国</string>
+    <string name="custom_radio_stations">カスタム局</string>
+    <string name="built_in_radio">内蔵局</string>
+    <string name="built_in_stations_country">内蔵局 (%1$s)</string>
+    <string name="add_radio_station">ラジオ局を追加</string>
+    <string name="radio_station_name">局名</string>
+    <string name="radio_station_url">ストリームURL</string>
+    <string name="invalid_radio_url">有効な http:// または https:// のストリームURLを入力してください</string>
+    <string name="no_radio_stations">ラジオ局がありません。設定でカスタムストリームURLを追加してください。</string>
+    <string name="loading_radio_stations">ラジオ局を読み込み中...</string>
+    <string name="unable_to_load_radio_stations">ラジオ局を読み込めません</string>
+    <string name="radio_playback_error">このラジオ局を再生できません</string>
+    <string name="remove_all_music_confirm">インポートしたすべての音楽を削除しますか？</string>
+    <string name="open_music_player">ミュージックプレイヤーを開く</string>
+    <string name="minimize">最小化</string>
+    <string name="now_playing">再生中: %1$s</string>
+    <string name="radio_stations">ラジオ局</string>
+    <string name="select_radio_station">ラジオ局を選択</string>
+    <string name="music_player_hidden">ミュージックプレイヤーを画面から非表示にしました。表示するには、xserverメニューを開いてミュージックプレイヤーを再度開いてください。</string>
+
+    <!-- Game Stores: Xbox -->
+    <string name="xbox_title">Xbox</string>
+    <string name="xbox_signin_sub">Microsoft アカウントでサインインすると、所有している PC ゲームや PC Game Pass で利用できる PC ゲームをダウンロードできます。</string>
+    <string name="xbox_experimental">実験的な機能です。失ってもよいアカウントを使用してください。</string>
+    <string name="xbox_backend_missing">このビルドには Xbox バックエンドが含まれていません。</string>
+    <string name="xbox_login_btn">Microsoft でサインイン</string>
+    <string name="xbox_close">閉じる</string>
+    <string name="xbox_refresh">更新</string>
+    <string name="xbox_view_library">ゲームライブラリを表示</string>
+    <string name="xbox_installed_count">%1$d 件インストール済み</string>
+    <string name="xbox_sign_out_title">Xbox からサインアウトしますか？</string>
+    <string name="xbox_sign_out_message">保存された Microsoft アカウントが削除されます。インストール済みのゲームは残ります。</string>
+    <string name="xbox_signed_out">Xbox からサインアウトしました。インストール済みのゲームは残ります。</string>
+    <string name="xbox_login_preparing">Microsoft サインインを準備しています…</string>
+    <string name="xbox_login_webview_update">Xbox へのサインインには Android 9 以降と最新の Android System WebView が必要です。</string>
+    <string name="xbox_login_completing">Microsoft サインインを完了しています…</string>
+    <string name="xbox_login_failed">Microsoft サインインが完了しませんでした。このウィンドウを閉じて、もう一度お試しください。</string>
+    <string name="xbox_login_title">Microsoft サインイン</string>
+    <string name="xbox_login_required">先に Xbox にサインインしてください。</string>
+    <string name="xbox_search_hint">Xbox ライブラリまたは Microsoft Store を検索…</string>
+    <string name="xbox_search_store">ストアを検索</string>
+    <string name="xbox_library_button">ライブラリ</string>
+    <string name="xbox_search_no_results">その検索に一致する PC ゲームはありません。</string>
+    <string name="xbox_search_count">%1$d 件の PC ゲームが見つかりました</string>
+    <string name="xbox_search_failed">検索に失敗しました: %1$s</string>
+    <string name="xbox_loading_library">Xbox ライブラリを同期しています…</string>
+    <string name="xbox_library_count">ライブラリに %1$d 件の PC ゲームがあります</string>
+    <string name="xbox_library_failed">ライブラリを読み込めませんでした: %1$s</string>
+    <string name="xbox_library_empty">PC ゲームはまだ見つかっていません。ライブラリには、アカウントが所有している、または PC Game Pass で利用できる PC ゲームが表示されます。</string>
+    <string name="xbox_owned">所有済み</string>
+    <string name="xbox_game_pass">PC Game Pass</string>
+    <string name="xbox_installed">インストール済み</string>
+    <string name="xbox_not_in_library">ライブラリにありません</string>
+    <string name="xbox_open_game">タップして開く</string>
+    <string name="xbox_download_progress">ダウンロード中… %1$d%% · %2$s / %3$s %4$s</string>
+    <string name="xbox_install_complete">インストールが完了しました。プレイするにはゲームをショートカットに追加してください。</string>
+    <string name="xbox_download_failed">ダウンロードに失敗しました: %1$s</string>
+    <string name="xbox_update_verify">更新 / 検証</string>
+    <string name="xbox_view_in_store">Microsoft Store で見る</string>
+    <string name="xbox_how_it_runs">PC 版は自分のライセンスでダウンロードされ、ショートカットへの追加時に選択した Wine コンテナで実行されます。起動のたびに Microsoft とライセンスを確認するため、初回はオンラインでプレイしてください。 ゲームが VCRUNTIME140.dll を要求する場合は、コンテナに Microsoft Visual C++ Redistributable をインストールしてください。</string>
+    <string name="xbox_product_id">ID: %1$s</string>
+    <string name="xbox_installed_version">インストール済み · %1$s%2$s</string>
+    <string name="xbox_in_pc_game_pass">PC Game Pass に含まれています</string>
+    <string name="xbox_checking_package">PC パッケージを確認しています…</string>
+    <string name="xbox_package_choice">PC パッケージを選択</string>
+    <string name="xbox_pc_only">PC 版は利用できません</string>
+    <string name="xbox_uninstall_title">%1$s をアンインストールしますか？</string>
+    <string name="xbox_uninstall_message">ゲームのファイルが削除されます。ゲームを指すショートカットは、再インストールするまで機能しなくなります。</string>
+    <string name="xbox_launch_failed">Xbox の起動に失敗しました: %1$s</string>
+    <string name="xbox_shortcut_missing_id">この Xbox ショートカットには製品 ID がありません。Xbox ストアからゲームを再度追加してください。</string>
+    <string name="xbox_preparing_game">Xbox ゲームを準備しています…</string>
+    <string name="stores_desc_xbox">Microsoft でサインインすると、所有している PC ゲームや PC Game Pass で利用できる PC ゲームをダウンロードできます。</string>
+    <string name="containers_empty_hint">「+」ボタンをタップして最初のコンテナを作成してください。</string>
+    <string name="drawer_library">ライブラリ</string>
+    <string name="drawer_system">システム</string>
+    <string name="drawer_tagline">Android上のWindows</string>
+    <string name="drawer_tools">ツール</string>
+    <string name="export_complete">セーブデータをエクスポートしました</string>
+    <string name="export_failed">セーブデータのエクスポートに失敗しました</string>
+    <string name="import_failed">セーブデータのインポートに失敗しました</string>
+    <string name="import_save_success">セーブデータを正常にインポートしました</string>
+    <string name="more_options">その他のオプション</string>
+    <string name="theme_accent_color">アクセントカラー</string>
+    <string name="theme_applies_live">変更はすぐに適用されます</string>
+    <string name="theme_custom_accent">カスタムアクセント</string>
+    <string name="theme_custom_hint">パレットをスワイプするか、下で色相を細かく調整してください。</string>
+    <string name="theme_presets">テーマプリセット</string>
+    <string name="theme_preview">プレビュー</string>
+    <string name="theme_preview_subtitle">新しいテーマを少し見てみましょう</string>
+    <string name="theme_reset">デフォルトにリセット</string>
+    <string name="theme_wizard_note">これは後でメインメニューの「テーマ」から細かく調整したり、リセットしたりできます。</string>
+    <string name="wizard_theme_message">Winlator@Frost の外観を選んでください。プリセットまたはアクセントカラーを選んでください - 後でメインメニューの「テーマ」から細かく調整できます。</string>
+    <string name="wizard_theme_title">テーマ</string>
 </resources>

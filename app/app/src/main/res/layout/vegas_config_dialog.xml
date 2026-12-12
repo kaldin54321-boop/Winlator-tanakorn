@@ -22,27 +22,8 @@
             <Spinner
                 style="@style/ComboBox"
                 android:id="@+id/SVersion"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1" />
-
-            <LinearLayout
-                style="@style/Toolbox"
-                android:id="@+id/VegasToolbox">
-
-                <ImageButton
-                    style="@style/ListMenuButton"
-                    android:src="@drawable/icon_install"
-                    android:contentDescription="@null"
-                    android:tag="install" />
-
-                <ImageButton
-                    style="@style/ListMenuButton"
-                    android:layout_marginEnd="0dp"
-                    android:src="@drawable/icon_remove"
-                    android:contentDescription="@null"
-                    android:tag="remove" />
-            </LinearLayout>
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
         </LinearLayout>
 
         <TextView

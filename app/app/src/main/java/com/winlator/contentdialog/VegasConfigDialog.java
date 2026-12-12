@@ -52,7 +52,7 @@ public class VegasConfigDialog extends ContentDialog {
 
         String version = config.get("version");
         String defaultVersion = DefaultVersion.VEGAS();
-        GeneralComponents.initViews(GeneralComponents.Type.VEGAS, findViewById(R.id.VegasToolbox), sVersion, version, defaultVersion);
+        GeneralComponents.loadSpinner(GeneralComponents.Type.VEGAS, sVersion, version, defaultVersion);
 
         if (btDownloadConfig != null) {
             btDownloadConfig.setOnClickListener((v) -> {
@@ -63,7 +63,7 @@ public class VegasConfigDialog extends ContentDialog {
             });
         }
 
-        GPUCardAdapter adapter = new GPUCardAdapter(context, android.R.layout.simple_spinner_dropdown_item, R.string.none);
+        GPUCardAdapter adapter = new GPUCardAdapter(context, R.layout.spinner_dropdown_item, R.string.none);
         sCustomDevice.setAdapter(adapter);
 
         String customDevice = config.get("customDevice");

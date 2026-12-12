@@ -23,6 +23,10 @@
     <string name="toggle_fullscreen">Bật/tắt toàn màn hình</string>
     <string name="exit">Thoát</string>
     <string name="no_control_element_selected">Chưa chọn phần tử điều khiển nào</string>
+    <string name="no_controller_changes_detected">Không phát hiện thay đổi nào trên tay cầm</string>
+    <string name="undo">Hoàn tác</string>
+    <string name="redo">Làm lại</string>
+    <string name="reset_controller">Đặt lại tay cầm</string>
     <string name="scale">Tỷ lệ</string>
     <string name="shape">Hình dạng</string>
     <string name="type">Loại</string>
@@ -226,43 +230,62 @@
         <i><b>CNC DDraw</b></i> là trình giả lập DirectDraw cho các game cổ điển.
     ]]></string>
     <string name="box64_env_var_help__dynarec_safeflags"><![CDATA[
-        Xử lý cờ lệnh trên lệnh CALL/RET<br /><br />
-        <b>0</b> : Xử lý CALL/RET như thể không bao giờ cần cờ (nhanh hơn, không ổn định)<br />
-        <b>1</b> : Hầu hết các lệnh RET sẽ cần cờ, hầu hết lệnh CALL không cần<br />
-        <b>2</b> : Tất cả các lệnh CALL/RET đều cần cờ (chậm hơn)
+        Xử lý cờ trên các opcode CALL/RET và các trường hợp biên khác.<br /><br /><b>0</b> : Coi CALL/RET như thể chúng không bao giờ cần cờ. Nhanh nhất, nhưng có thể phá vỡ các chương trình đọc cờ ngay sau call/return.<br /><b>1</b> : Hầu hết RET vẫn sẽ cần cờ, hầu hết CALL thì không. Mặc định cân bằng.<br /><b>2</b> : Mọi CALL/RET đều sẽ cần cờ và mọi trường hợp biên đều được xử lý. Chậm nhất, tương thích an toàn nhất.
     ]]></string>
-    <string name="box64_env_var_help__dynarec_fastnan">Tạo -NAN giống như trên x86</string>
+    <string name="box64_env_var_help__dynarec_fastnan"><![CDATA[
+        Tạo -NaN như trên x86.<br /><br /><b>0</b> : Mô phỏng chính xác việc tạo -NaN (NaN âm tĩnh) của x86 và sự lan truyền của nó qua các phép toán. Chính xác cho phần mềm kiểm tra bit dấu của NaN, nhưng chậm hơn vì phải kiểm tra các trường hợp đặc biệt.<br /><b>1</b> : Không làm gì đặc biệt với việc tạo -NaN. Nhanh hơn nhiều, và hầu hết các chương trình thực tế đều cho kết quả giống hệt; chỉ code kiểm tra rõ ràng dấu của NaN mới có thể khác đi. [Mặc định]
+    ]]></string>
     <string name="box64_env_var_help__dynarec_fastround"><![CDATA[
-        Tạo làm tròn x86 chính xác<br /><br />
-        <b>0</b> : Tạo làm tròn float/double -> int giống x86<br />
-        <b>1</b> : Không làm gì đặc biệt với làm tròn trường hợp biên<br />
-        <b>2</b> : Làm tròn nhanh double -> float
+        Tạo làm tròn x86 chính xác.<br /><br /><b>0</b> : Tạo làm tròn float/double sang int đúng như trên x86, và dùng chế độ làm tròn hiện tại cho phép tính float/double. Chính xác nhất, chậm nhất.<br /><b>1</b> : Không làm gì đặc biệt với các trường hợp biên của làm tròn, để nhanh nhất có thể (không chuyển đổi INF/NAN/tràn sang MIN_INT). [Mặc định]<br /><b>2</b> : Làm tròn chính xác như chế độ 0, nhưng chuyển đổi int sang float/double nhanh.
     ]]></string>
-    <string name="box64_env_var_help__dynarec_x87double">Sử dụng Float/Double cho giả lập x87</string>
+    <string name="box64_env_var_help__dynarec_x87double"><![CDATA[
+        Sử dụng float/double cho mô phỏng x87.<br /><br /><b>0</b> : Cố gắng dùng float độ chính xác đơn cho toán x87 khi giá trị vừa. Nhanh hơn và dùng ít bộ nhớ hơn, nhưng kết quả trung gian mất độ chính xác. [Mặc định]<br /><b>1</b> : Chỉ dùng độ chính xác gấp đôi cho mô phỏng x87. Kết quả chính xác hơn, chậm hơn một chút.<br /><b>2</b> : Chỉ dùng double, và cũng tôn trọng cài đặt điều khiển độ chính xác x87 (chế độ độ chính xác thấp). Trung thực nhất với hành vi x87 thật, chậm nhất trong ba chế độ.
+    ]]></string>
     <string name="box64_env_var_help__dynarec_bigblock"><![CDATA[
-        Tạo BigBlock trong Dynarec<br /><br />
-        <b>0</b> : Không cố gắng tạo khối lớn nhất có thể<br />
-        <b>1</b> : Tạo khối Dynarec lớn nhất có thể<br />
-        <b>2</b> : Tạo khối Dynarec lớn hơn (tiếp tục khi đè nhau)<br />
-        <b>3</b> : Tạo khối Dynarec lớn hơn (mọi loại bộ nhớ)
+        Dynarec xây dựng BigBlock.<br /><br /><b>0</b> : Đừng cố xây dựng khối càng lớn càng tốt, phù hợp cho các chương trình dùng nhiều luồng và JIT, như Unity.<br /><b>1</b> : Xây dựng khối Dynarec càng lớn càng tốt.<br /><b>2</b> : Xây dựng khối Dynarec lớn hơn (tiếp tục khi khối chồng lấp, nhưng chỉ đối với các khối trong bộ nhớ ELF). [Mặc định]<br /><b>3</b> : Xây dựng khối Dynarec lớn hơn (tiếp tục khi khối chồng lấp, đối với mọi loại bộ nhớ), hiệu năng tốt nhất cho các chương trình Wine.
     ]]></string>
     <string name="box64_env_var_help__dynarec_strongmem"><![CDATA[
-        Mô phỏng mô hình bộ nhớ mạnh<br /><br />
-        <b>0</b> : Không thử bất kỳ điều gì đặc biệt<br />
-        <b>1</b> : Bật rào cản bộ nhớ khi ghi vào bộ nhớ<br />
-        <b>2</b> : Rào cản bộ nhớ ở mỗi lần ghi bằng MOV<br />
-        <b>3</b> : Rào cản bộ nhớ khi đọc từ bộ nhớ
+        Mô phỏng mô hình bộ nhớ mạnh của x86.<br /><br />ARM có mô hình bộ nhớ yếu, nên không có rào chắn, code đã dịch có thể sắp xếp lại các truy cập bộ nhớ theo cách mà chương trình x86 không mong đợi. Giá trị cao hơn chậm hơn nhưng an toàn hơn.<br /><b>0</b> : Đừng cố làm gì đặc biệt. Nhanh nhất; đủ cho hầu hết game. [Mặc định]<br /><b>1</b> : Bật một số rào chắn bộ nhớ khi ghi vào bộ nhớ (mô hình mạnh hạn chế).<br /><b>2</b> : Tất cả của 1, cộng thêm rào chắn bộ nhớ trên các lệnh SIMD.<br /><b>3</b> : Tất cả của 2, cộng thêm rào chắn bộ nhớ khi đọc từ bộ nhớ và trên một số opcode SSE/SSE2. Nghiêm ngặt nhất được cung cấp ở đây, chậm nhất.
     ]]></string>
     <string name="box64_env_var_help__dynarec_weakbarrier"><![CDATA[
-        Tinh chỉnh rào cản bộ nhớ để giảm ảnh hưởng hiệu năng<br /><br />
-        <b>0</b> : Sử dụng rào cản an toàn thông thường<br />
-        <b>1</b> : Sử dụng rào cản yếu để tăng hiệu năng<br />
-        <b>2</b> : Tắt các rào cản ghi cuối cùng
+        Tinh chỉnh các rào chắn bộ nhớ để giảm tác động hiệu năng của strongmem.<br /><br /><b>0</b> : Dùng rào chắn an toàn thông thường.<br /><b>1</b> : Dùng rào chắn yếu để tăng hiệu năng hơn [Mặc định]<br /><b>2</b> : Tất cả của 1, cộng thêm tắt các rào chắn ghi cuối cùng.
     ]]></string>
-    <string name="box64_env_var_help__dynarec_forward">Xác định giá trị chuyển tiếp tối đa cho phép khi tạo khối</string>
-    <string name="box64_env_var_help__dynarec_callret">Tối ưu hóa các lệnh CALL/RET</string>
-    <string name="box64_env_var_help__dynarec_wait">Xác định xem Dynarec có chờ FillBlock sẵn sàng hay không</string>
-    <string name="box64_env_var_help__dynarec_nativeflags">Mã được tạo sẽ sử dụng cờ gốc nếu có thể</string>
+    <string name="box64_env_var_help__dynarec_forward"><![CDATA[
+        Khoảng tiến tối đa cho phép khi xây dựng khối.<br /><br />Khi một khối kết thúc, Dynarec có thể mở rộng nó qua một khoảng nhỏ để tới đích nhảy tiến tiếp theo thay vì thoát sớm.<br /><b>0</b> : Không mở rộng tiến; khối dừng ở ranh giới tự nhiên của nó.<br /><b>128</b> : Cho phép khoảng lên tới 128 byte. [Mặc định]<br /><b>256 / 512 / 1024</b> : Cho phép khoảng lên tới số byte đó. Khối lớn hơn nghĩa là ít điểm thoát hơn và hiệu năng tốt hơn, nhưng thời gian biên dịch lâu hơn và dùng nhiều bộ nhớ hơn. Giá trị không hợp lệ quay về 128.
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_callret"><![CDATA[
+        Tối ưu hóa các opcode CALL/RET.<br /><br /><b>0</b> : Đừng tối ưu CALL/RET; các lệnh gọi và trả về đi qua bảng nhảy. Đường ray an toàn nhất, chậm hơn một chút trong code nhiều lệnh gọi.<br /><b>1</b> : Tối ưu CALL/RET bằng cách bỏ qua bảng nhảy khi khối đích đã biết. Thực thi nhanh hơn, đặc biệt trong code có nhiều lệnh gọi. [Mặc định]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_wait"><![CDATA[
+        Dynarec có chờ một khối đang được xây dựng trên luồng khác không.<br /><br /><b>0</b> : Đừng chờ; dùng trình thông dịch cho đến khi khối sẵn sàng. Có thể khởi động nhanh hơn trên các chương trình đa luồng nặng hoặc nhiều JIT (như Unity), với chi phí công việc biên dịch trùng lặp.<br /><b>1</b> : Chờ FillBlock sẵn sàng rồi chỉ chạy code đã biên dịch. [Mặc định]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_nativeflags"><![CDATA[
+        Sử dụng cờ gốc (ARM chủ nhà) trong code được tạo.<br /><br /><b>0</b> : Đừng dùng cờ gốc; cờ x86 luôn được tính tường minh, đúng như phần cứng thật. An toàn nhất cho code nhạy cảm với cờ, chậm hơn.<br /><b>1</b> : Dùng cờ gốc khi có thể, và chỉ dịch sang cờ x86 khi một lệnh thực sự đọc chúng. Nhanh hơn, với kết quả giống hệt ở hầu hết chương trình. [Mặc định]
+    ]]></string>
+    <string name="box64_env_var_help__avx"><![CDATA[
+        Phơi bày các tiện ích AVX cho CPUID và cpuinfo của khách.<br /><br /><b>0</b> : Đừng phơi bày AVX. Các chương trình quay về các đường code SSE, và một số game hiện đại có thể từ chối khởi động.<br /><b>1</b> : Phơi bày AVX, BMI1, F16C và VAES. Bật làn sóng tối ưu AVX đầu tiên trong nhiều engine.<br /><b>2</b> : Tất cả của 1, cộng thêm AVX2, BMI2, FMA, ADX, VPCLMULQDQ và RDRAND. Bộ tính năng AVX2 đầy đủ, được triển khai đầy đủ trong Dynarec trên ARM64 (mặc định ở đó). Nếu game crash với 2, hãy hạ xuống 1 hoặc 0 để cô lập nguyên nhân.
+    ]]></string>
+    <string name="box64_env_var_help__maxcpu"><![CDATA[
+        Số nhân CPU tối đa được phơi bày cho chương trình khách.<br /><br /><b>0</b> : Báo cáo số nhân thực tế của thiết bị. [Mặc định]<br /><b>4 / 8 / 16 / 32 / 64</b> : Báo cáo đúng số nhân đó, bất kể phần cứng thật. Game định kích thước các pool luồng từ giá trị này: số thấp hơn có thể giảm tranh chấp trên điện thoại big.LITTLE, trong khi số cao hơn có thể mở khóa tính song song hơn trong các engine mở rộng tốt. Báo cáo nhiều nhân hơn số có thật cũng có thể gây quá tải đăng ký và giật lag, vì vậy hãy khớp với thiết bị của bạn.
+    ]]></string>
+    <string name="box64_env_var_help__unityplayer"><![CDATA[
+        Phát hiện UnityPlayer và áp dụng cài đặt bảo thủ.<br /><br /><b>0</b> : Không làm gì; không phát hiện UnityPlayer.<br /><b>1</b> : Phát hiện UnityPlayer (Windows hoặc Linux) và áp dụng BOX64_UNITY=1 khi phát hiện: code phát hiện Windows đặc biệt và mô hình bộ nhớ mạnh, giúp game Unity ổn định. [Mặc định]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_aligned_atomics"><![CDATA[
+        Chỉ tạo các phép nguyên tử đã căn chỉnh (chỉ có trên Arm64 hiện tại).<br /><br /><b>0</b> : Cũng tạo code xử lý các phép nguyên tử không căn chỉnh, để các lệnh có tiền tố LOCK hoạt động trên mọi địa chỉ. An toàn cho mọi chương trình. [Mặc định]<br /><b>1</b> : Chỉ tạo các phép nguyên tử đã căn chỉnh. Code đã dịch nhanh hơn và nhỏ hơn, nhưng một phép LOCK trên địa chỉ không căn chỉnh sẽ crash bằng SIGBUS thay vì được mô phỏng. Chỉ bật cho các game nặng về nguyên tử mà đã biết giữ dữ liệu căn chỉnh.
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_df"><![CDATA[
+        Bật hoặc tắt việc sử dụng cờ trì hoãn (deferred flags).<br /><br />Với cờ trì hoãn, code được tạo không tính cờ x86 ngay lập tức; nó ghi lại cách tính và chỉ cụ thể hóa chúng nếu một lệnh sau đó thực sự đọc chúng.<br /><b>0</b> : Tắt cờ trì hoãn; cờ được tính ngay bởi mọi lệnh đặt chúng. Tương thích nhất, chậm hơn.<br /><b>1</b> : Bật cờ trì hoãn. Code tạo ra nhanh hơn, kết quả giống hệt ở hầu hết chương trình. [Mặc định]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_dirty"><![CDATA[
+        Cho phép tiếp tục chạy một khối không được bảo vệ và có thể bẩn (trang của nó chứa cả code và dữ liệu đang được ghi).<br /><br /><b>0</b> : Đừng cho phép; khối dừng và được kiểm tra lại khi trang của nó được ghi. An toàn nhất với code tự sửa và trình đóng gói. [Mặc định]<br /><b>1</b> : Cho phép tiếp tục chạy một khối ghi dữ liệu vào cùng trang với code của chính nó. Thời gian tải có thể cải thiện đáng kể trong một số game, nhưng có thể xảy ra crash bất ngờ.<br /><b>2</b> : Như 1, cộng thêm: khi phát hiện HotPage, trang đó được đánh dấu NEVERCLEAN: nó vẫn không được bảo vệ và các khối từ nó luôn được kiểm tra. Nhanh nhất, nhưng một số trường hợp tự sửa có thể bị bỏ sót. Lưu ý: công tắc trong hộp thoại này chỉ chọn giữa 0 và 1.
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_pause"><![CDATA[
+        Mô phỏng lệnh PAUSE của x86, được các spinlock dùng khi chờ các luồng khác. Có thể giúp hiệu năng của spinlock.<br /><br /><b>0</b> : Bỏ qua lệnh PAUSE. Luồng quay phản ứng nhanh nhất nhưng đốt hết CPU. [Mặc định]<br /><b>1</b> : Mô phỏng PAUSE bằng gợi ý YIELD của ARM. Gần như miễn phí, và lịch sự hơn với bộ lập lịch và các nhân khác.<br /><b>2</b> : Mô phỏng PAUSE bằng WFI (chờ ngắt). Tiêu thụ điện thấp hơn nhiều khi quay, có thể thêm một chút độ trễ.<br /><b>3</b> : Mô phỏng PAUSE bằng SEVL+WFE. Tiết kiệm điện tương tự WFI, với tín hiệu sự kiện trước.
+    ]]></string>
+    <string name="box64_env_var_help__mmap32"><![CDATA[
+        Ép các ánh xạ bộ nhớ tương thích 32-bit.<br /><br /><b>0</b> : Đừng ép ánh xạ bộ nhớ 32-bit; các cấp phát có thể rơi ở bất cứ đâu trong không gian địa chỉ 64-bit.<br /><b>1</b> : Ép các cấp phát mmap vào không gian thấp 4GB để các chương trình 64-bit chạy code 32-bit (như Wine WOW64) có thể dùng con trỏ 32-bit an toàn. Cũng có thể cải thiện hiệu năng cho các tựa WOW64. [Mặc định]
+    ]]></string>
     <string name="columns">Số cột</string>
     <string name="directinput_mapper_type">Loại trình gán phím DirectInput</string>
     <string name="desktop">Màn hình nền</string>
@@ -320,6 +343,11 @@
     <string name="volume">Âm lượng</string>
     <string name="average_latency">Độ độ đễ trung bình</string>
     <string name="performance_mode">Chế độ hiệu năng</string>
+    <string name="sound_output">Đầu ra âm thanh</string>
+    <string name="sound_output_stereo">Stereo</string>
+    <string name="sound_output_mono">Mono</string>
+    <string name="sound_output_left">Trái</string>
+    <string name="sound_output_right">Phải</string>
     <string name="audio">Âm thanh</string>
     <string name="opengl_version">Phiên bản OpenGL</string>
     <string name="disable_vertex_array_bgra">Tắt vertex array BGRA</string>
@@ -436,6 +464,8 @@
     <string name="wizard_files_access_description">Cho phép cài đặt các tệp hệ thống (rootfs).</string>
     <string name="wizard_all_files_access">Quyền truy cập tất cả tệp (Tùy chọn)</string>
     <string name="wizard_all_files_access_description">Cho phép quản lý tệp trên bộ nhớ thiết bị.</string>
+    <string name="wizard_notifications_access">Thông báo (khuyến nghị)</string>
+    <string name="wizard_notifications_access_description">Cho phép thông báo về tin tức, video và bài đăng diễn đàn mới trong Social Hub.</string>
     <string name="wizard_grant">Cấp quyền</string>
     <string name="wizard_granted">Đã cấp quyền</string>
     <string name="wizard_not_granted">Chưa cấp quyền</string>
@@ -445,8 +475,8 @@
     <string name="wizard_rootfs_installed">Đã cài đặt tệp hệ thống.</string>
     <string name="wizard_tap_to_retry">Chạm để thử lại.</string>
     <string name="wizard_need_files_permission">Vui lòng cấp quyền truy cập tệp!</string>
-    <string name="wizard_box64_title">Cấu hình Box64 &amp; Wine</string>
-    <string name="wizard_box64_message">Chọn mẫu thiết lập Box64 và quản lý phiên bản Wine.</string>
+    <string name="wizard_box64_title">Thiết lập Box64</string>
+    <string name="wizard_box64_message">Chọn cấu hình Box64 và quản lý các tệp RC của Box64. Đây là các tùy chọn giống như trong Cài đặt và menu chính và có thể thay đổi sau.</string>
     <string name="wizard_container_title">Tạo vùng chứa</string>
     <string name="wizard_container_message">Tạo vùng chứa đầu tiên để chạy ứng dụng.</string>
     <string name="wizard_input_controls_title">Cấu hình điều khiển</string>
@@ -502,7 +532,6 @@
     <string name="add_icons_from_storage">Thêm biểu tượng từ bộ nhớ</string>
     <string name="tap_icon_to_remove_hint">Chạm vào biểu tượng để xóa.</string>
     <string name="no_icons_in_pack">Chưa có biểu tượng nào trong gói này.</string>
-    <string name="component_source">Nguồn thành phần</string>
     <string name="add_to_home_screen">Thêm vào màn hình chính</string>
     <string name="export_to_frontend">Xuất sang Front-End</string>
     <string name="shortcut_added_to_home_screen">Đã thêm lối tắt vào màn hình chính.</string>
@@ -607,10 +636,11 @@
     <string name="use_device_locale">Dùng ngôn ngữ thiết bị</string>
     <string name="use_device_timezone">Dùng múi giờ thiết bị</string>
     <string name="env_var_managed_by_config">Biến này được quản lý qua hộp thoại tương ứng.</string>
-    <string name="fgs_notification_channel_desc">Duy trì Winlator@Frost chạy nền.</string>
-    <string name="fgs_notification_content_container_background">Phiên vùng chứa đang chạy nền</string>
-    <string name="fgs_notification_content_container_foreground">Phiên vùng chứa đang hoạt động</string>
-    <string name="fgs_notification_content_else">Winlator@Frost đang chạy nền</string>
+    <string name="fgs_notification_channel_desc">Duy trì Winlator@Frost chạy ở chế độ nền để phiên Wine không bị cơ chế quản lý tiến trình nền của Android làm gián đoạn.</string>
+    <string name="fgs_notification_channel_name">Dịch vụ tiền cảnh Winlator@Frost</string>
+    <string name="fgs_notification_content_container_background">Winlator@Frost đang chạy ở chế độ nền, vui lòng không tắt hoặc vuốt để xóa thông báo này</string>
+    <string name="fgs_notification_content_container_foreground">Winlator@Frost đang chạy, vui lòng không tắt hoặc vuốt để xóa thông báo này</string>
+    <string name="fgs_notification_content_else">Winlator@Frost đang chạy ở chế độ nền</string>
     <string name="save_mem_on_run_from_steam">Tiết kiệm bộ nhớ khi chạy từ Steam</string>
     <string name="present_mode">Chế độ hiển thị</string>
     <string name="saves">Bản lưu game</string>
@@ -1077,4 +1107,247 @@
         <item quantity="one">%1$d trả lời</item>
         <item quantity="other">%1$d trả lời</item>
     </plurals>
+    <string name="panvk_driver_hint">Mesa PanVK 26.3 đi kèm (Mesa upstream + kbase) dành cho các GPU Mali mà gói FristOneRR không hỗ trợ, bao gồm các dòng CSF mới hơn. Các GPU Mali được FristOneRR liệt kê (ví dụ Mali-G57) dùng gói FristOneRR 3.7 đi kèm. Các gói được tạo bằng Termux như 2.0-rc1 cần libz.so.1/libzstd.so.1 và không thể tải trong ứng dụng này.</string>
+    <string name="panvk_driver_unloadable">Không thể tải trình điều khiển PanVK %1$s trên bản dựng này (thiếu: %2$s). Hãy chọn trình điều khiển PanVK khác. Đang khởi động không có PanVK.</string>
+    <string name="panvk_driver_auto_switched">Không thể tải trình điều khiển PanVK %1$s (thiếu: %2$s). Đang dùng %3$s thay thế.</string>
+    <string name="panvk_driver_library_missing">Trình điều khiển PanVK %1$s không có thư viện Vulkan; hãy cài lại gói trình điều khiển đầy đủ.</string>
+    <string name="panvk_driver_none">Chưa cài đặt trình điều khiển PanVK nào có thể tải. Hãy cài lại ứng dụng hoặc nhập gói trình điều khiển PanVK.</string>
+    <string name="panvk_driver_status_unloadable">Không thể tải trình điều khiển này: thiếu %1$s</string>
+    <string name="panvk_fristonerr_wrapper">Lớp bọc FristOneRR</string>
+    <string name="panvk_fristonerr_wrapper_hint">Tải trình điều khiển PanVK đã chọn qua lớp bọc Mesa FristOneRR (BC sang ASTC, giả lập tính năng DXVK 1.x) thay vì xử lý PanVK tích hợp của Vortek.</string>
+    <string name="panvk_heap_mb">Bộ nhớ GPU (PANVK_HEAP_MB)</string>
+    <string name="panvk_tiler_heap_mb">Bộ nhớ Tiler (PANVK_TILER_HEAP_MB)</string>
+    <string name="panvk_poly_heap_mb">Bộ nhớ đa giác (PANVK_POLY_HEAP_MB)</string>
+    <string name="panvk_auto_default">Tự động (mặc định của trình điều khiển)</string>
+    <string name="panvk_stencil_late">Stencil Late (sửa lỗi tam giác đen; có thể làm tối hoặc chậm hiển thị)</string>
+    <string name="panvk_trace">Theo dõi trình điều khiển (in đầu ra gỡ lỗi PanVK)</string>
+    <string name="panvk_atom_stride">Bước nguyên tử Exynos (PANVK_ATOM_STRIDE=56)</string>
+    <string name="panvk_atom_stride_hint">Cần thiết trên thiết bị Samsung dùng Exynos 2100/1380 (Mali-G78/G68) để sửa màn hình đen. Tắt với GPU khác.</string>
+    <string name="pandxvk_force_transcode">Buộc chuyển mã BC→ASTC (PANDXVK_FORCE_TRANSCODE=1)</string>
+    <string name="pandxvk_force_transcode_hint">Bật khi lớp wrapper Vulkan báo hỗ trợ kết cấu BC nhưng kết cấu bị lỗi hoặc đen trên Mali. Nếu không, hãy tắt.</string>
+    <string name="ram_booster">RAM Booster (kích hoạt LMK)</string>
+    <string name="enable_ram_booster">Bật RAM Booster</string>
+    <string name="enable_ram_booster_toast">Hiển thị thông báo RAM Booster</string>
+    <string name="booster_profile">Hồ sơ</string>
+    <string name="booster_manual_tuning">Tinh chỉnh thủ công</string>
+    <string name="crisis_threshold">Ngưỡng khủng hoảng</string>
+    <string name="pre_crisis_level">Ngưỡng trước khủng hoảng</string>
+    <string name="crisis_intensity">Cường độ khủng hoảng</string>
+    <string name="pre_crisis_intensity">Cường độ trước khủng hoảng</string>
+    <string name="ram_booster_note">Tạo áp lực bộ nhớ ngắn để Android thu hồi ứng dụng nền trước khi hệ thống hết RAM.</string>
+    <string name="ram_limiter">Bộ giới hạn RAM</string>
+    <string name="enable_ram_limiter">Bật bộ giới hạn RAM</string>
+    <string name="ram_limiter_limit">Giới hạn bộ nhớ khách</string>
+    <string name="ram_limiter_device_ram">RAM vật lý của thiết bị: %1$d MB (không gồm swap)</string>
+    <string name="ram_limiter_note">Chỉ giới hạn tổng bộ nhớ của các tiến trình Wine/box64. Kiểm tra mỗi giây; nếu vượt giới hạn hai lần liên tiếp, trò chơi sẽ được đóng an toàn. Giới hạn dưới 1024 MB có thể đóng Wine khi khởi động.</string>
+    <string name="ram_limiter_exceeded">Đã vượt giới hạn RAM (%1$d MB / %2$d MB). Đang đóng trò chơi.</string>
+    <string name="ram_booster_profile_smart_auto">Tự động thông minh</string>
+    <string name="ram_booster_profile_low">Thấp</string>
+    <string name="ram_booster_profile_medium">Trung bình</string>
+    <string name="ram_booster_profile_high">Cao</string>
+    <string name="ram_booster_profile_aggressive">Mạnh</string>
+    <string name="ram_booster_profile_max">Tối đa</string>
+    <string name="ram_booster_profile_manual">Thủ công</string>
+    <string name="ram_booster_help_content" formatted="false"><![CDATA[
+        <b>RAM Booster (kích hoạt LMK)</b><br/><br/>
+        Tạo áp lực bộ nhớ ngắn để Android thu hồi ứng dụng nền trước khi RAM cạn kiệt.<br/><br/>
+        &#8226; <b>Ngưỡng khủng hoảng:</b> mức sử dụng kích hoạt tăng cường mạnh.<br/>
+        &#8226; <b>Ngưỡng trước khủng hoảng:</b> dọn nhẹ trước mức khủng hoảng.<br/>
+        &#8226; <b>Cường độ:</b> mức áp lực; giá trị cao giải phóng nhiều RAM nền hơn nhưng có thể gây giật ngắn.<br/>
+        &#8226; <b>Tự động thông minh:</b> thích ứng với thiết bị và tránh tăng cường khi chính trò chơi đang dùng bộ nhớ.<br/>
+        &#8226; <b>Giới hạn an toàn:</b> dừng áp lực khi RAM trống quá thấp.<br/><br/>
+        <b>Cảnh báo:</b> ngưỡng khủng hoảng trên 95% hoặc cường độ trên 50% có thể hoạt động quá muộn hoặc làm hệ thống mất ổn định.
+    ]]></string>
+    <string name="ram_booster_manual_pulse">RAM Booster: xung thủ công (cường độ %1$.0f%%)</string>
+    <string name="ram_booster_boosting">RAM Booster: đang tăng cường...</string>
+    <string name="ram_booster_freed">RAM Booster: +%1$d MB</string>
+    <string name="ram_booster_saturated">RAM Booster: đã đạt tối đa (bão hòa)</string>
+    <string name="cpu_performance_mode">Chế độ hiệu năng CPU</string>
+    <string name="cpu_performance_mode_turbo">Turbo</string>
+    <string name="cpu_performance_mode_normal">Bình thường</string>
+    <string name="cpu_performance_mode_power_saving">Tiết kiệm pin</string>
+    <string name="cpu_performance_mode_manual">Thủ công</string>
+    <string name="cpu_performance_mode_note">Chế độ Turbo ghim máy chủ Wine, ứng dụng và trò chơi vào các nhân CPU nhanh nhất để đạt hiệu năng tối đa, đổi lại tốn pin và tỏa nhiệt nhiều hơn. Bình thường giữ phân bổ mặc định. Tiết kiệm pin sử dụng các nhân tiết kiệm điện. Thủ công cho phép bạn chọn bên dưới.</string>
+    <string name="box64_wine11_auto_upgrade">Wine %1$s cần Box64 %2$s để căn chỉnh bộ nhớ chính xác; sử dụng phiên bản này thay cho %3$s trong phiên này.</string>
+    <string name="wine11_virgl_fallback">Wine 11 cần bộ dựng hình VirGL OpenGL trên bản dựng này (Gladio không hỗ trợ glXCreatePbuffer). Đang dùng VirGL cho phiên này; chọn VirGL làm trình điều khiển OpenGL trong cài đặt container để duy trì.</string>
+    <string name="box64_wine11_fallback">Box64 %1$s bị lỗi khi khởi chạy Wine %2$s trên bản dựng này — đang chạy Box64 %3$s thay thế để trò chơi có thể khởi động.</string>
+    <string name="fetch">Lấy dữ liệu</string>
+    <string name="searching_game_info_online">Đang tìm thông tin trò chơi trực tuyến…</string>
+    <string name="game_info_not_found_online">Không tìm thấy thông tin trò chơi trực tuyến</string>
+    <string name="game_info_found_online">Tìm thấy thông tin: %1$s</string>
+    <string name="native_rendering">Dựng hình gốc</string>
+    <string name="native_rendering_note">Hiển thị khung hình trò chơi trực tiếp lên màn hình qua SurfaceControl và bỏ qua bước GL compositor. Các hiệu ứng FXAA/CRT/HDR/Toon, chỉnh màu và Tạo khung hình sẽ bị bỏ qua khi bật. Yêu cầu Android 10+. Với trình điều khiển Vortek, đường truyền khung hình là zero-copy.</string>
+    <string name="native_rendering_enabled">Đã bật Dựng hình gốc</string>
+    <string name="native_rendering_disabled">Đã tắt Dựng hình gốc</string>
+    <string name="about_credits_wrapper_mali">Trình bao Mali bởi leegao</string>
+    <string name="about_credits_wrapper_mali_vortek">đã cải tiến trình điều khiển Vortek</string>
+    <string name="about_credits_panvk_g57">Trình điều khiển PanVK cho Mali-G57 bởi FristOneRR</string>
+    <string name="socialhub_tab_game_configs">Cấu hình game</string>
+    <string name="community_config_share">Chia sẻ cấu hình trò chơi</string>
+    <string name="community_config_upload">Tải lên</string>
+    <string name="community_config_game_name">Tên trò chơi</string>
+    <string name="community_config_title">Tiêu đề cấu hình</string>
+    <string name="community_config_author_optional">Tên tác giả (không bắt buộc)</string>
+    <string name="community_config_notes_optional">Ghi chú cho người dùng khác (không bắt buộc)</string>
+    <string name="community_config_upload_warning">Gói bao gồm các cài đặt đồ họa, Direct3D, âm thanh, thành phần Windows và Box64 đã chọn. Các tệp thành phần tùy chỉnh cũng sẽ được tải lên.</string>
+    <string name="community_config_uploading">Đang tạo và tải lên cấu hình trò chơi…</string>
+    <string name="community_config_upload_success">Cấu hình trò chơi hiện đã có sẵn cho cộng đồng.</string>
+    <string name="community_config_upload_failed">Tải lên thất bại: %1$s</string>
+    <string name="community_config_loading">Đang tải cấu hình cộng đồng…</string>
+    <string name="community_config_no_items">Không tìm thấy cấu hình trò chơi nào từ cộng đồng.</string>
+    <string name="community_config_search_hint">Tìm theo tên trò chơi hoặc tệp EXE</string>
+    <string name="community_config_download_apply">Tải về và Áp dụng</string>
+    <string name="community_config_downloading">Đang tải cấu hình và các thành phần…</string>
+    <string name="community_config_installing">Đang cài đặt các thành phần cấu hình…</string>
+    <string name="community_config_finding_game">Đang tìm tệp EXE và lối tắt trò chơi…</string>
+    <string name="community_config_import_warning">Các thành phần cộng đồng do người dùng khác cung cấp và chưa được xác minh. Chỉ tải và cài đặt cấu hình này nếu bạn tin tưởng người tải lên.</string>
+    <string name="community_config_applied">Đã áp dụng cấu hình cho %1$s. Đã cài đặt %2$d thành phần mới.</string>
+    <string name="community_config_exe_missing">Không tìm thấy %1$s. Không có lối tắt nào bị thay đổi. %2$d thành phần đã tải về được giữ lại.</string>
+    <string name="community_config_select_shortcut">Chọn lối tắt để cấu hình</string>
+    <string name="community_config_select_exe">Chọn tệp EXE trò chơi tương ứng</string>
+    <string name="community_config_select_container">Chọn container của lối tắt</string>
+    <string name="community_config_by_author">bởi %1$s</string>
+    <string name="community_config_unknown_author">Thành viên cộng đồng</string>
+    <string name="community_config_downloads">%1$d lượt tải</string>
+    <string name="community_config_package_size">Gói: %1$s</string>
+    <string name="community_config_delete_upload">Xóa tệp tải lên</string>
+    <string name="community_config_delete_confirm">Xóa vĩnh viễn cấu hình này khỏi Cấu hình Game Cộng đồng?</string>
+    <string name="community_config_deleting">Đang xóa cấu hình cộng đồng…</string>
+    <string name="community_config_deleted">Đã xóa cấu hình cộng đồng.</string>
+    <string name="community_config_delete_failed">Không thể xóa cấu hình: %1$s</string>
+    <string name="community_config_your_upload">Tệp tải lên của bạn</string>
+    <string name="community_config_exe_label">EXE trò chơi: %1$s</string>
+    <string name="community_config_components_label">Thành phần: %1$d</string>
+    <string name="community_config_settings_label">Đồ họa: %1$s\nDirect3D: %2$s</string>
+    <string name="community_config_no_container">Không có container khả dụng cho lối tắt trò chơi. Các thành phần đã tải về được giữ lại.</string>
+    <string name="community_config_failed">Nhập thất bại: %1$s</string>
+    <string name="community_config_required_fields">Tên trò chơi và tiêu đề cấu hình là bắt buộc.</string>
+    <string name="community_config_offline">Kết nối Internet để tải cấu hình từ cộng đồng.</string>
+    <string name="vortek_driver">Trình điều khiển Vortek</string>
+    <string name="contents_manager">Trình quản lý nội dung</string>
+    <string name="import_component">Nhập thành phần</string>
+    <string name="download_and_install">Tải xuống và cài đặt</string>
+    <string name="select_component_type">Chọn loại thành phần</string>
+    <string name="repository">Kho</string>
+    <string name="gpu_drivers">Trình điều khiển GPU</string>
+    <string name="unable_to_import_component">Không thể nhập thành phần</string>
+    <string name="component_installed">Đã cài đặt thành phần</string>
+    <string name="no_components_installed">Không có thành phần nào được cài đặt</string>
+    <string name="music_and_radio">Nhạc và Radio</string>
+    <string name="music_player">Trình phát nhạc</string>
+    <string name="music">Nhạc</string>
+    <string name="radio">Radio</string>
+    <string name="play">Phát</string>
+    <string name="pause">Tạm dừng</string>
+    <string name="next">Tiếp theo</string>
+    <string name="previous">Trước</string>
+    <string name="shuffle">Ngẫu nhiên</string>
+    <string name="repeat">Lặp lại</string>
+    <string name="repeat_off">Tắt lặp lại</string>
+    <string name="repeat_all">Lặp lại tất cả</string>
+    <string name="repeat_one">Lặp lại một bài</string>
+    <string name="playlist">Danh sách phát</string>
+    <string name="import_music_files">Nhập tệp</string>
+    <string name="import_music_folder">Nhập thư mục</string>
+    <string name="remove_all_music">Xóa toàn bộ nhạc</string>
+    <string name="no_music_imported">Chưa nhập nhạc nào</string>
+    <string name="music_library_summary">Đã nhập %1$d bài</string>
+    <string name="importing_music">Đang nhập nhạc...</string>
+    <string name="music_import_complete">Đã nhập %1$d bài</string>
+    <string name="no_music_files_found">Không tìm thấy tệp nhạc được hỗ trợ</string>
+    <string name="unable_to_import_music">Không thể nhập nhạc</string>
+    <string name="music_playback_error">Không thể phát tệp nhạc này</string>
+    <string name="radio_country">Quốc gia radio</string>
+    <string name="custom_radio_stations">Đài tùy chỉnh</string>
+    <string name="built_in_radio">Đài tích hợp</string>
+    <string name="built_in_stations_country">Đài tích hợp (%1$s)</string>
+    <string name="add_radio_station">Thêm đài radio</string>
+    <string name="radio_station_name">Tên đài</string>
+    <string name="radio_station_url">URL luồng</string>
+    <string name="invalid_radio_url">Nhập URL luồng http:// hoặc https:// hợp lệ</string>
+    <string name="no_radio_stations">Không có đài radio. Thêm URL luồng tùy chỉnh trong Cài đặt.</string>
+    <string name="loading_radio_stations">Đang tải đài radio...</string>
+    <string name="unable_to_load_radio_stations">Không thể tải đài radio</string>
+    <string name="radio_playback_error">Không thể phát đài radio này</string>
+    <string name="remove_all_music_confirm">Bạn có muốn xóa toàn bộ nhạc đã nhập không?</string>
+    <string name="open_music_player">Mở trình phát nhạc</string>
+    <string name="minimize">Thu nhỏ</string>
+    <string name="now_playing">Đang phát: %1$s</string>
+    <string name="radio_stations">Đài phát thanh</string>
+    <string name="select_radio_station">Chọn đài phát thanh</string>
+    <string name="music_player_hidden">Trình phát nhạc đã được ẩn khỏi màn hình. Để hiển thị lại, vui lòng mở menu xserver và mở lại trình phát nhạc.</string>
+
+    <!-- Game Stores: Xbox -->
+    <string name="xbox_title">Xbox</string>
+    <string name="xbox_signin_sub">Đăng nhập bằng tài khoản Microsoft để tải xuống các trò chơi PC mà bạn sở hữu hoặc có quyền truy cập qua PC Game Pass.</string>
+    <string name="xbox_experimental">Thử nghiệm. Hãy dùng tài khoản mà bạn có thể chấp nhận mất.</string>
+    <string name="xbox_backend_missing">Bản dựng này thiếu phần phụ trợ Xbox.</string>
+    <string name="xbox_login_btn">Đăng nhập bằng Microsoft</string>
+    <string name="xbox_close">Đóng</string>
+    <string name="xbox_refresh">Làm mới</string>
+    <string name="xbox_view_library">Xem thư viện trò chơi</string>
+    <string name="xbox_installed_count">Đã cài đặt %1$d</string>
+    <string name="xbox_sign_out_title">Đăng xuất khỏi Xbox?</string>
+    <string name="xbox_sign_out_message">Tài khoản Microsoft đã lưu sẽ bị xóa. Các trò chơi đã cài đặt vẫn được giữ lại.</string>
+    <string name="xbox_signed_out">Đã đăng xuất khỏi Xbox. Các trò chơi đã cài đặt vẫn được giữ lại.</string>
+    <string name="xbox_login_preparing">Đang chuẩn bị đăng nhập Microsoft…</string>
+    <string name="xbox_login_webview_update">Đăng nhập Xbox cần Android 9 trở lên và Android System WebView mới nhất.</string>
+    <string name="xbox_login_completing">Đang hoàn tất đăng nhập Microsoft…</string>
+    <string name="xbox_login_failed">Đăng nhập Microsoft chưa hoàn tất. Hãy đóng cửa sổ này và thử lại.</string>
+    <string name="xbox_login_title">Đăng nhập Microsoft</string>
+    <string name="xbox_login_required">Hãy đăng nhập vào Xbox trước.</string>
+    <string name="xbox_search_hint">Tìm kiếm trong thư viện Xbox hoặc Microsoft Store…</string>
+    <string name="xbox_search_store">Tìm trong cửa hàng</string>
+    <string name="xbox_library_button">Thư viện</string>
+    <string name="xbox_search_no_results">Không có trò chơi PC nào khớp với tìm kiếm đó.</string>
+    <string name="xbox_search_count">Đã tìm thấy %1$d trò chơi PC</string>
+    <string name="xbox_search_failed">Tìm kiếm thất bại: %1$s</string>
+    <string name="xbox_loading_library">Đang đồng bộ thư viện Xbox của bạn…</string>
+    <string name="xbox_library_count">%1$d trò chơi PC trong thư viện của bạn</string>
+    <string name="xbox_library_failed">Không thể tải thư viện: %1$s</string>
+    <string name="xbox_library_empty">Chưa tìm thấy trò chơi PC nào. Thư viện liệt kê các trò chơi PC mà tài khoản của bạn sở hữu hoặc có qua PC Game Pass.</string>
+    <string name="xbox_owned">Đã sở hữu</string>
+    <string name="xbox_game_pass">PC Game Pass</string>
+    <string name="xbox_installed">Đã cài đặt</string>
+    <string name="xbox_not_in_library">Không có trong thư viện của bạn</string>
+    <string name="xbox_open_game">Nhấn để mở</string>
+    <string name="xbox_download_progress">Đang tải xuống… %1$d%% · %2$s / %3$s %4$s</string>
+    <string name="xbox_install_complete">Cài đặt hoàn tất. Thêm trò chơi vào lối tắt để chơi.</string>
+    <string name="xbox_download_failed">Tải xuống thất bại: %1$s</string>
+    <string name="xbox_update_verify">Cập nhật / xác minh</string>
+    <string name="xbox_view_in_store">Xem trên Microsoft Store</string>
+    <string name="xbox_how_it_runs">Phiên bản PC được tải xuống bằng giấy phép của chính bạn và chạy trong vùng chứa Wine mà bạn chọn khi thêm vào lối tắt. Mỗi lần khởi chạy đều kiểm tra giấy phép với Microsoft, vì vậy hãy chơi trực tuyến trong lần đầu. Nếu trò chơi yêu cầu VCRUNTIME140.dll, hãy cài Microsoft Visual C++ Redistributable trong vùng chứa.</string>
+    <string name="xbox_product_id">ID: %1$s</string>
+    <string name="xbox_installed_version">Đã cài đặt · %1$s%2$s</string>
+    <string name="xbox_in_pc_game_pass">Bao gồm trong PC Game Pass</string>
+    <string name="xbox_checking_package">Đang kiểm tra gói PC…</string>
+    <string name="xbox_package_choice">Chọn gói PC</string>
+    <string name="xbox_pc_only">Phiên bản PC không khả dụng</string>
+    <string name="xbox_uninstall_title">Gỡ cài đặt %1$s?</string>
+    <string name="xbox_uninstall_message">Các tệp của trò chơi sẽ bị xóa. Các lối tắt trỏ đến trò chơi sẽ ngừng hoạt động cho đến khi bạn cài đặt lại.</string>
+    <string name="xbox_launch_failed">Khởi chạy Xbox thất bại: %1$s</string>
+    <string name="xbox_shortcut_missing_id">Lối tắt Xbox này không có ID sản phẩm; hãy thêm lại trò chơi từ cửa hàng Xbox.</string>
+    <string name="xbox_preparing_game">Đang chuẩn bị trò chơi Xbox…</string>
+    <string name="stores_desc_xbox">Đăng nhập bằng Microsoft để tải xuống các trò chơi PC mà bạn sở hữu hoặc có quyền truy cập qua PC Game Pass.</string>
+    <string name="containers_empty_hint">Chạm nút + để tạo vùng chứa đầu tiên của bạn.</string>
+    <string name="drawer_library">Thư viện</string>
+    <string name="drawer_system">Hệ thống</string>
+    <string name="drawer_tagline">Windows trên Android</string>
+    <string name="drawer_tools">Công cụ</string>
+    <string name="export_complete">Đã xuất bản lưu</string>
+    <string name="export_failed">Xuất bản lưu thất bại</string>
+    <string name="import_failed">Nhập bản lưu thất bại</string>
+    <string name="import_save_success">Đã nhập bản lưu thành công</string>
+    <string name="more_options">Thêm tùy chọn</string>
+    <string name="theme_accent_color">Màu nhấn</string>
+    <string name="theme_applies_live">Thay đổi được áp dụng ngay lập tức</string>
+    <string name="theme_custom_accent">Màu nhấn tùy chỉnh</string>
+    <string name="theme_custom_hint">Vuốt qua bảng màu hoặc tinh chỉnh sắc độ bên dưới.</string>
+    <string name="theme_presets">Mẫu thiết lập giao diện</string>
+    <string name="theme_preview">Xem trước</string>
+    <string name="theme_preview_subtitle">Xem nhanh giao diện mới của bạn</string>
+    <string name="theme_reset">Đặt lại về mặc định</string>
+    <string name="theme_wizard_note">Bạn có thể tinh chỉnh hoặc đặt lại sau từ Giao diện trong menu chính.</string>
+    <string name="wizard_theme_message">Chọn giao diện cho Winlator@Frost. Chọn một mẫu thiết lập hoặc màu nhấn - bạn có thể tinh chỉnh sau từ Giao diện trong menu chính.</string>
+    <string name="wizard_theme_title">Giao diện</string>
 </resources>

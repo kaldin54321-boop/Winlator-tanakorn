@@ -5,6 +5,117 @@
 #include "string_utils.h"
 #include "jni_utils.h"
 
+// Bridge for ICD-only host drivers (see vulkan_wrapper.h). initVulkanWrapper()
+// fills this in when the loaded library exposes vk_icd* instead of the
+// standard global entrypoints.
+PFN_vkIcdGetInstanceProcAddr vortekIcdGetInstanceProcAddr = NULL;
+
+PFN_vkVoidFunction VKAPI_CALL vortekIcdGetInstanceProcAddrShim(VkInstance instance, const char* pName) {
+    return vortekIcdGetInstanceProcAddr ? vortekIcdGetInstanceProcAddr(instance, pName) : NULL;
+}
+
+// The request handler deserializes client supplied counts into stack arrays all
+// over request_handler.c (submits, barriers, regions, descriptor writes, ...).
+// bionic's default thread stack is 1 MiB, which heavy games blow through when
+// they submit wide batches, so give this thread real headroom.
+#define REQUEST_HANDLER_THREAD_STACK_SIZE (16 * 1024 * 1024)
+
+// Every live context is listed here so destroyVkContext() can tell a real context
+// from a pointer that was already released. The Java side clears a client's tag
+// when it tears a context down, but a connection can still be shut down twice
+// (handleExistingConnection() and killAllConnections() both funnel into
+// handleConnectionShutdown()), and without this check the second call would walk
+// freed memory: a garbage thread id fed to pthread_join(), then
+// TextureDecoder_destroy() locking mutexes that were already destroyed.
+#define MAX_TRACKED_CONTEXTS 16
+
+static pthread_mutex_t trackedContextsMutex = PTHREAD_MUTEX_INITIALIZER;
+static void* trackedContexts[MAX_TRACKED_CONTEXTS];
+static int trackedContextCount = 0;
+
+static void trackContext(VkContext* context) {
+    pthread_mutex_lock(&trackedContextsMutex);
+    if (trackedContextCount < MAX_TRACKED_CONTEXTS) trackedContexts[trackedContextCount++] = context;
+    pthread_mutex_unlock(&trackedContextsMutex);
+}
+
+// Removes the context and reports whether it was still live.
+static bool untrackContext(VkContext* context) {
+    bool found = false;
+    pthread_mutex_lock(&trackedContextsMutex);
+    for (int i = 0; i < trackedContextCount; i++) {
+        if (trackedContexts[i] != context) continue;
+        trackedContexts[i] = trackedContexts[trackedContextCount - 1];
+        trackedContextCount--;
+        found = true;
+        break;
+    }
+    pthread_mutex_unlock(&trackedContextsMutex);
+    return found;
+}
+
+typedef struct DeferredShaderModule {
+    VkDevice device;
+    void* shaderModule;
+} DeferredShaderModule;
+
+// Frees wrappers the guest destroyed while pipeline workers could still be
+// inspecting them. Every job has finished by the time this runs (the list is
+// only touched by the serialized request handler and, after it was joined, by
+// context teardown), so the wrapper is no longer reachable from any worker.
+static void destroyDeferredShaderModules(VkContext* context) {
+    for (int i = 0; i < context->deferredShaderModules.size; i++) {
+        DeferredShaderModule* deferred = context->deferredShaderModules.elements[i];
+        destroyVkObject(context->wrapper, VK_OBJECT_TYPE_SHADER_MODULE, deferred->device, deferred->shaderModule);
+        MEMFREE(deferred);
+    }
+    context->deferredShaderModules.size = 0;
+}
+
+void asyncPipelineJobQueued(VkContext* context) {
+    pthread_mutex_lock(&context->asyncPipelineMutex);
+    context->pendingAsyncPipelines++;
+    pthread_mutex_unlock(&context->asyncPipelineMutex);
+}
+
+void asyncPipelineJobFinished(VkContext* context) {
+    pthread_mutex_lock(&context->asyncPipelineMutex);
+    if (context->pendingAsyncPipelines > 0) context->pendingAsyncPipelines--;
+    pthread_cond_broadcast(&context->asyncPipelineCond);
+    pthread_mutex_unlock(&context->asyncPipelineMutex);
+}
+
+void waitForPendingAsyncPipelines(VkContext* context) {
+    if (!context) return;
+
+    pthread_mutex_lock(&context->asyncPipelineMutex);
+    while (context->pendingAsyncPipelines > 0) {
+        pthread_cond_wait(&context->asyncPipelineCond, &context->asyncPipelineMutex);
+    }
+    pthread_mutex_unlock(&context->asyncPipelineMutex);
+
+    destroyDeferredShaderModules(context);
+}
+
+void destroyOrDeferShaderModule(VkContext* context, VkDevice device, void* shaderModule) {
+    if (!shaderModule) return;
+
+    bool defer;
+    pthread_mutex_lock(&context->asyncPipelineMutex);
+    defer = context->pendingAsyncPipelines > 0;
+    if (defer) {
+        DeferredShaderModule* deferred = calloc(1, sizeof(DeferredShaderModule));
+        deferred->device = device;
+        deferred->shaderModule = shaderModule;
+        ArrayList_add(&context->deferredShaderModules, deferred);
+    }
+    pthread_mutex_unlock(&context->asyncPipelineMutex);
+
+    // With no job in flight nothing can reference the module anymore, so the
+    // original synchronous free stays the common path.
+    if (!defer) destroyVkObject(context->wrapper, VK_OBJECT_TYPE_SHADER_MODULE, device, shaderModule);
+}
+
 static void loadJMethods(JMethods* jmethods) {
     JNIEnv* env;
     (*jmethods->jvm)->AttachCurrentThread(jmethods->jvm, &env, NULL);
@@ -15,6 +126,7 @@ static void loadJMethods(JMethods* jmethods) {
     jmethods->getWindowHeight = (*env)->GetMethodID(env, cls, "getWindowHeight", "(I)I");
     jmethods->getWindowHardwareBuffer = (*env)->GetMethodID(env, cls, "getWindowHardwareBuffer", "(IZ)J");
     jmethods->updateWindowContent = (*env)->GetMethodID(env, cls, "updateWindowContent", "(I)V");
+    jmethods->resizeWindow = (*env)->GetMethodID(env, cls, "resizeWindow", "(III)Z");
 }
 
 static ExtraDataRequest* waitForExtraDataRequest(VkContext* context, uint16_t requestId) {
@@ -88,10 +200,20 @@ static bool setupRingBuffers(VkContext* context) {
     shmFds[1] = ashmemCreateRegion("vt-client-ring", RingBuffer_getSHMemSize(CLIENT_RING_BUFFER_SIZE));
 
     context->serverRing = RingBuffer_create(shmFds[0], SERVER_RING_BUFFER_SIZE);
-    if (!context->serverRing) return false;
+    if (!context->serverRing) {
+        close(shmFds[0]);
+        close(shmFds[1]);
+        return false;
+    }
 
     context->clientRing = RingBuffer_create(shmFds[1], CLIENT_RING_BUFFER_SIZE);
-    if (!context->clientRing) return false;
+    if (!context->clientRing) {
+        RingBuffer_free(context->serverRing);
+        context->serverRing = NULL;
+        close(shmFds[0]);
+        close(shmFds[1]);
+        return false;
+    }
 
     int result = send_fds(context->clientFd, shmFds, 2, NULL, 0);
     close(shmFds[0]);
@@ -99,22 +221,42 @@ static bool setupRingBuffers(VkContext* context) {
 
     if (result < 0) return false;
 
-    pthread_create(&context->requestHandlerThread, NULL, requestHandlerThread, context);
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, REQUEST_HANDLER_THREAD_STACK_SIZE);
+
+    int res = pthread_create(&context->requestHandlerThread, &attr, requestHandlerThread, context);
+
+    pthread_attr_destroy(&attr);
+
+    if (res != 0) {
+        context->requestHandlerThread = 0;
+        return false;
+    }
     return true;
 }
 
 VkContext* createVkContext(JNIEnv* env, jobject obj, int clientFd, jobject options) {
     jobjectArray exposedDeviceExtensions = getJFieldByName(env, options, "exposedDeviceExtensions", JSIGNATURE_ARRAY_STRING).l;
 
+    println("vortek-renderer: build %s (pid=%d)", VORTEK_RENDERER_BUILD, getpid());
+
     VkContext* context = calloc(1, sizeof(VkContext));
+    trackContext(context);
+    context->wrapper = calloc(1, sizeof(VulkanWrapper));
+    initVulkanWrapper(context->wrapper, vortekLibVulkan);
     context->clientFd = clientFd;
     context->vkMaxVersion = getJFieldByName(env, options, "vkMaxVersion", "I").i;
     context->maxDeviceMemory = getJFieldByName(env, options, "maxDeviceMemory", "S").s;
     context->imageCacheSize = getJFieldByName(env, options, "imageCacheSize", "S").s;
     context->resourceMemoryType = getJFieldByName(env, options, "resourceMemoryType", "B").b;
+    context->lowTexMem = getJFieldByName(env, options, "lowTexMem", "Z").z;
+    context->fristonerrWrapper = getJFieldByName(env, options, "fristoneWrapper", "Z").z;
     context->exposedDeviceExtensions = jstringArrayToCharArray(env, exposedDeviceExtensions);
 
     pthread_mutex_init(&context->extraDataRequestsMutex, NULL);
+    pthread_mutex_init(&context->asyncPipelineMutex, NULL);
+    pthread_cond_init(&context->asyncPipelineCond, NULL);
 
     context->memoryPool.data = calloc(MEMORY_POOL_MAX_SIZE, 1);
     context->threadPool = ThreadPool_init(THREAD_POOL_NUM_THREADS);
@@ -131,20 +273,46 @@ VkContext* createVkContext(JNIEnv* env, jobject obj, int clientFd, jobject optio
 }
 
 void destroyVkContext(JNIEnv* env, VkContext* context) {
+if (!context) return;
+
+    // A context that is not on the live list has already been torn down. Touching
+    // it would mean reading freed memory to decide what to free, so bail out
+    // before anything here can trip over a destroyed mutex or thread.
+    if (!untrackContext(context)) return;
+
     context->status = VK_ERROR_DEVICE_LOST;
 
     if (context->requestHandlerThread) {
-        RingBuffer_setStatus(context->serverRing, RING_STATUS_EXIT);
-        RingBuffer_setStatus(context->clientRing, RING_STATUS_EXIT);
+        if (context->serverRing) RingBuffer_setStatus(context->serverRing, RING_STATUS_EXIT);
+        if (context->clientRing) RingBuffer_setStatus(context->clientRing, RING_STATUS_EXIT);
         pthread_join(context->requestHandlerThread, NULL);
+        context->requestHandlerThread = 0;
+    }
 
+    // Pipeline jobs hold the device and shader-module wrappers after the client
+    // moved on; drain them before the device-owned texture decoder and the pool
+    // go away. vt_handle_vkDestroyDevice() already does this on the regular
+    // guest teardown path, but the connection can also die without it (guest
+    // exit/crash), and the wrappers must not be freed under a running worker.
+    waitForPendingAsyncPipelines(context);
+
+    // The texture decoder keeps a pointer into the pool, and its deferred copies
+    // are only drained by the handler thread, so tear it down while the handler
+    // is gone but the workers are still alive.
+    if (context->textureDecoder) {
+        TextureDecoder_destroy(context->textureDecoder);
+        context->textureDecoder = NULL;
+    }
+
+    if (context->threadPool) {
         ThreadPool_destroy(context->threadPool);
         context->threadPool = NULL;
-
-        context->requestHandlerThread = 0;
-        RingBuffer_free(context->serverRing);
-        RingBuffer_free(context->clientRing);
     }
+
+    RingBuffer_free(context->serverRing);
+    context->serverRing = NULL;
+    RingBuffer_free(context->clientRing);
+    context->clientRing = NULL;
 
     if (context->jmethods.obj) {
         (*env)->DeleteGlobalRef(env, context->jmethods.obj);
@@ -153,22 +321,25 @@ void destroyVkContext(JNIEnv* env, VkContext* context) {
 
     context->graphicsQueueIndex = 0;
 
-    if (context->textureDecoder) {
-        TextureDecoder_destroy(context->textureDecoder);
-        context->textureDecoder = NULL;
-    }
-
     ArrayList_free(context->exposedDeviceExtensions, true);
     context->exposedDeviceExtensions = NULL;
 
     ArrayList_free(context->disabledDeviceExtensions, true);
     context->disabledDeviceExtensions = NULL;
 
+    // The wait above already drained this list; keep teardown leak-free even if
+    // a job was queued but never started.
+    destroyDeferredShaderModules(context);
+    ArrayList_free(&context->deferredShaderModules, false);
+    pthread_mutex_destroy(&context->asyncPipelineMutex);
+    pthread_cond_destroy(&context->asyncPipelineCond);
+
     ArrayList_free(&context->extraDataRequests, true);
     pthread_mutex_destroy(&context->extraDataRequestsMutex);
 
     MEMFREE(context->memoryPool.data);
     MEMFREE(context->engineName);
+    MEMFREE(context->wrapper);
     free(context);
 }
 

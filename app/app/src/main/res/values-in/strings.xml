@@ -23,6 +23,10 @@
     <string name="toggle_fullscreen">Layar Penuh</string>
     <string name="exit">Keluar</string>
     <string name="no_control_element_selected">Tidak ada elemen kontrol yang dipilih</string>
+    <string name="no_controller_changes_detected">Tidak ada perubahan pada pengontrol yang terdeteksi</string>
+    <string name="undo">Urungkan</string>
+    <string name="redo">Ulangi</string>
+    <string name="reset_controller">Atur ulang pengontrol</string>
     <string name="scale">Skala</string>
     <string name="shape">Bentuk</string>
     <string name="type">Tipe</string>
@@ -226,43 +230,62 @@
         <i><b>CNC DDraw</b></i> adalah implementasi DirectDraw untuk game klasik.
     ]]></string>
     <string name="box64_env_var_help__dynarec_safeflags"><![CDATA[
-        Penanganan bendera pada opcode CALL/RET<br /><br />
-        <b>0</b> : Memperlakukan CALL/RET seolah-olah tidak memerlukan bendera (lebih cepat, tidak stabil)<br />
-        <b>1</b> : Sebagian besar RET membutuhkan bendera, sebagian besar CALL tidak<br />
-        <b>2</b> : Semua CALL/RET membutuhkan bendera (lebih lambat)
+        Penanganan flag pada opcode CALL/RET dan kasus tepi lainnya.<br /><br /><b>0</b> : Menganggap CALL/RET tidak pernah membutuhkan flag. Tercepat, tetapi dapat merusak program yang membaca flag tepat setelah call/return.<br /><b>1</b> : Sebagian besar RET masih membutuhkan flag, sebagian besar CALL tidak. Seimbang secara default.<br /><b>2</b> : Semua CALL/RET membutuhkan flag dan semua kasus tepi ditangani. Terlambat, kompatibilitas teraman.
     ]]></string>
-    <string name="box64_env_var_help__dynarec_fastnan">Generasi -NAN seperti pada x86</string>
+    <string name="box64_env_var_help__dynarec_fastnan"><![CDATA[
+        Pembuatan -NaN seperti di x86.<br /><br /><b>0</b> : Meniru pembuatan -NaN (quiet NaN negatif) x86 secara tepat dan propagasinya melalui operasi. Akurat untuk perangkat lunak yang memeriksa bit tanda NaN, tetapi lebih lambat karena kasus khusus harus diuji.<br /><b>1</b> : Tidak melakukan hal khusus apa pun dengan pembuatan -NaN. Jauh lebih cepat, dan hampir semua program nyata menghasilkan hasil yang sama; hanya kode yang secara eksplisit memeriksa tanda NaN yang dapat berperilaku berbeda. [Default]
+    ]]></string>
     <string name="box64_env_var_help__dynarec_fastround"><![CDATA[
-        Generasi pembulatan x86 yang presisi<br /><br />
-        <b>0</b> : Buat pembulatan float/double -> int seperti x86<br />
-        <b>1</b> : Jangan lakukan hal khusus pada kasus pembulatan batas<br />
-        <b>2</b> : Pembulatan cepat double -> float
+        Pembuatan pembulatan x86 yang presisi.<br /><br /><b>0</b> : Menghasilkan pembulatan float/double ke int persis seperti di x86, dan menggunakan mode pembulatan saat ini untuk komputasi float/double. Paling akurat, paling lambat.<br /><b>1</b> : Tidak melakukan hal khusus apa pun pada kasus tepi pembulatan, agar secepat mungkin (tanpa konversi INF/NAN/overflow ke MIN_INT). [Default]<br /><b>2</b> : Pembulatan presisi seperti mode 0, tetapi dengan konversi int ke float/double yang cepat.
     ]]></string>
-    <string name="box64_env_var_help__dynarec_x87double">Penggunaan Float/Double untuk emulasi x87</string>
+    <string name="box64_env_var_help__dynarec_x87double"><![CDATA[
+        Penggunaan float/double untuk emulasi x87.<br /><br /><b>0</b> : Mencoba menggunakan float presisi tunggal untuk matematika x87 ketika nilainya muat. Lebih cepat dan memakai memori lebih sedikit, tetapi hasil antara kehilangan presisi. [Default]<br /><b>1</b> : Hanya menggunakan presisi ganda untuk emulasi x87. Hasil lebih akurat, sedikit lebih lambat.<br /><b>2</b> : Hanya menggunakan double, dan juga menghormati pengaturan kontrol presisi x87 (mode presisi rendah). Paling setia pada perilaku x87 asli, paling lambat dari ketiganya.
+    ]]></string>
     <string name="box64_env_var_help__dynarec_bigblock"><![CDATA[
-        Pembuatan BigBlock Dynarec<br /><br />
-        <b>0</b> : Jangan coba membuat blok sebesar mungkin<br />
-        <b>1</b> : Buat blok Dynarec sebesar mungkin<br />
-        <b>2</b> : Buat blok Dynarec lebih besar (lanjutkan jika tumpang tindih)<br />
-        <b>3</b> : Buat blok Dynarec lebih besar (semua tipe memori)
+        Pembangunan BigBlock Dynarec.<br /><br /><b>0</b> : Jangan mencoba membangun blok sebesar mungkin, cocok untuk program yang menggunakan banyak thread dan JIT, seperti Unity.<br /><b>1</b> : Bangun blok Dynarec sebesar mungkin.<br /><b>2</b> : Bangun blok Dynarec lebih besar (lanjutkan ketika blok tumpang tindih, tetapi hanya untuk blok di memori ELF). [Default]<br /><b>3</b> : Bangun blok Dynarec lebih besar (lanjutkan ketika blok tumpang tindih, untuk semua jenis memori), performa terbaik untuk program Wine.
     ]]></string>
     <string name="box64_env_var_help__dynarec_strongmem"><![CDATA[
-        Simulasi model Memori Kuat<br /><br />
-        <b>0</b> : Jangan coba hal khusus<br />
-        <b>1</b> : Aktifkan Pembatas Memori saat menulis ke memori<br />
-        <b>2</b> : Pembatas Memori pada setiap penulisan dengan MOV<br />
-        <b>3</b> : Pembatas Memori saat membaca dari memori
+        Simulasi model memori kuat x86.<br /><br />ARM memiliki model memori lemah, jadi tanpa barrier kode yang diterjemahkan dapat menyusun ulang akses memori dengan cara yang tidak diharapkan program x86. Nilai lebih tinggi lebih lambat tetapi lebih aman.<br /><b>0</b> : Tidak mencoba hal khusus apa pun. Tercepat; cukup untuk sebagian besar game. [Default]<br /><b>1</b> : Aktifkan beberapa barrier memori saat menulis ke memori (model kuat terbatas).<br /><b>2</b> : Semua dari 1, ditambah barrier memori pada instruksi SIMD.<br /><b>3</b> : Semua dari 2, ditambah barrier memori saat membaca dari memori dan pada beberapa opcode SSE/SSE2. Paling ketat yang ditawarkan di sini, paling lambat.
     ]]></string>
     <string name="box64_env_var_help__dynarec_weakbarrier"><![CDATA[
-        Sesuaikan pembatas memori untuk mengurangi dampak performa<br /><br />
-        <b>0</b> : Gunakan pembatas aman biasa<br />
-        <b>1</b> : Gunakan pembatas lemah untuk peningkatan performa<br />
-        <b>2</b> : Nonaktifkan pembatas penulisan terakhir
+        Penyetelan barrier memori untuk mengurangi dampak performa dari strongmem.<br /><br /><b>0</b> : Gunakan barrier aman reguler.<br /><b>1</b> : Gunakan barrier lemah untuk peningkatan performa lebih [Default]<br /><b>2</b> : Semua dari 1, ditambah menonaktifkan barrier penulisan terakhir.
     ]]></string>
-    <string name="box64_env_var_help__dynarec_forward">Menentukan nilai maju maksimum yang diizinkan saat membuat Blok</string>
-    <string name="box64_env_var_help__dynarec_callret">Optimalisasi opcode CALL/RET</string>
-    <string name="box64_env_var_help__dynarec_wait">Menentukan apakah Dynarec akan menunggu FillBlock siap atau tidak</string>
-    <string name="box64_env_var_help__dynarec_nativeflags">Kode yang dihasilkan akan menggunakan bendera asli jika memungkinkan</string>
+    <string name="box64_env_var_help__dynarec_forward"><![CDATA[
+        Celah maju maksimum yang diizinkan saat membangun blok.<br /><br />Ketika sebuah blok berakhir, Dynarec dapat memperpanjangnya melewati celah pendek untuk mencapai target lompatan maju berikutnya alih-alih keluar lebih awal.<br /><b>0</b> : Tanpa perpanjangan maju; blok berhenti di batas alaminya.<br /><b>128</b> : Izinkan celah hingga 128 byte. [Default]<br /><b>256 / 512 / 1024</b> : Izinkan celah hingga sekian byte. Blok yang lebih besar berarti lebih sedikit pintu keluar dan performa lebih baik, tetapi waktu kompilasi lebih lama dan penggunaan memori lebih banyak. Nilai yang tidak valid kembali ke 128.
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_callret"><![CDATA[
+        Optimasi opcode CALL/RET.<br /><br /><b>0</b> : Jangan optimalkan CALL/RET; panggilan dan pengembalian melewati tabel lompatan. Jalur teraman, sedikit lebih lambat pada kode yang banyak memanggil.<br /><b>1</b> : Optimalkan CALL/RET dengan melewatkan tabel lompatan ketika blok target sudah diketahui. Eksekusi lebih cepat, terutama pada kode dengan banyak panggilan. [Default]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_wait"><![CDATA[
+        Apakah Dynarec menunggu blok yang sedang dibangun di thread lain.<br /><br /><b>0</b> : Jangan menunggu; gunakan interpreter hingga blok siap. Dapat memulai lebih cepat pada program multithread masif atau berat JIT (seperti Unity), dengan biaya kerja kompilasi ganda.<br /><b>1</b> : Tunggu FillBlock selesai, lalu jalankan hanya kode yang telah dikompilasi. [Default]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_nativeflags"><![CDATA[
+        Penggunaan flag asli (ARM host) dalam kode yang dihasilkan.<br /><br /><b>0</b> : Jangan gunakan flag asli; flag x86 selalu dihitung secara eksplisit, persis seperti perangkat keras asli. Teraman untuk kode yang sensitif terhadap flag, lebih lambat.<br /><b>1</b> : Gunakan flag asli bila memungkinkan, dan hanya terjemahkan ke flag x86 ketika instruksi benar-benar membacanya. Lebih cepat, dengan hasil identik untuk hampir semua program. [Default]
+    ]]></string>
+    <string name="box64_env_var_help__avx"><![CDATA[
+        Ekspos ekstensi AVX ke CPUID dan file cpuinfo tamu.<br /><br /><b>0</b> : Jangan ekspos AVX. Program kembali ke jalur kode SSE, dan beberapa game modern mungkin menolak untuk mulai.<br /><b>1</b> : Ekspos AVX, BMI1, F16C, dan VAES. Mengaktifkan gelombang pertama optimasi AVX di banyak engine.<br /><b>2</b> : Semua dari 1, ditambah AVX2, BMI2, FMA, ADX, VPCLMULQDQ, dan RDRAND. Set fitur AVX2 lengkap, diimplementasikan sepenuhnya di Dynarec pada ARM64 (default di sana). Jika game crash dengan 2, turunkan ke 1 atau 0 untuk mengisolasi penyebabnya.
+    ]]></string>
+    <string name="box64_env_var_help__maxcpu"><![CDATA[
+        Jumlah maksimum core CPU yang diekspos ke program tamu.<br /><br /><b>0</b> : Laporkan jumlah core aktual perangkat. [Default]<br /><b>4 / 8 / 16 / 32 / 64</b> : Laporkan tepat sejumlah core tersebut, terlepas dari perangkat keras asli. Game menyesuaikan ukuran kumpulan thread-nya dari nilai ini: angka lebih rendah dapat mengurangi perebutan pada ponsel big.LITTLE, sementara angka lebih tinggi dapat membuka paralelisme lebih banyak pada engine yang berskala baik. Melaporkan lebih banyak core daripada yang ada juga dapat menyebabkan oversubscription dan tersendat, jadi sesuaikan dengan perangkat Anda.
+    ]]></string>
+    <string name="box64_env_var_help__unityplayer"><![CDATA[
+        Deteksi UnityPlayer dan terapkan pengaturan konservatif.<br /><br /><b>0</b> : Tidak melakukan apa pun; tanpa deteksi UnityPlayer.<br /><b>1</b> : Deteksi UnityPlayer (Windows atau Linux) dan terapkan BOX64_UNITY=1 saat terdeteksi: kode deteksi khusus Windows dan model memori kuat, yang menjaga game Unity tetap stabil. [Default]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_aligned_atomics"><![CDATA[
+        Hasilkan hanya atomik yang sejajar (hanya tersedia di Arm64 untuk saat ini).<br /><br /><b>0</b> : Hasilkan juga kode penanganan untuk atomik yang tidak sejajar, sehingga opcode berawalan LOCK berfungsi pada alamat apa pun. Aman untuk setiap program. [Default]<br /><b>1</b> : Hasilkan hanya atomik yang sejajar. Kode yang diterjemahkan lebih cepat dan lebih kecil, tetapi operasi LOCK pada alamat tidak sejajar akan crash dengan SIGBUS alih-alih diemulasi. Aktifkan hanya untuk game berat atomik yang diketahui selalu menjaga datanya sejajar.
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_df"><![CDATA[
+        Aktifkan atau nonaktifkan penggunaan flag tertunda (deferred flags).<br /><br />Dengan flag tertunda, kode yang dihasilkan tidak menghitung flag x86 segera; ia mencatat cara menghitungnya dan hanya mewujudkan flag tersebut jika instruksi berikutnya benar-benar membacanya.<br /><b>0</b> : Nonaktifkan flag tertunda; flag dihitung segera oleh setiap instruksi yang menetapkannya. Paling kompatibel, lebih lambat.<br /><b>1</b> : Aktifkan flag tertunda. Kode yang dihasilkan lebih cepat, hasil identik untuk hampir semua program. [Default]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_dirty"><![CDATA[
+        Izinkan melanjutkan menjalankan blok yang tidak terlindungi dan berpotensi kotor (halamannya berisi kode dan data yang sedang ditulis).<br /><br /><b>0</b> : Jangan izinkan; blok berhenti dan diuji ulang saat halamannya ditulis. Teraman dengan kode yang memodifikasi diri sendiri dan packer. [Default]<br /><b>1</b> : Izinkan melanjutkan menjalankan blok yang menulis data ke halaman yang sama dengan kodenya sendiri. Waktu pemuatan dapat membaik nyata pada beberapa game, tetapi crash tak terduga mungkin terjadi.<br /><b>2</b> : Seperti 1, ditambah: ketika HotPage terdeteksi, halaman itu ditandai NEVERCLEAN: halaman tetap tidak terlindungi dan blok-bloknya selalu diuji. Tercepat, tetapi beberapa kasus modifikasi mandiri mungkin terlewat. Catatan: sakelar pada dialog ini hanya memilih antara 0 dan 1.
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_pause"><![CDATA[
+        Emulasi instruksi PAUSE x86, yang digunakan spinlock saat menunggu thread lain. Dapat membantu performa spinlock.<br /><br /><b>0</b> : Abaikan instruksi PAUSE. Thread yang berputar bereaksi tercepat tetapi membakar CPU penuh. [Default]<br /><b>1</b> : Emulasi PAUSE dengan hint YIELD ARM. Hampir gratis, dan lebih sopan terhadap scheduler dan core lain.<br /><b>2</b> : Emulasi PAUSE dengan WFI (wait for interrupt). Konsumsi daya jauh lebih rendah saat berputar, mungkin menambah sedikit latensi.<br /><b>3</b> : Emulasi PAUSE dengan SEVL+WFE. Hemat daya serupa dengan WFI, dengan sinyal event terlebih dahulu.
+    ]]></string>
+    <string name="box64_env_var_help__mmap32"><![CDATA[
+        Paksa pemetaan memori yang kompatibel dengan 32-bit.<br /><br /><b>0</b> : Jangan paksa pemetaan memori 32-bit; alokasi dapat mendarat di mana saja dalam ruang alamat 64-bit.<br /><b>1</b> : Paksa alokasi mmap ke ruang rendah 4GB agar program 64-bit yang menjalankan kode 32-bit (seperti Wine WOW64) dapat menggunakan pointer 32-bit dengan aman. Juga dapat meningkatkan performa judul WOW64. [Default]
+    ]]></string>
     <string name="columns">Kolom</string>
     <string name="directinput_mapper_type">Tipe Mapper DirectInput</string>
     <string name="desktop">Desktop</string>
@@ -320,6 +343,11 @@
     <string name="volume">Volume</string>
     <string name="average_latency">Latensi Rata-rata</string>
     <string name="performance_mode">Mode Performa</string>
+    <string name="sound_output">Output Suara</string>
+    <string name="sound_output_stereo">Stereo</string>
+    <string name="sound_output_mono">Mono</string>
+    <string name="sound_output_left">Kiri</string>
+    <string name="sound_output_right">Kanan</string>
     <string name="audio">Audio</string>
     <string name="opengl_version">Versi OpenGL</string>
     <string name="disable_vertex_array_bgra">Nonaktifkan vertex array BGRA</string>
@@ -436,6 +464,8 @@
     <string name="wizard_files_access_description">Memungkinkan pemasangan berkas sistem (rootfs).</string>
     <string name="wizard_all_files_access">Izin Semua Berkas (opsional)</string>
     <string name="wizard_all_files_access_description">Memungkinkan pengelolaan berkas di penyimpanan.</string>
+    <string name="wizard_notifications_access">Notifikasi (disarankan)</string>
+    <string name="wizard_notifications_access_description">Mengizinkan notifikasi untuk berita, video, dan pos forum baru di Social Hub.</string>
     <string name="wizard_grant">Izinkan</string>
     <string name="wizard_granted">Diizinkan</string>
     <string name="wizard_not_granted">Ditolak</string>
@@ -445,8 +475,8 @@
     <string name="wizard_rootfs_installed">Berkas sistem telah terpasang.</string>
     <string name="wizard_tap_to_retry">Ketuk untuk mencoba lagi.</string>
     <string name="wizard_need_files_permission">Harap berikan izin Berkas!</string>
-    <string name="wizard_box64_title">Pengaturan Box64 &amp; Wine</string>
-    <string name="wizard_box64_message">Pilih prasetel Box64 dan kelola versi Wine.</string>
+    <string name="wizard_box64_title">Penyiapan Box64</string>
+    <string name="wizard_box64_message">Pilih preset Box64 dan kelola file RC Box64. Ini adalah opsi yang sama dengan yang ada di Pengaturan dan menu utama serta dapat diubah nanti.</string>
     <string name="wizard_container_title">Pembuatan Kontainer</string>
     <string name="wizard_container_message">Buat kontainer pertama Anda untuk menjalankan program.</string>
     <string name="wizard_input_controls_title">Pengaturan Kontrol Input</string>
@@ -502,7 +532,6 @@
     <string name="add_icons_from_storage">Tambah Ikon dari Penyimpanan</string>
     <string name="tap_icon_to_remove_hint">Ketuk ikon untuk menghapusnya.</string>
     <string name="no_icons_in_pack">Belum ada ikon di paket ini.</string>
-    <string name="component_source">Sumber Komponen</string>
     <string name="add_to_home_screen">Tambah ke Layar Utama</string>
     <string name="export_to_frontend">Ekspor ke Front-End</string>
     <string name="shortcut_added_to_home_screen">Pintasan ditambahkan ke Layar Utama.</string>
@@ -607,9 +636,10 @@
     <string name="use_device_locale">Gunakan bahasa perangkat</string>
     <string name="use_device_timezone">Gunakan zona waktu perangkat</string>
     <string name="env_var_managed_by_config">Variabel ini dikelola oleh dialognya sendiri.</string>
-    <string name="fgs_notification_channel_desc">Menjaga Winlator@Frost tetap berjalan di latar belakang.</string>
-    <string name="fgs_notification_content_container_background">Sesi kontainer berjalan di latar belakang</string>
-    <string name="fgs_notification_content_container_foreground">Sesi kontainer aktif</string>
+    <string name="fgs_notification_channel_desc">Menjaga Winlator@Frost tetap berjalan di latar belakang agar sesi Wine tidak terganggu oleh pengelolaan proses latar belakang Android.</string>
+    <string name="fgs_notification_channel_name">Layanan Latar Depan Winlator@Frost</string>
+    <string name="fgs_notification_content_container_background">Winlator@Frost berjalan di latar belakang, jangan tutup atau geser notifikasi ini</string>
+    <string name="fgs_notification_content_container_foreground">Winlator@Frost sedang berjalan, jangan tutup atau geser notifikasi ini</string>
     <string name="fgs_notification_content_else">Winlator@Frost berjalan di latar belakang</string>
     <string name="save_mem_on_run_from_steam">Hemat memori saat menjalankan dari Steam</string>
     <string name="present_mode">Mode Presentasi</string>
@@ -1077,4 +1107,247 @@
         <item quantity="one">%1$d balasan</item>
         <item quantity="other">%1$d balasan</item>
     </plurals>
+    <string name="panvk_driver_hint">Mesa PanVK 26.3 bawaan (Mesa upstream + kbase) ditujukan untuk GPU Mali yang tidak didukung paket FristOneRR, termasuk model CSF terbaru. GPU Mali yang didukung FristOneRR (misalnya Mali-G57) memakai paket FristOneRR 3.7 bawaan. Paket buatan Termux seperti 2.0-rc1 memerlukan libz.so.1/libzstd.so.1 dan tidak dapat dimuat di aplikasi ini.</string>
+    <string name="panvk_driver_unloadable">Driver PanVK %1$s tidak dapat dimuat pada build ini (hilang: %2$s). Pilih driver PanVK lain. Memulai tanpa PanVK.</string>
+    <string name="panvk_driver_auto_switched">Driver PanVK %1$s tidak dapat dimuat (hilang: %2$s). Menggunakan %3$s sebagai gantinya.</string>
+    <string name="panvk_driver_library_missing">Driver PanVK %1$s tidak memiliki pustaka Vulkan; pasang ulang paket driver yang lengkap.</string>
+    <string name="panvk_driver_none">Tidak ada driver PanVK yang dapat dimuat. Pasang ulang aplikasi atau impor paket driver PanVK.</string>
+    <string name="panvk_driver_status_unloadable">Tidak dapat memuat driver ini: hilang %1$s</string>
+    <string name="panvk_fristonerr_wrapper">Wrapper FristOneRR</string>
+    <string name="panvk_fristonerr_wrapper_hint">Memuat driver PanVK yang dipilih melalui wrapper Mesa FristOneRR (BC ke ASTC, fitur tiruan DXVK 1.x) alih-alih penanganan PanVK bawaan Vortek.</string>
+    <string name="panvk_heap_mb">Heap GPU (PANVK_HEAP_MB)</string>
+    <string name="panvk_tiler_heap_mb">Heap Tiler (PANVK_TILER_HEAP_MB)</string>
+    <string name="panvk_poly_heap_mb">Heap Poligon (PANVK_POLY_HEAP_MB)</string>
+    <string name="panvk_auto_default">Otomatis (default driver)</string>
+    <string name="panvk_stencil_late">Stencil Late (memperbaiki segitiga hitam; dapat membuat rendering lebih gelap atau lambat)</string>
+    <string name="panvk_trace">Trace Driver (mencetak output debug PanVK)</string>
+    <string name="panvk_atom_stride">Langkah Atom Exynos (PANVK_ATOM_STRIDE=56)</string>
+    <string name="panvk_atom_stride_hint">Diperlukan pada perangkat Samsung dengan Exynos 2100/1380 (Mali-G78/G68) untuk memperbaiki layar hitam. Biarkan nonaktif untuk GPU lain.</string>
+    <string name="pandxvk_force_transcode">Paksa transcode BC→ASTC (PANDXVK_FORCE_TRANSCODE=1)</string>
+    <string name="pandxvk_force_transcode_hint">Aktifkan saat wrapper Vulkan melaporkan dukungan tekstur BC tetapi tekstur salah atau hitam di Mali. Jika tidak, biarkan nonaktif.</string>
+    <string name="ram_booster">RAM Booster (Pemicu LMK)</string>
+    <string name="enable_ram_booster">Aktifkan RAM Booster</string>
+    <string name="enable_ram_booster_toast">Tampilkan notifikasi RAM Booster</string>
+    <string name="booster_profile">Profil</string>
+    <string name="booster_manual_tuning">Pengaturan manual</string>
+    <string name="crisis_threshold">Ambang krisis</string>
+    <string name="pre_crisis_level">Ambang pra-krisis</string>
+    <string name="crisis_intensity">Intensitas krisis</string>
+    <string name="pre_crisis_intensity">Intensitas pra-krisis</string>
+    <string name="ram_booster_note">Membuat tekanan memori singkat agar Android mengambil kembali aplikasi latar belakang sebelum RAM sistem habis.</string>
+    <string name="ram_limiter">Pembatas RAM</string>
+    <string name="enable_ram_limiter">Aktifkan Pembatas RAM</string>
+    <string name="ram_limiter_limit">Batas memori guest</string>
+    <string name="ram_limiter_device_ram">RAM fisik perangkat: %1$d MB (tanpa swap)</string>
+    <string name="ram_limiter_note">Membatasi hanya memori gabungan proses Wine/box64. Diperiksa setiap detik; jika batas terlampaui dua kali berturut-turut, game ditutup dengan aman. Batas di bawah 1024 MB dapat menutup Wine saat mulai.</string>
+    <string name="ram_limiter_exceeded">Batas RAM terlampaui (%1$d MB / %2$d MB). Menutup game.</string>
+    <string name="ram_booster_profile_smart_auto">Otomatis Pintar</string>
+    <string name="ram_booster_profile_low">Rendah</string>
+    <string name="ram_booster_profile_medium">Sedang</string>
+    <string name="ram_booster_profile_high">Tinggi</string>
+    <string name="ram_booster_profile_aggressive">Agresif</string>
+    <string name="ram_booster_profile_max">Maks</string>
+    <string name="ram_booster_profile_manual">Manual</string>
+    <string name="ram_booster_help_content" formatted="false"><![CDATA[
+        <b>RAM Booster (Pemicu LMK)</b><br/><br/>
+        Membuat tekanan memori singkat agar Android mengambil kembali aplikasi latar belakang sebelum RAM habis.<br/><br/>
+        &#8226; <b>Ambang krisis:</b> penggunaan yang memicu dorongan kuat.<br/>
+        &#8226; <b>Ambang pra-krisis:</b> pembersihan lebih ringan sebelum level krisis.<br/>
+        &#8226; <b>Intensitas:</b> besarnya tekanan; nilai tinggi membebaskan lebih banyak RAM latar belakang tetapi dapat menyebabkan lag singkat.<br/>
+        &#8226; <b>Otomatis Pintar:</b> menyesuaikan dengan perangkat dan menghindari dorongan saat game sendiri memakai memori.<br/>
+        &#8226; <b>Batas keamanan:</b> menghentikan tekanan saat RAM bebas terlalu rendah.<br/><br/>
+        <b>Peringatan:</b> ambang krisis di atas 95% atau intensitas di atas 50% dapat bertindak terlambat atau membuat sistem tidak stabil.
+    ]]></string>
+    <string name="ram_booster_manual_pulse">RAM Booster: pulsa manual (intensitas %1$.0f%%)</string>
+    <string name="ram_booster_boosting">RAM Booster: meningkatkan...</string>
+    <string name="ram_booster_freed">RAM Booster: +%1$d MB</string>
+    <string name="ram_booster_saturated">RAM Booster: batas maksimal tercapai (jenuh)</string>
+    <string name="cpu_performance_mode">Mode Performa CPU</string>
+    <string name="cpu_performance_mode_turbo">Turbo</string>
+    <string name="cpu_performance_mode_normal">Normal</string>
+    <string name="cpu_performance_mode_power_saving">Hemat Daya</string>
+    <string name="cpu_performance_mode_manual">Manual</string>
+    <string name="cpu_performance_mode_note">Mode Turbo mengunci server Wine, aplikasi, dan game ke inti CPU tercepat untuk performa maksimal, dengan mengorbankan daya baterai dan suhu. Normal menggunakan afinitas CPU bawaan. Hemat Daya menggunakan inti efisiensi. Manual memungkinkan Anda memilih afinitas di bawah.</string>
+    <string name="box64_wine11_auto_upgrade">Wine %1$s memerlukan Box64 %2$s untuk perataan memori yang benar; menggunakannya alih-alih %3$s untuk sesi ini.</string>
+    <string name="wine11_virgl_fallback">Wine 11 membutuhkan renderer OpenGL VirGL pada build ini (Gladio tidak mengimplementasikan glXCreatePbuffer). Menggunakan VirGL untuk sesi ini; pilih VirGL sebagai driver OpenGL di pengaturan kontainer untuk menyimpannya.</string>
+    <string name="box64_wine11_fallback">Box64 %1$s mengalami crash pada Wine %2$s saat startup pada build ini — menjalankan Box64 %3$s sebagai gantinya agar game dapat berjalan.</string>
+    <string name="fetch">Ambil</string>
+    <string name="searching_game_info_online">Mencari info game secara online…</string>
+    <string name="game_info_not_found_online">Informasi game tidak ditemukan secara online</string>
+    <string name="game_info_found_online">Info game ditemukan: %1$s</string>
+    <string name="native_rendering">Render Native</string>
+    <string name="native_rendering_note">Menampilkan frame game langsung ke layar melalui SurfaceControl dan melewati tahap GL compositor. FXAA/CRT/HDR/Toon, penyesuaian warna, dan Frame Generation dilewati saat aktif. Memerlukan Android 10+. Dengan driver Vortek, jalur frame adalah zero-copy.</string>
+    <string name="native_rendering_enabled">Render Native diaktifkan</string>
+    <string name="native_rendering_disabled">Render Native dinonaktifkan</string>
+    <string name="about_credits_wrapper_mali">Wrapper Mali oleh leegao</string>
+    <string name="about_credits_wrapper_mali_vortek">karena meningkatkan driver Vortek</string>
+    <string name="about_credits_panvk_g57">Driver PanVK untuk Mali-G57 oleh FristOneRR</string>
+    <string name="socialhub_tab_game_configs">Konfig Game</string>
+    <string name="community_config_share">Bagikan Konfigurasi Game</string>
+    <string name="community_config_upload">Unggah</string>
+    <string name="community_config_game_name">Nama game</string>
+    <string name="community_config_title">Judul konfigurasi</string>
+    <string name="community_config_author_optional">Nama pembuat (opsional)</string>
+    <string name="community_config_notes_optional">Catatan untuk pengguna lain (opsional)</string>
+    <string name="community_config_upload_warning">Paket mencakup pengaturan grafis, Direct3D, audio, komponen Windows, dan Box64 yang Anda pilih. File komponen kustom dan profil box64rc juga diunggah.</string>
+    <string name="community_config_uploading">Membuat dan mengunggah konfigurasi game…</string>
+    <string name="community_config_upload_success">Konfigurasi game sekarang tersedia untuk komunitas.</string>
+    <string name="community_config_upload_failed">Gagal mengunggah: %1$s</string>
+    <string name="community_config_loading">Memuat konfigurasi komunitas…</string>
+    <string name="community_config_no_items">Konfigurasi game komunitas tidak ditemukan.</string>
+    <string name="community_config_search_hint">Cari berdasarkan nama game atau EXE</string>
+    <string name="community_config_download_apply">Unduh dan Terapkan</string>
+    <string name="community_config_downloading">Mengunduh konfigurasi dan komponen…</string>
+    <string name="community_config_installing">Memasang komponen konfigurasi…</string>
+    <string name="community_config_finding_game">Mencari EXE dan pintasan game…</string>
+    <string name="community_config_import_warning">Komponen komunitas disediakan oleh pengguna lain dan belum diverifikasi. Unduh dan pasang konfigurasi ini hanya jika Anda mempercayai pengunggah.</string>
+    <string name="community_config_applied">Konfigurasi diterapkan ke %1$s. Terpasang %2$d komponen baru.</string>
+    <string name="community_config_exe_missing">%1$s tidak ditemukan. Tidak ada pintasan yang diubah. %2$d komponen yang diunduh tetap disimpan.</string>
+    <string name="community_config_select_shortcut">Pilih pintasan untuk dikonfigurasi</string>
+    <string name="community_config_select_exe">Pilih EXE game yang sesuai</string>
+    <string name="community_config_select_container">Pilih kontainer pintasan</string>
+    <string name="community_config_by_author">oleh %1$s</string>
+    <string name="community_config_unknown_author">Pengguna Komunitas</string>
+    <string name="community_config_downloads">%1$d unduhan</string>
+    <string name="community_config_package_size">Paket: %1$s</string>
+    <string name="community_config_delete_upload">Hapus unggahan</string>
+    <string name="community_config_delete_confirm">Hapus konfigurasi ini secara permanen dari Konfigurasi Game Komunitas?</string>
+    <string name="community_config_deleting">Menghapus konfigurasi komunitas…</string>
+    <string name="community_config_deleted">Konfigurasi komunitas telah dihapus.</string>
+    <string name="community_config_delete_failed">Gagal menghapus konfigurasi: %1$s</string>
+    <string name="community_config_your_upload">Unggahan Anda</string>
+    <string name="community_config_exe_label">EXE Game: %1$s</string>
+    <string name="community_config_components_label">Komponen: %1$d</string>
+    <string name="community_config_settings_label">Grafis: %1$s\nDirect3D: %2$s</string>
+    <string name="community_config_no_container">Tidak ada kontainer yang tersedia untuk pintasan game. Komponen yang diunduh tetap disimpan.</string>
+    <string name="community_config_failed">Gagal mengimpor: %1$s</string>
+    <string name="community_config_required_fields">Nama game dan judul konfigurasi wajib diisi.</string>
+    <string name="community_config_offline">Hubungkan ke Internet untuk mengunduh konfigurasi komunitas.</string>
+    <string name="vortek_driver">Driver Vortek</string>
+    <string name="contents_manager">Pengelola Konten</string>
+    <string name="import_component">Impor Komponen</string>
+    <string name="download_and_install">Unduh &amp; Pasang</string>
+    <string name="select_component_type">Pilih Jenis Komponen</string>
+    <string name="repository">Repositori</string>
+    <string name="gpu_drivers">Driver GPU</string>
+    <string name="unable_to_import_component">Tidak dapat mengimpor komponen</string>
+    <string name="component_installed">Komponen terpasang</string>
+    <string name="no_components_installed">Tidak ada komponen terpasang</string>
+    <string name="music_and_radio">Musik &amp; Radio</string>
+    <string name="music_player">Pemutar Musik</string>
+    <string name="music">Musik</string>
+    <string name="radio">Radio</string>
+    <string name="play">Putar</string>
+    <string name="pause">Jeda</string>
+    <string name="next">Berikutnya</string>
+    <string name="previous">Sebelumnya</string>
+    <string name="shuffle">Acak</string>
+    <string name="repeat">Ulangi</string>
+    <string name="repeat_off">Ulangan nonaktif</string>
+    <string name="repeat_all">Ulangi semua</string>
+    <string name="repeat_one">Ulangi satu</string>
+    <string name="playlist">Daftar putar</string>
+    <string name="import_music_files">Impor file</string>
+    <string name="import_music_folder">Impor folder</string>
+    <string name="remove_all_music">Hapus semua musik</string>
+    <string name="no_music_imported">Tidak ada musik yang diimpor</string>
+    <string name="music_library_summary">%1$d trek diimpor</string>
+    <string name="importing_music">Mengimpor musik...</string>
+    <string name="music_import_complete">%1$d trek diimpor</string>
+    <string name="no_music_files_found">Tidak ada file musik yang didukung</string>
+    <string name="unable_to_import_music">Tidak dapat mengimpor musik</string>
+    <string name="music_playback_error">Tidak dapat memutar file musik ini</string>
+    <string name="radio_country">Negara radio</string>
+    <string name="custom_radio_stations">Stasiun kustom</string>
+    <string name="built_in_radio">Stasiun bawaan</string>
+    <string name="built_in_stations_country">Stasiun bawaan (%1$s)</string>
+    <string name="add_radio_station">Tambah stasiun radio</string>
+    <string name="radio_station_name">Nama stasiun</string>
+    <string name="radio_station_url">URL streaming</string>
+    <string name="invalid_radio_url">Masukkan URL streaming http:// atau https:// yang valid</string>
+    <string name="no_radio_stations">Tidak ada stasiun radio. Tambahkan URL streaming kustom di Pengaturan.</string>
+    <string name="loading_radio_stations">Memuat stasiun radio...</string>
+    <string name="unable_to_load_radio_stations">Tidak dapat memuat stasiun radio</string>
+    <string name="radio_playback_error">Tidak dapat memutar stasiun radio ini</string>
+    <string name="remove_all_music_confirm">Hapus semua musik yang diimpor?</string>
+    <string name="open_music_player">Buka pemutar musik</string>
+    <string name="minimize">Minimalkan</string>
+    <string name="now_playing">Sedang diputar: %1$s</string>
+    <string name="radio_stations">Stasiun Radio</string>
+    <string name="select_radio_station">Pilih stasiun radio</string>
+    <string name="music_player_hidden">Pemutar musik telah disembunyikan dari layar. Untuk menampilkannya, buka menu xserver dan buka pemutar musik lagi.</string>
+
+    <!-- Game Stores: Xbox -->
+    <string name="xbox_title">Xbox</string>
+    <string name="xbox_signin_sub">Masuk dengan akun Microsoft Anda untuk mengunduh game PC yang Anda miliki atau akses melalui PC Game Pass.</string>
+    <string name="xbox_experimental">Eksperimental. Gunakan akun yang siap Anda kehilangan.</string>
+    <string name="xbox_backend_missing">Backend Xbox tidak ada dalam build ini.</string>
+    <string name="xbox_login_btn">Masuk dengan Microsoft</string>
+    <string name="xbox_close">Tutup</string>
+    <string name="xbox_refresh">Segarkan</string>
+    <string name="xbox_view_library">Lihat Pustaka Game</string>
+    <string name="xbox_installed_count">%1$d terpasang</string>
+    <string name="xbox_sign_out_title">Keluar dari Xbox?</string>
+    <string name="xbox_sign_out_message">Akun Microsoft tersimpan akan dihapus. Game yang terpasang tetap terpasang.</string>
+    <string name="xbox_signed_out">Keluar dari Xbox. Game yang terpasang tetap terpasang.</string>
+    <string name="xbox_login_preparing">Menyiapkan masuk dengan Microsoft…</string>
+    <string name="xbox_login_webview_update">Masuk ke Xbox memerlukan Android 9 atau lebih baru dan Android System WebView yang terbaru.</string>
+    <string name="xbox_login_completing">Menyelesaikan masuk dengan Microsoft…</string>
+    <string name="xbox_login_failed">Masuk dengan Microsoft tidak selesai. Tutup jendela ini dan coba lagi.</string>
+    <string name="xbox_login_title">Masuk dengan Microsoft</string>
+    <string name="xbox_login_required">Masuk ke Xbox terlebih dahulu.</string>
+    <string name="xbox_search_hint">Cari di pustaka Xbox Anda atau di Microsoft Store…</string>
+    <string name="xbox_search_store">Cari di Toko</string>
+    <string name="xbox_library_button">Pustaka</string>
+    <string name="xbox_search_no_results">Tidak ada game PC yang cocok dengan pencarian itu.</string>
+    <string name="xbox_search_count">%1$d game PC ditemukan</string>
+    <string name="xbox_search_failed">Pencarian gagal: %1$s</string>
+    <string name="xbox_loading_library">Menyinkronkan pustaka Xbox Anda…</string>
+    <string name="xbox_library_count">%1$d game PC di pustaka Anda</string>
+    <string name="xbox_library_failed">Pustaka tidak dapat dimuat: %1$s</string>
+    <string name="xbox_library_empty">Belum ada game PC ditemukan. Pustaka mencantumkan game PC yang dimiliki akun Anda atau yang diakses melalui PC Game Pass.</string>
+    <string name="xbox_owned">Dimiliki</string>
+    <string name="xbox_game_pass">PC Game Pass</string>
+    <string name="xbox_installed">Terpasang</string>
+    <string name="xbox_not_in_library">Tidak ada di pustaka Anda</string>
+    <string name="xbox_open_game">Ketuk untuk membuka</string>
+    <string name="xbox_download_progress">Mengunduh… %1$d%% · %2$s / %3$s %4$s</string>
+    <string name="xbox_install_complete">Pemasangan selesai. Tambahkan game ke pintasan Anda untuk memainkannya.</string>
+    <string name="xbox_download_failed">Unduhan gagal: %1$s</string>
+    <string name="xbox_update_verify">Perbarui / verifikasi</string>
+    <string name="xbox_view_in_store">Lihat di Microsoft Store</string>
+    <string name="xbox_how_it_runs">Versi PC diunduh dengan lisensi Anda sendiri dan berjalan di kontainer Wine yang Anda pilih saat menambahkannya ke pintasan. Setiap peluncuran memeriksa lisensi dengan Microsoft, jadi bermainlah online pertama kali. Jika game meminta VCRUNTIME140.dll, pasang Microsoft Visual C++ Redistributable di kontainer.</string>
+    <string name="xbox_product_id">ID: %1$s</string>
+    <string name="xbox_installed_version">Terpasang · %1$s%2$s</string>
+    <string name="xbox_in_pc_game_pass">Termasuk dengan PC Game Pass</string>
+    <string name="xbox_checking_package">Memeriksa paket PC…</string>
+    <string name="xbox_package_choice">Pilih paket PC</string>
+    <string name="xbox_pc_only">Versi PC tidak tersedia</string>
+    <string name="xbox_uninstall_title">Copot pemasangan %1$s?</string>
+    <string name="xbox_uninstall_message">File game akan dihapus. Pintasan yang mengarah ke game tersebut berhenti berfungsi sampai Anda memasangnya lagi.</string>
+    <string name="xbox_launch_failed">Peluncuran Xbox gagal: %1$s</string>
+    <string name="xbox_shortcut_missing_id">Pintasan Xbox ini tidak memiliki ID produk; tambahkan game lagi dari toko Xbox.</string>
+    <string name="xbox_preparing_game">Menyiapkan game Xbox…</string>
+    <string name="stores_desc_xbox">Masuk dengan Microsoft untuk mengunduh game PC yang Anda miliki atau akses melalui PC Game Pass.</string>
+    <string name="containers_empty_hint">Ketuk tombol + untuk membuat kontainer pertama Anda.</string>
+    <string name="drawer_library">Pustaka</string>
+    <string name="drawer_system">Sistem</string>
+    <string name="drawer_tagline">Windows di Android</string>
+    <string name="drawer_tools">Alat</string>
+    <string name="export_complete">Simpanan diekspor</string>
+    <string name="export_failed">Gagal mengekspor simpanan</string>
+    <string name="import_failed">Gagal mengimpor simpanan</string>
+    <string name="import_save_success">Simpanan berhasil diimpor</string>
+    <string name="more_options">Opsi lainnya</string>
+    <string name="theme_accent_color">Warna aksen</string>
+    <string name="theme_applies_live">Perubahan diterapkan seketika</string>
+    <string name="theme_custom_accent">Aksen kustom</string>
+    <string name="theme_custom_hint">Geser palet atau sesuaikan rona dengan presisi di bawah.</string>
+    <string name="theme_presets">Prasetel tema</string>
+    <string name="theme_preview">Pratinjau</string>
+    <string name="theme_preview_subtitle">Sekilas tampilan tema baru Anda</string>
+    <string name="theme_reset">Atur ulang ke default</string>
+    <string name="theme_wizard_note">Anda dapat menyesuaikannya dengan presisi atau mengatur ulangnya nanti dari Tema di menu utama.</string>
+    <string name="wizard_theme_message">Pilih tampilan untuk Winlator@Frost. Pilih prasetel atau warna aksen - Anda dapat menyesuaikannya nanti dari Tema di menu utama.</string>
+    <string name="wizard_theme_title">Tema</string>
 </resources>

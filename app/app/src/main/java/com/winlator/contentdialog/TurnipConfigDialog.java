@@ -60,7 +60,7 @@ public class TurnipConfigDialog extends ContentDialog {
         else mscbTuDebug.setSelectedItems(parseTuDebugSelection(storedTuDebug));
 
         String version = config.get("version");
-        GeneralComponents.initViews(GeneralComponents.Type.TURNIP, findViewById(R.id.TurnipToolbox), sVersion, version, DefaultVersion.TURNIP);
+        GeneralComponents.loadSpinner(GeneralComponents.Type.TURNIP, sVersion, version, DefaultVersion.TURNIP);
 
         setOnConfirmCallback(() -> {
             KeyValueSet newConfig = new KeyValueSet();

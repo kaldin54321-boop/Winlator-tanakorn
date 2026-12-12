@@ -77,6 +77,7 @@ public class VirGLRendererComponent extends EnvironmentComponent implements Conn
 
     private int flushCount = 0;
     private int fallbackCount = 0;
+    private int copyErrorCount = 0;
 
     @Keep
     private void flushFrontbuffer(int drawableId, int framebuffer, int width, int height) {
@@ -119,6 +120,13 @@ public class VirGLRendererComponent extends EnvironmentComponent implements Conn
             Texture texture = drawable.getTexture();
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, framebuffer);
             texture.copyFromReadBuffer(drawable.width, drawable.height);
+            int copyError = GLES20.glGetError();
+            if (copyError != 0 && copyErrorCount < 8) {
+                android.util.Log.e("GraphicsDriver", "VirGL copy drawable=" + drawable.width + "x" + drawable.height
+                    + " res=" + width + "x" + height + " err=0x" + Integer.toHexString(copyError)
+                    + " tex=" + texture.getId());
+                copyErrorCount++;
+            }
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
         }
 

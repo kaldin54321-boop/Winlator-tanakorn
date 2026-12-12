@@ -1,7 +1,5 @@
 package com.winlator.contentdialog;
 
-import android.view.View;
-
 import com.winlator.R;
 import com.winlator.XServerDisplayActivity;
 
@@ -10,7 +8,7 @@ public class WineAppsDialog extends ContentDialog {
         super(activity, R.layout.wine_apps_dialog);
         setTitle(R.string.wine_apps);
         setIcon(R.drawable.icon_wine);
-        findViewById(R.id.LLBottomBar).setVisibility(View.GONE);
+        setCancelVisible(false);
 
         findViewById(R.id.BTWineCmd).setOnClickListener((v) -> {
             activity.getWinHandler().exec("cmd.exe", "");

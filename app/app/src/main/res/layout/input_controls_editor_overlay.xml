@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageButton
+        android:id="@+id/BTInputControlsSettings"
+        style="@style/ToolButton"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="top|end"
+        android:background="@drawable/input_controls_toolbar"
+        android:padding="10dp"
+        android:src="@drawable/icon_settings"
+        android:contentDescription="@string/input_controls"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/LLInputControlsToolbox"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="60dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/input_controls_toolbar"
+        android:clickable="true"
+        android:padding="4dp"
+        android:visibility="gone">
+
+        <ImageButton
+            android:id="@+id/BTAddElement"
+            style="@style/ToolButton"
+            android:src="@drawable/icon_add" />
+
+        <ImageButton
+            android:id="@+id/BTRemoveElement"
+            style="@style/ToolButton"
+            android:src="@drawable/icon_remove" />
+
+        <ImageButton
+            android:id="@+id/BTElementSettings"
+            style="@style/ToolButton"
+            android:src="@drawable/icon_settings" />
+
+        <View style="@style/VerticalLine" />
+
+        <ImageButton
+            android:id="@+id/BTUndo"
+            style="@style/ToolButton"
+            android:src="@drawable/icon_undo"
+            android:contentDescription="@string/undo" />
+
+        <ImageButton
+            android:id="@+id/BTRedo"
+            style="@style/ToolButton"
+            android:src="@drawable/icon_redo"
+            android:contentDescription="@string/redo" />
+
+        <ImageButton
+            android:id="@+id/BTRestoreController"
+            style="@style/ToolButton"
+            android:src="@drawable/icon_reset"
+            android:contentDescription="@string/reset_controller" />
+    </LinearLayout>
+</FrameLayout>

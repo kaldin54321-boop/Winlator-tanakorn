@@ -20,6 +20,11 @@ import java.util.Iterator;
 import java.util.Locale;
 
 public abstract class WineUtils {
+    private static final String WINSXS_COMCTL32_AMD64 =
+            "amd64_microsoft.windows.common-controls_6595b64144ccf1df_6.0.2600.2982_none_deadbeef";
+    private static final String WINSXS_COMCTL32_X86 =
+            "x86_microsoft.windows.common-controls_6595b64144ccf1df_6.0.2600.2982_none_deadbeef";
+
     public static void createDosdevicesSymlinks(Container container, boolean addDriveCDRom) {
         File rootDir = container.getRootDir();
         String dosdevicesPath = (new File(rootDir, ".wine/dosdevices")).getPath();
@@ -220,6 +225,98 @@ public abstract class WineUtils {
         catch (Exception e) {
             return -1;
         }
+    }
+
+    /**
+     * Copies the shared Wine builtin set (kernel32, ntdll, explorer, ...)
+     * from a wine build into a container prefix, matching what the main
+     * Wine path has always done. Stock Linux builds (Kron4ek/TKG/Proton)
+     * do not ship these DLLs inside the bundled container_pattern.tzst, so
+     * without this the first process cannot resolve kernel32 and exits
+     * with status 53. Missing source files are skipped.
+     */
+    public static boolean copyCommonDlls(Context context, File wineRoot, File containerRootDir) {
+        if (context == null || wineRoot == null || containerRootDir == null) return false;
+        try {
+            JSONObject commonDlls = new JSONObject(FileUtils.readString(context, "common_dlls.json"));
+            int copied = 0;
+            copied += copyCommonDlls(wineRoot, "x86_64-windows", "system32", commonDlls, containerRootDir);
+            copied += copyCommonDlls(wineRoot, "i386-windows", "syswow64", commonDlls, containerRootDir);
+            android.util.Log.i("WineCommonDlls", "Copied " + copied + " common DLL(s) from "
+                + wineRoot.getName() + " into " + containerRootDir.getName());
+            return copied > 0;
+        }
+        catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static int copyCommonDlls(File wineRoot, String srcName, String dstName,
+                                      JSONObject commonDlls, File containerRootDir) throws JSONException {
+        File srcDir = new File(wineRoot, "lib/wine/" + srcName);
+        if (!srcDir.isDirectory()) return 0;
+        JSONArray names = commonDlls.getJSONArray(dstName);
+        File dstDir = new File(containerRootDir, ".wine/drive_c/windows/" + dstName);
+        if (!dstDir.isDirectory() && !dstDir.mkdirs()) return 0;
+        int copied = 0;
+        for (int i = 0; i < names.length(); i++) {
+            String name = names.getString(i);
+            File src = new File(srcDir, name);
+            if (!src.isFile() || src.length() == 0) continue;
+            if (FileUtils.copy(src, new File(dstDir, name))) copied++;
+        }
+        return copied;
+    }
+
+    /**
+     * One-time self-heal for existing custom-Wine containers created before
+     * common DLLs were copied (their prefix has no kernel32.dll). The presence
+     * of system32/kernel32.dll is the sentinel; healthy prefixes are untouched.
+     */
+    public static boolean ensureCustomWineCommonDlls(Context context, Container container) {
+        if (context == null || container == null || WineInfo.isMainWineVersion(container.getWineVersion())) return false;
+        File system32 = new File(container.getRootDir(), ".wine/drive_c/windows/system32");
+        if (new File(system32, "kernel32.dll").isFile()) return false;
+        WineInfo info = WineInfo.fromIdentifier(context, container.getWineVersion());
+        if (info == null || info.path == null) return false;
+        return copyCommonDlls(context, new File(info.path), container.getRootDir());
+    }
+
+    /**
+     * Stock Wine builds ship the themed common controls as comctl32_v6.dll,
+     * while the prefix's winsxs assembly comes from the bundled container
+     * pattern (built against the main Wine). Loading that foreign builtin
+     * makes the versioned classes fail to register, leaving explorer's
+     * taskbar buttons and wfm's list view blank. Put the matching build's v6
+     * DLL into the winsxs assembly instead. Android-aware builds without
+     * comctl32_v6.dll are left untouched.
+     */
+    public static boolean ensureCustomWineComctl32V6(Context context, Container container) {
+        if (context == null || container == null || WineInfo.isMainWineVersion(container.getWineVersion())) return false;
+        WineInfo info = WineInfo.fromIdentifier(context, container.getWineVersion());
+        if (info == null || info.path == null) return false;
+        return ensureCustomWineComctl32V6(new File(info.path), container.getRootDir());
+    }
+
+    public static boolean ensureCustomWineComctl32V6(File wineRoot, File containerRootDir) {
+        if (wineRoot == null || containerRootDir == null) return false;
+        File winsxs = new File(containerRootDir, ".wine/drive_c/windows/winsxs");
+        boolean changed = transplantComctl32V6(wineRoot, winsxs, "x86_64-windows", WINSXS_COMCTL32_AMD64);
+        changed |= transplantComctl32V6(wineRoot, winsxs, "i386-windows", WINSXS_COMCTL32_X86);
+        if (changed) android.util.Log.i("WineComctl32", "Synced winsxs comctl32 v6 from " + wineRoot.getName());
+        return changed;
+    }
+
+    private static boolean transplantComctl32V6(File wineRoot, File winsxs, String srcDirName, String assemblyDirName) {
+        File src = new File(wineRoot, "lib/wine/" + srcDirName + "/comctl32_v6.dll");
+        if (!src.isFile() || src.length() == 0) return false;
+        File assemblyDir = new File(winsxs, assemblyDirName);
+        if (!assemblyDir.isDirectory() && !assemblyDir.mkdirs()) return false;
+        File dst = new File(assemblyDir, "comctl32.dll");
+        if (dst.isFile() && dst.length() == src.length()) return false;
+        if (!FileUtils.copy(src, dst)) return false;
+        FileUtils.chmod(dst, 0771);
+        return true;
     }
 
     public static boolean ensureCustomWineGamepadStack(Context context, Container container) {
@@ -525,10 +622,31 @@ public abstract class WineUtils {
         guestProgramLauncherComponent.setGuestExecutable(wineLoader+" wineboot -u");
         guestProgramLauncherComponent.setTerminationCallback((status) -> {
             FileUtils.writeString(new File(rootDir, RootFS.WINEPREFIX+"/.update-timestamp"), "disable\n");
+            // wineboot -u rewrites the prefix and shuts down (or restarts) the
+            // prefix's wineserver when it finishes. The activity is restarted
+            // right after this callback, and the game must not attach to that
+            // wineserver or it is killed when the update finishes. Wait for the
+            // update environment's guest processes (wineserver, wine loaders,
+            // box64) to be gone before handing control back.
+            environment.stopEnvironmentComponents();
+            waitForGuestProcessesToExit(8000);
             if (terminationCallback != null) terminationCallback.call(status);
         });
         environment.addComponent(guestProgramLauncherComponent);
         environment.startEnvironmentComponents();
+    }
+
+    private static void waitForGuestProcessesToExit(long timeoutMs) {
+        long deadline = android.os.SystemClock.uptimeMillis() + timeoutMs;
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            if (GuestMemory.readGuestProcessInfo().isEmpty()) return;
+            try {
+                Thread.sleep(100);
+            }
+            catch (InterruptedException e) {
+                return;
+            }
+        }
     }
 
     public static boolean isWineprefixWasUpdated(Container container) {

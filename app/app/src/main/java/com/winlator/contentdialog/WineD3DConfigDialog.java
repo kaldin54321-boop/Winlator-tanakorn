@@ -34,7 +34,7 @@ public class WineD3DConfigDialog extends ContentDialog {
         KeyValueSet config = new KeyValueSet(anchor.getTag());
 
         String version = config.get("version");
-        GeneralComponents.initViews(GeneralComponents.Type.WINED3D, findViewById(R.id.WineD3DToolbox), sVersion, version, DefaultVersion.WINED3D);
+        GeneralComponents.loadSpinner(GeneralComponents.Type.WINED3D, sVersion, version, DefaultVersion.WINED3D);
 
         AppUtils.setSpinnerSelectionFromIdentifier(sDDrawWrapper, config.get("ddrawWrapper", DXWrappers.WINED3D));
         AppUtils.setSpinnerSelectionFromIdentifier(sRenderer, config.get("renderer", "gl"));
@@ -42,14 +42,14 @@ public class WineD3DConfigDialog extends ContentDialog {
         final CheckBox cbCSMT = findViewById(R.id.CBCSMT);
         cbCSMT.setChecked(config.getInt("csmt", 3) != 0);
 
-        GPUCardAdapter adapter = new GPUCardAdapter(context, android.R.layout.simple_spinner_dropdown_item);
+        GPUCardAdapter adapter = new GPUCardAdapter(context, R.layout.spinner_dropdown_item);
         Spinner sGPUName = findViewById(R.id.SGPUName);
         sGPUName.setAdapter(adapter);
         sGPUName.setSelection(adapter.getPositionByDeviceId(config.getInt("VideoPciDeviceID", 1728)));
 
         List<String> offscreenRenderingModeList = Arrays.asList("Backbuffer", "FBO");
         final Spinner sOffscreenRenderingMode = findViewById(R.id.SOffscreenRenderingMode);
-        sOffscreenRenderingMode.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, offscreenRenderingModeList));
+        sOffscreenRenderingMode.setAdapter(new ArrayAdapter<>(context, R.layout.spinner_dropdown_item, offscreenRenderingModeList));
         AppUtils.setSpinnerSelectionFromValue(sOffscreenRenderingMode, config.get("OffscreenRenderingMode", "fbo"));
 
         final CheckBox cbStrictShaderMath = findViewById(R.id.CBStrictShaderMath);

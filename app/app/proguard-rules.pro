@@ -18,6 +18,9 @@
 
 -dontobfuscate
 
+# WorkManager instantiates workers by reflection from persisted class names.
+-keep class com.winlator.socialhub.SocialHubNotificationWorker { *; }
+
 # Game Stores (com.winlator.store): debug builds run R8 shrinking, and the
 # Steam stack (JavaSteam, Ktor, protobuf, okhttp/okio, coroutines,
 # kotlinx.serialization, ZXing) relies on reflection/ServiceLoader, so keep it.

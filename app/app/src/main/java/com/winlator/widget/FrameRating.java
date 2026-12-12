@@ -25,6 +25,8 @@ import com.winlator.container.HUDConfig;
 import com.winlator.core.BatteryUtils;
 import com.winlator.core.CPUStatus;
 import com.winlator.core.DefaultVersion;
+import com.winlator.renderer.EffectComposer;
+import com.winlator.renderer.GLRenderer;
 
 import java.util.Locale;
 
@@ -43,6 +45,7 @@ public class FrameRating extends FrameLayout implements Runnable {
     private String gpuInfoText = "Turnip (DXVK)";
 
     private final TextView tvHUD;
+    private final GLRenderer renderer;
 
     private float initialX;
     private float initialY;
@@ -51,15 +54,28 @@ public class FrameRating extends FrameLayout implements Runnable {
     private boolean isDragging;
 
     public FrameRating(Context context) {
-        this(context, null);
+        this(context, null, null);
+    }
+
+    public FrameRating(Context context, GLRenderer renderer) {
+        this(context, null, renderer);
     }
 
     public FrameRating(Context context, AttributeSet attrs) {
-        this(context, attrs, 0);
+        this(context, attrs, null);
     }
 
     public FrameRating(Context context, AttributeSet attrs, int defStyleAttr) {
+        this(context, attrs, null);
+    }
+
+    private FrameRating(Context context, AttributeSet attrs, GLRenderer renderer) {
+        this(context, attrs, 0, renderer);
+    }
+
+    public FrameRating(Context context, AttributeSet attrs, int defStyleAttr, GLRenderer renderer) {
         super(context, attrs, defStyleAttr);
+        this.renderer = renderer;
 
         activityManager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
         memoryInfo = new ActivityManager.MemoryInfo();
@@ -243,6 +259,12 @@ public class FrameRating extends FrameLayout implements Runnable {
         SpannableStringBuilder builder = new SpannableStringBuilder();
 
         String fpsVal = String.format(Locale.ENGLISH, "%d", (int) lastFPS);
+        if (renderer != null) {
+            EffectComposer.FrameGenerationSettings settings = renderer.effectComposer.getFrameGenerationSettings();
+            if (settings != null) {
+                fpsVal = String.format(Locale.ENGLISH, "%.0f → %.0f", lastFPS, lastFPS * settings.fpsMultiplier);
+            }
+        }
 
         int ramPct = 0;
         if (activityManager != null) {

@@ -2,6 +2,7 @@ package com.winlator.container;
 
 import com.winlator.box64.Box64Preset;
 import com.winlator.core.AppUtils;
+import com.winlator.core.CpuPerformanceMode;
 import com.winlator.core.EnvVars;
 import com.winlator.core.FileUtils;
 import com.winlator.core.KeyValueSet;
@@ -30,6 +31,7 @@ public class Container {
     public static final byte STARTUP_SELECTION_ESSENTIAL = 1;
     public static final byte STARTUP_SELECTION_AGGRESSIVE = 2;
     public static final byte MAX_DRIVE_LETTERS = 8;
+    public static final int DEFAULT_RAM_LIMITER_MB = 4096;
     public final int id;
     private String name;
     private String screenSize = DEFAULT_SCREEN_SIZE;
@@ -51,12 +53,22 @@ public class Container {
     private byte startupSelection = STARTUP_SELECTION_ESSENTIAL;
     private String cpuList;
     private String cpuListWoW64;
+    private String cpuPerformanceMode = CpuPerformanceMode.DEFAULT;
     private String desktopTheme = WineThemeManager.DEFAULT_DESKTOP_THEME;
     private String box64Preset = Box64Preset.DEFAULT;
     private String box64Version;
     private String lcAll = DEFAULT_LC_ALL;
     private String timezone = DEFAULT_TIMEZONE;
     private int rcfileId = 0;
+    private boolean ramBoosterEnabled = false;
+    private boolean ramBoosterToastEnabled = true;
+    private String ramBoosterProfile = "smart";
+    private int ramBoosterCrisisThreshold = 90;
+    private int ramBoosterPreCrisisThreshold = 83;
+    private int ramBoosterCrisisIntensity = 45;
+    private int ramBoosterPreCrisisIntensity = 20;
+    private boolean ramLimiterEnabled = false;
+    private int ramLimiterLimitMB = DEFAULT_RAM_LIMITER_MB;
     private File rootDir;
     private JSONObject extraData;
 
@@ -208,6 +220,7 @@ public class Container {
     }
 
     public String getCPUList(boolean allowFallback) {
+        if (!CpuPerformanceMode.isManual(cpuPerformanceMode)) return CpuPerformanceMode.getCPUList(cpuPerformanceMode);
         return cpuList != null ? cpuList : (allowFallback ? getFallbackCPUList() : null);
     }
 
@@ -215,16 +228,35 @@ public class Container {
         this.cpuList = cpuList != null && !cpuList.isEmpty() ? cpuList : null;
     }
 
+    /** Manual CPU list as stored, ignoring the active performance mode. */
+    public String getRawCPUList() {
+        return cpuList;
+    }
+
     public String getCPUListWoW64() {
         return getCPUListWoW64(false);
     }
 
     public String getCPUListWoW64(boolean allowFallback) {
+        if (!CpuPerformanceMode.isManual(cpuPerformanceMode)) return CpuPerformanceMode.getCPUList(cpuPerformanceMode);
         return cpuListWoW64 != null ? cpuListWoW64 : (allowFallback ? getFallbackCPUList() : null);
     }
 
     public void setCPUListWoW64(String cpuListWoW64) {
         this.cpuListWoW64 = cpuListWoW64 != null && !cpuListWoW64.isEmpty() ? cpuListWoW64 : null;
+    }
+
+    /** Manual 32-bit CPU list as stored, ignoring the active performance mode. */
+    public String getRawCPUListWoW64() {
+        return cpuListWoW64;
+    }
+
+    public String getCpuPerformanceMode() {
+        return cpuPerformanceMode;
+    }
+
+    public void setCpuPerformanceMode(String cpuPerformanceMode) {
+        this.cpuPerformanceMode = CpuPerformanceMode.normalize(cpuPerformanceMode);
     }
 
     public String getBox64Preset() {
@@ -265,6 +297,94 @@ public class Container {
 
     public void setRcfileId(int id) {
         rcfileId = id;
+    }
+
+    public boolean isRamBoosterEnabled() {
+        return ramBoosterEnabled;
+    }
+
+    public void setRamBoosterEnabled(boolean ramBoosterEnabled) {
+        this.ramBoosterEnabled = ramBoosterEnabled;
+    }
+
+    public boolean isRamBoosterToastEnabled() {
+        return ramBoosterToastEnabled;
+    }
+
+    public void setRamBoosterToastEnabled(boolean ramBoosterToastEnabled) {
+        this.ramBoosterToastEnabled = ramBoosterToastEnabled;
+    }
+
+    public String getRamBoosterProfile() {
+        return ramBoosterProfile;
+    }
+
+    public void setRamBoosterProfile(String ramBoosterProfile) {
+        if (ramBoosterProfile == null) {
+            this.ramBoosterProfile = "smart";
+            return;
+        }
+        switch (ramBoosterProfile) {
+            case "low":
+            case "medium":
+            case "high":
+            case "aggressive":
+            case "max":
+            case "manual":
+                this.ramBoosterProfile = ramBoosterProfile;
+                break;
+            default:
+                this.ramBoosterProfile = "smart";
+                break;
+        }
+    }
+
+    public int getRamBoosterCrisisThreshold() {
+        return ramBoosterCrisisThreshold;
+    }
+
+    public void setRamBoosterCrisisThreshold(int threshold) {
+        ramBoosterCrisisThreshold = Math.max(50, Math.min(threshold, 95));
+    }
+
+    public int getRamBoosterPreCrisisThreshold() {
+        return ramBoosterPreCrisisThreshold;
+    }
+
+    public void setRamBoosterPreCrisisThreshold(int threshold) {
+        ramBoosterPreCrisisThreshold = Math.max(50, Math.min(threshold, 95));
+    }
+
+    public int getRamBoosterCrisisIntensity() {
+        return ramBoosterCrisisIntensity;
+    }
+
+    public void setRamBoosterCrisisIntensity(int intensity) {
+        ramBoosterCrisisIntensity = Math.max(5, Math.min(intensity, 60));
+    }
+
+    public int getRamBoosterPreCrisisIntensity() {
+        return ramBoosterPreCrisisIntensity;
+    }
+
+    public void setRamBoosterPreCrisisIntensity(int intensity) {
+        ramBoosterPreCrisisIntensity = Math.max(5, Math.min(intensity, 40));
+    }
+
+    public boolean isRamLimiterEnabled() {
+        return ramLimiterEnabled;
+    }
+
+    public void setRamLimiterEnabled(boolean ramLimiterEnabled) {
+        this.ramLimiterEnabled = ramLimiterEnabled;
+    }
+
+    public int getRamLimiterLimitMB() {
+        return ramLimiterLimitMB;
+    }
+
+    public void setRamLimiterLimitMB(int limitMB) {
+        ramLimiterLimitMB = Math.max(512, limitMB);
     }
 
     public File getRootDir() {
@@ -367,6 +487,7 @@ public class Container {
             data.put("envVars", envVars);
             data.put("cpuList", cpuList);
             data.put("cpuListWoW64", cpuListWoW64);
+            data.put("cpuPerformanceMode", cpuPerformanceMode);
             data.put("graphicsDriver", graphicsDriver);
             data.put("dxwrapper", dxwrapper);
             if (!dxwrapperConfig.isEmpty()) data.put("dxwrapperConfig", dxwrapperConfig);
@@ -387,6 +508,15 @@ public class Container {
             data.put("timezone", getTimezone());
             data.put("rcfileId", rcfileId);
             data.put("desktopTheme", desktopTheme);
+            data.put("ramBoosterEnabled", ramBoosterEnabled);
+            data.put("ramBoosterToastEnabled", ramBoosterToastEnabled);
+            data.put("ramBoosterProfile", ramBoosterProfile);
+            data.put("ramBoosterCrisisThreshold", ramBoosterCrisisThreshold);
+            data.put("ramBoosterPreCrisisThreshold", ramBoosterPreCrisisThreshold);
+            data.put("ramBoosterCrisisIntensity", ramBoosterCrisisIntensity);
+            data.put("ramBoosterPreCrisisIntensity", ramBoosterPreCrisisIntensity);
+            data.put("ramLimiterEnabled", ramLimiterEnabled);
+            data.put("ramLimiterLimitMB", ramLimiterLimitMB);
             data.put("extraData", extraData);
 
             if (!WineInfo.isMainWineVersion(wineVersion)) data.put("wineVersion", wineVersion);
@@ -420,6 +550,9 @@ public class Container {
                     break;
                 case "cpuListWoW64" :
                     setCPUListWoW64(data.getString(key));
+                    break;
+                case "cpuPerformanceMode" :
+                    setCpuPerformanceMode(data.getString(key));
                     break;
                 case "graphicsDriver" :
                     setGraphicsDriver(data.getString(key));
@@ -495,8 +628,46 @@ public class Container {
                 case "desktopTheme" :
                     setDesktopTheme(data.getString(key));
                     break;
+                case "ramBoosterEnabled" :
+                    setRamBoosterEnabled(data.getBoolean(key));
+                    break;
+                case "ramBoosterToastEnabled" :
+                    setRamBoosterToastEnabled(data.getBoolean(key));
+                    break;
+                case "ramBoosterProfile" :
+                    setRamBoosterProfile(data.getString(key));
+                    break;
+                case "ramBoosterCrisisThreshold" :
+                    setRamBoosterCrisisThreshold(data.getInt(key));
+                    break;
+                case "ramBoosterPreCrisisThreshold" :
+                    setRamBoosterPreCrisisThreshold(data.getInt(key));
+                    break;
+                case "ramBoosterCrisisIntensity" :
+                    setRamBoosterCrisisIntensity(data.getInt(key));
+                    break;
+                case "ramBoosterPreCrisisIntensity" :
+                    setRamBoosterPreCrisisIntensity(data.getInt(key));
+                    break;
+                case "ramLimiterEnabled" :
+                    setRamLimiterEnabled(data.getBoolean(key));
+                    break;
+                case "ramLimiterLimitMB" :
+                    setRamLimiterLimitMB(data.getInt(key));
+                    break;
             }
         }
+
+        // Containers saved before the CPU performance mode existed only had
+        // explicit affinity lists. Keep a customized list as a manual mode
+        // instead of silently replacing it with the default one.
+        if (!data.has("cpuPerformanceMode") && (!isDefaultCPUList(cpuList) || !isDefaultCPUList(cpuListWoW64))) {
+            cpuPerformanceMode = CpuPerformanceMode.MANUAL;
+        }
+    }
+
+    private static boolean isDefaultCPUList(String cpuList) {
+        return cpuList == null || cpuList.isEmpty() || cpuList.equals(getFallbackCPUList());
     }
 
     public static void checkObsoleteOrMissingProperties(JSONObject data) {
@@ -537,8 +708,7 @@ public class Container {
 
     public static String getFallbackCPUList() {
         String cpuList = "";
-        int numProcessors = Runtime.getRuntime().availableProcessors();
-        for (int i = 0; i < numProcessors; i++) cpuList += (!cpuList.isEmpty() ? "," : "")+i;
+        for (int cpu : CpuPerformanceMode.getAvailableCpuIds()) cpuList += (!cpuList.isEmpty() ? "," : "")+cpu;
         return cpuList;
     }
 }

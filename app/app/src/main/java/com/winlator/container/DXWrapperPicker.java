@@ -5,12 +5,16 @@ import android.view.View;
 import android.widget.LinearLayout;
 
 import com.winlator.contentdialog.DXVKConfigDialog;
+import com.winlator.contentdialog.PanDXVKConfigDialog;
 import com.winlator.contentdialog.VegasConfigDialog;
 import com.winlator.contentdialog.VKD3DConfigDialog;
 import com.winlator.contentdialog.WineD3DConfigDialog;
+import com.winlator.core.GPUHelper;
 import com.winlator.core.KeyValueSet;
 import com.winlator.core.StringUtils;
 import com.winlator.widget.TaggedSelectionBox;
+
+import java.util.ArrayList;
 
 public class DXWrapperPicker {
     private final LinearLayout container;
@@ -29,13 +33,26 @@ public class DXWrapperPicker {
             taggedSelectionBox.setTag(configs[i].toString());
 
             if (i == 0) {
-                taggedSelectionBox.setItems(DXWrappers.getName(DXWrappers.WINED3D), DXWrappers.getName(DXWrappers.DXVK), DXWrappers.getName(DXWrappers.VEGAS));
-                if (selectedDXWrapper.equals(DXWrappers.WINED3D) || selectedDXWrapper.equals(DXWrappers.DXVK) || selectedDXWrapper.equals(DXWrappers.VEGAS)) {
-                    taggedSelectionBox.setSelectedItem(DXWrappers.getName(selectedDXWrapper));
-                }
-                else taggedSelectionBox.setSelectedItem(DXWrappers.getName(Container.DEFAULT_DXWRAPPER));
+                // panDXVK targets PanVK/Mali; Vegas is the Adreno-oriented
+                // wrapper. Other GPUs only get the universal WineD3D/DXVK.
+                ArrayList<String> availableWrappers = new ArrayList<>();
+                availableWrappers.add(DXWrappers.WINED3D);
+                availableWrappers.add(DXWrappers.DXVK);
+                if (GPUHelper.isAdrenoGpu(context)) availableWrappers.add(DXWrappers.VEGAS);
+                if (GPUHelper.isMaliGpu(context)) availableWrappers.add(DXWrappers.PANDXVK);
 
-                final String[] oldDXWrapper = {selectedDXWrapper};
+                String[] wrapperNames = new String[availableWrappers.size()];
+                for (int j = 0; j < availableWrappers.size(); j++) wrapperNames[j] = DXWrappers.getName(availableWrappers.get(j));
+                taggedSelectionBox.setItems(wrapperNames);
+
+                boolean selectionAvailable = availableWrappers.contains(selectedDXWrapper);
+                if (selectionAvailable) taggedSelectionBox.setSelectedItem(DXWrappers.getName(selectedDXWrapper));
+                else {
+                    taggedSelectionBox.setSelectedItem(DXWrappers.getName(Container.DEFAULT_DXWRAPPER));
+                    taggedSelectionBox.setTag("");
+                }
+
+                final String[] oldDXWrapper = {selectionAvailable ? selectedDXWrapper : Container.DEFAULT_DXWRAPPER};
                 taggedSelectionBox.setOnItemSelectedListener((item) -> {
                     String dxwrapper = StringUtils.parseIdentifier(item);
                     if (!oldDXWrapper[0].equals(dxwrapper)) taggedSelectionBox.setTag("");
@@ -78,6 +95,9 @@ public class DXWrapperPicker {
                 break;
             case DXWrappers.VEGAS:
                 (new VegasConfigDialog(graphicsDriver, anchor)).show();
+                break;
+            case DXWrappers.PANDXVK:
+                (new PanDXVKConfigDialog(graphicsDriver, anchor)).show();
                 break;
             case DXWrappers.VKD3D:
                 (new VKD3DConfigDialog(anchor)).show();

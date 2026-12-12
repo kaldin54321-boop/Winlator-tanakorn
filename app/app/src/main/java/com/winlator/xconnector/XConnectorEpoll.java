@@ -97,6 +97,12 @@ public class XConnectorEpoll {
         return Collections.unmodifiableList(connectedClients);
     }
 
+    public List<ConnectedClient> getClientsCopy() {
+        synchronized (connectedClients) {
+            return new ArrayList<>(connectedClients);
+        }
+    }
+
     public ConnectedClient getClientWidthFd(int fd) {
         synchronized (connectedClients) {
             for (ConnectedClient client : connectedClients) {

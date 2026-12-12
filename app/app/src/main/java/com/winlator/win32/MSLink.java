@@ -4,6 +4,7 @@ import com.winlator.core.ArrayUtils;
 import com.winlator.core.FileUtils;
 import com.winlator.core.StringUtils;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -33,6 +34,7 @@ public abstract class MSLink {
     public static final class LinkInfo {
         public String targetPath;
         public String arguments;
+        public String workingDir;
         public String iconLocation;
         public int iconIndex;
         public int fileSize;
@@ -103,11 +105,23 @@ public abstract class MSLink {
     }
 
     private static String readNullTerminatedString(ByteBuffer data) {
-        byte[] bytes = new byte[256];
-        int i = 0;
-        byte value;
-        while ((value = data.get()) != 0) bytes[i++] = value;
-        return new String(Arrays.copyOf(bytes, i));
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        while (data.hasRemaining()) {
+            byte value = data.get();
+            if (value == 0) break;
+            outputStream.write(value);
+        }
+        return StringUtils.fromANSIString(outputStream.toByteArray());
+    }
+
+    private static String readNullTerminatedUnicodeString(ByteBuffer data) {
+        StringBuilder string = new StringBuilder();
+        while (data.remaining() >= 2) {
+            char value = data.getChar();
+            if (value == 0) break;
+            string.append(value);
+        }
+        return string.toString();
     }
 
     public static boolean createFile(String targetPath, File outputFile) {
@@ -213,6 +227,7 @@ public abstract class MSLink {
         if (data.get() != 0x4c || data.get() != 0x00 || data.get() != 0x00 || data.get() != 0x00) return null;
 
         int LinkFlags = data.getInt(0x0014);
+        int FileAttributes = data.getInt(0x0018);
         int IconIndex = data.getInt(0x0038);
         data.position(0x004c);
 
@@ -223,23 +238,16 @@ public abstract class MSLink {
 
         if ((LinkFlags & HasLinkTargetIDList) != 0) {
             short IDListSize = data.getShort();
-            final byte[] prefixOfDirectory = new byte[]{0x31, 0x00, 0x00, 0x00, 0x00, 0x00};
-            final byte[] prefixOfArchive = new byte[]{0x32, 0x00, 0x00, 0x00, 0x00, 0x00};
 
             while (IDListSize > 2) {
                 short ItemIDSize = data.getShort();
                 byte[] ItemData = new byte[ItemIDSize - 2];
                 data.get(ItemData);
 
-                if (ArrayUtils.startsWith(prefixOfDirectory, ItemData)) {
+                if (ItemData.length > 12 && (ItemData[0] == 0x31 || ItemData[0] == 0x32)) {
                     String filename = StringUtils.fromANSIString(Arrays.copyOfRange(ItemData, 12, ItemData.length));
                     path += (!path.isEmpty() ? "\\" : "")+filename;
-                    isDirectory = true;
-                }
-                else if (ArrayUtils.startsWith(prefixOfArchive, ItemData)) {
-                    String filename = StringUtils.fromANSIString(Arrays.copyOfRange(ItemData, 12, ItemData.length));
-                    path += (!path.isEmpty() ? "\\" : "")+filename;
-                    isDirectory = false;
+                    isDirectory = ItemData[0] == 0x31;
                 }
                 else if (ItemData[0] == 0x2f || ItemData[0] == 0x23) {
                     driveLetter = StringUtils.fromANSIString(Arrays.copyOfRange(ItemData, 1, ItemData.length));
@@ -253,36 +261,45 @@ public abstract class MSLink {
 
         if ((LinkFlags & HasLinkInfo) != 0) {
             int oldPosition = data.position();
-
             int LinkInfoSize = data.getInt();
             int LinkInfoHeaderSize = data.getInt();
             int LinkInfoFlags = data.getInt();
 
-            if (LinkInfoHeaderSize < 0x00000024 && (LinkInfoFlags & CommonNetworkRelativeLinkAndPathSuffix) == 0) {
-                int VolumeIDOffset = data.getInt();
-                int LocalBasePathOffset = data.getInt();
-                int CommonNetworkRelativeLinkOffset = data.getInt();
-                int CommonPathSuffixOffset = data.getInt();
-
+            if (LinkInfoSize > 0 && oldPosition+LinkInfoSize <= bytes.length) {
                 if ((LinkInfoFlags & VolumeIDAndLocalBasePath) != 0) {
-                    data.position(data.position() + 17);
-                    String LocalBasePath = readNullTerminatedString(data);
-                    if (linkInfo == null) linkInfo = new LinkInfo();
-                    linkInfo.targetPath = LocalBasePath;
+                    int LocalBasePathOffset = data.getInt(oldPosition+0x10);
+                    int LocalBasePathOffsetUnicode = LinkInfoHeaderSize >= 0x24 ? data.getInt(oldPosition+0x1c) : 0;
+                    int offset = LocalBasePathOffsetUnicode > 0 ? LocalBasePathOffsetUnicode : LocalBasePathOffset;
+
+                    if (offset > 0 && offset < LinkInfoSize) {
+                        data.position(oldPosition+offset);
+                        String LocalBasePath = LocalBasePathOffsetUnicode > 0 ? readNullTerminatedUnicodeString(data) : readNullTerminatedString(data);
+                        if (!LocalBasePath.isEmpty()) {
+                            if (linkInfo == null) linkInfo = new LinkInfo();
+                            linkInfo.targetPath = LocalBasePath;
+                        }
+                    }
                 }
 
-                data.get();
+                data.position(oldPosition+LinkInfoSize);
             }
-            else data.position(oldPosition + LinkInfoSize);
+            else data.position(oldPosition);
         }
 
         if (driveLetter.matches("[A-Za-z]:\\\\?")) {
             if (!driveLetter.endsWith("\\")) driveLetter += "\\";
             if (linkInfo == null) linkInfo = new LinkInfo();
-            linkInfo.targetPath = driveLetter+path;
-            linkInfo.isDirectory = isDirectory;
+            // The LinkInfo base path is the exact saved target; the IDList
+            // reconstruction can omit the final file item, so only use it
+            // as a fallback.
+            if (linkInfo.targetPath == null || linkInfo.targetPath.isEmpty()) {
+                linkInfo.targetPath = driveLetter+path;
+                linkInfo.isDirectory = isDirectory;
+            }
             linkInfo.iconIndex = IconIndex != 0 ? Math.abs(IconIndex) + 1 : -1;
         }
+
+        if (linkInfo != null && (FileAttributes & 0x10) != 0) linkInfo.isDirectory = true;
 
         boolean isUnicode = (LinkFlags & IsUnicode) != 0;
 
@@ -296,6 +313,7 @@ public abstract class MSLink {
 
         if ((LinkFlags & HasWorkingDir) != 0) {
             String workingDir = readStringData(data, isUnicode);
+            if (linkInfo != null) linkInfo.workingDir = workingDir;
         }
 
         if ((LinkFlags & HasArguments) != 0) {

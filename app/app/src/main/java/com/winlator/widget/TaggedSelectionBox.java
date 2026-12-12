@@ -51,7 +51,8 @@ public class TaggedSelectionBox extends LinearLayout {
         llDisplayBox.setOnClickListener((v) -> {
             if (items == null) return;
             final ListPopupWindow popupWindow = new ListPopupWindow(context);
-            popupWindow.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, items));
+            popupWindow.setAdapter(new ArrayAdapter<>(context, R.layout.spinner_dropdown_item, items));
+            popupWindow.setBackgroundDrawable(androidx.core.content.ContextCompat.getDrawable(context, R.drawable.spinner_popup_background));
             popupWindow.setAnchorView(v);
             popupWindow.setWidth(v.getWidth());
 

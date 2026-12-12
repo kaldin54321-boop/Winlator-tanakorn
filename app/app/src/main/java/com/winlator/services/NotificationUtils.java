@@ -13,7 +13,6 @@ import java.lang.ref.WeakReference;
 
 public class NotificationUtils {
     private static final String CHANNEL_ID = "winlator_foreground_service";
-    private static final String CHANNEL_NAME = "Winlator@Frost Foreground Service";
 
     private final Context context;
     private final NotificationManager notificationManager;
@@ -34,10 +33,10 @@ public class NotificationUtils {
     }
 
     public NotificationUtils(Context context) {
-        // Store the application context to avoid leaking an Activity context when
-        // this helper is held by long-lived components such as Services.
-        this.context = context == null ? null : context.getApplicationContext();
-        this.notificationManager = (NotificationManager) (this.context == null ? null : this.context.getSystemService(Context.NOTIFICATION_SERVICE));
+        // Keep the given context so its resources follow the in-app locale;
+        // only the system service lookup needs the application context.
+        this.context = context;
+        this.notificationManager = (NotificationManager) (context == null ? null : context.getApplicationContext().getSystemService(Context.NOTIFICATION_SERVICE));
         createNotificationChannel();
     }
 
@@ -105,7 +104,7 @@ public class NotificationUtils {
             PendingIntent stopPendingIntent = PendingIntent.getForegroundService(
                     context, 0, stopIntent, PendingIntent.FLAG_IMMUTABLE
             );
-            builder.addAction(0, "Exit", stopPendingIntent);
+            builder.addAction(0, context.getString(R.string.exit), stopPendingIntent);
         }
 
         return builder.build();
@@ -161,9 +160,9 @@ public class NotificationUtils {
         createNotificationChannel(
                 context,
                 CHANNEL_ID,
-                CHANNEL_NAME,
+                context.getString(R.string.fgs_notification_channel_name),
                 NotificationManager.IMPORTANCE_LOW,
-                "Allows to display Winlator@Frost foreground notifications"
+                context.getString(R.string.fgs_notification_channel_desc)
         );
     }
 

@@ -69,7 +69,7 @@ public class GamepadPlayerConfigDialog extends ContentDialog {
         }
 
         if (!selectedValue.isEmpty() && !items.contains(selectedValue)) items.add(selectedValue);
-        spinner.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, items));
+        spinner.setAdapter(new ArrayAdapter<>(context, R.layout.spinner_dropdown_item, items));
         AppUtils.setSpinnerSelectionFromValue(spinner, selectedValue);
     }
 }

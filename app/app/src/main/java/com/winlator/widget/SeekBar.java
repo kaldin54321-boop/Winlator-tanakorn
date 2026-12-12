@@ -21,6 +21,7 @@ import com.winlator.core.AppUtils;
 import com.winlator.core.StringUtils;
 import com.winlator.core.UnitUtils;
 import com.winlator.math.Mathf;
+import com.winlator.ui.theme.AppThemeState;
 
 import java.text.DecimalFormat;
 
@@ -34,7 +35,7 @@ public class SeekBar extends AppCompatImageView {
     private float normalizedValue = 0;
     private OnValueChangeListener onValueChangeListener;
     private float textSize = UnitUtils.dpToPx(16);
-    private final int textColor = 0xff737373;
+    private final int textColor;
     private final float barHeight = UnitUtils.dpToPx(6);
     private final float thumbSize = UnitUtils.dpToPx(20);
     private final float thumbRadius;
@@ -58,7 +59,12 @@ public class SeekBar extends AppCompatImageView {
 
     public SeekBar(Context context, AttributeSet attrs, int defStyle) {
         super(context, attrs, defStyle);
-        colorSecondary = AppUtils.getThemeColor(context, R.attr.colorAccent);
+        // Follow the live Compose preset theme (including custom accents),
+        // which the static XML theme attrs cannot express. Fall back to the
+        // resolved theme attrs only if the snapshot is unavailable.
+        AppThemeState.init(context.getApplicationContext());
+        colorSecondary = AppThemeState.getCurrentAccentArgb();
+        textColor = AppThemeState.getCurrentOnSurfaceArgb();
 
         if (attrs != null) {
             TypedArray ta = context.obtainStyledAttributes(attrs, R.styleable.SeekBar, 0, 0);

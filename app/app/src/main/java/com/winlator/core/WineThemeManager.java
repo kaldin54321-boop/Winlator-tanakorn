@@ -141,9 +141,37 @@ public abstract class WineThemeManager {
         }
     }
 
+    /**
+     * True when the cached wallpaper BMP already matches the container screen.
+     * Containers created before the full-resolution wallpaper change still
+     * carry the old 480p bitmap; the launch path uses this to regenerate it
+     * once instead of waiting for a theme change.
+     */
+    public static boolean isWallpaperSizeCurrent(Context context, ScreenInfo screenInfo) {
+        File file = new File(RootFS.find(context).getRootDir(), RootFS.USER_CACHE_PATH + "/wallpaper.bmp");
+        if (!file.isFile()) return false;
+        try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
+            byte[] header = new byte[30];
+            if (in.read(header) != header.length) return false;
+            if (header[0] != 'B' || header[1] != 'M') return false;
+            int width = (header[18] & 0xff) | ((header[19] & 0xff) << 8)
+                      | ((header[20] & 0xff) << 16) | ((header[21] & 0xff) << 24);
+            int height = (header[22] & 0xff) | ((header[23] & 0xff) << 8)
+                       | ((header[24] & 0xff) << 16) | ((header[25] & 0xff) << 24);
+            return width == screenInfo.width && Math.abs(height) == screenInfo.height;
+        }
+        catch (java.io.IOException e) {
+            return false;
+        }
+    }
+
     private static void createWallpaperBMPFile(Context context, String wallpaperId, ScreenInfo screenInfo) {
-        final int outputHeight = 480;
-        int outputWidth = (int)Math.ceil(((float)outputHeight / screenInfo.height) * screenInfo.width);
+        // Stock Wine paints the bitmap 1:1 centered on the desktop; anything
+        // smaller than the screen leaves the desktop background visible around
+        // it, which shows up as edge strips next to windows. Generate at the
+        // exact desktop resolution so PaintDesktop covers the whole screen.
+        final int outputWidth = Math.max(1, screenInfo.width);
+        final int outputHeight = Math.max(1, screenInfo.height);
 
         Bitmap outputBitmap = Bitmap.createBitmap(outputWidth, outputHeight, Bitmap.Config.ARGB_8888);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);

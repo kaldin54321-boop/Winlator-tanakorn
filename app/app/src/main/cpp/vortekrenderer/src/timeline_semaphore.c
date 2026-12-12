@@ -8,6 +8,7 @@
 typedef struct WaitSemaphoresRequest {
     int notifyFd;
     char* inputBuffer;
+    VulkanWrapper* wrapper;
 } WaitSemaphoresRequest;
 
 static void waitSemaphoresThread(void* param) {
@@ -21,18 +22,21 @@ static void waitSemaphoresThread(void* param) {
     vt_unserialize_vkWaitSemaphores((VkDevice)&deviceId, &waitInfo, &timeout, waitSemaphoresRequest->inputBuffer, &memoryPool);
     VkDevice device = VkObject_fromId(deviceId);
 
-    VkResult result = vulkanWrapper.vkWaitSemaphores(device, &waitInfo, timeout);
+    VkResult result = waitSemaphoresRequest->wrapper->vkWaitSemaphores(device, &waitInfo, timeout);
 
     uint64_t value = result == VK_SUCCESS ? 1 : (result == VK_ERROR_DEVICE_LOST ? 2 : 3);
     write(waitSemaphoresRequest->notifyFd, &value, sizeof(uint64_t));
     CLOSEFD(waitSemaphoresRequest->notifyFd);
 
     vt_free(&memoryPool);
+    MEMFREE(waitSemaphoresRequest);
 }
 
-void TimelineSemaphore_asyncWait(int clientFd, ThreadPool* threadPool, char* inputBuffer, int inputBufferSize) {
+void TimelineSemaphore_asyncWait(VkContext* context, ThreadPool* threadPool, char* inputBuffer, int inputBufferSize) {
+    int clientFd = context->clientFd;
     WaitSemaphoresRequest* waitSemaphoresRequest = calloc(1, sizeof(WaitSemaphoresRequest));
     waitSemaphoresRequest->inputBuffer = memdup(inputBuffer, inputBufferSize);
+    waitSemaphoresRequest->wrapper = context->wrapper;
 
     int fd = eventfd(0, 0);
     waitSemaphoresRequest->notifyFd = fd;

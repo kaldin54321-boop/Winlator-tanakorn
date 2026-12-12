@@ -227,6 +227,7 @@ public abstract class AppUtils {
     }
 
     public static void showHelpBox(Context context, View anchor, String text) {
+        if (text == null || text.isEmpty()) return;
         int padding = (int)UnitUtils.dpToPx(8);
         TextView textView = new TextView(context);
         textView.setLayoutParams(new ViewGroup.LayoutParams((int)UnitUtils.dpToPx(284), ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -395,11 +396,17 @@ public abstract class AppUtils {
     public static void setActivityTheme(Activity activity) {
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(activity);
         int appTheme = preferences.getInt("app_theme", SettingsFragment.APP_THEME_DARK);
+        boolean dark;
         if (appTheme == SettingsFragment.APP_THEME_LIGHT) {
-            activity.setTheme(R.style.AppThemeLight);
+            dark = false;
         }
-        else if (appTheme == SettingsFragment.APP_THEME_DARK) {
-            activity.setTheme(R.style.AppThemeDark);
+        else if (appTheme == SettingsFragment.APP_THEME_SYSTEM) {
+            int nightMask = activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+            dark = nightMask == Configuration.UI_MODE_NIGHT_YES;
         }
+        else {
+            dark = true;
+        }
+        activity.setTheme(dark ? R.style.AppThemeDark : R.style.AppThemeLight);
     }
 }

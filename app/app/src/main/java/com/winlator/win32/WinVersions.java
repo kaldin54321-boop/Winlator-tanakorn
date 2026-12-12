@@ -6,6 +6,7 @@ import android.widget.Spinner;
 
 import androidx.annotation.NonNull;
 
+import com.winlator.R;
 import com.winlator.container.Container;
 import com.winlator.core.WineRegistryEditor;
 
@@ -70,7 +71,7 @@ public abstract class WinVersions {
             }
         }
 
-        sWinVersion.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, winVersions));
+        sWinVersion.setAdapter(new ArrayAdapter<>(context, R.layout.spinner_dropdown_item, winVersions));
         sWinVersion.setSelection(oldPosition);
         sWinVersion.setTag(oldPosition);
 

@@ -23,6 +23,10 @@
     <string name="toggle_fullscreen">切换全屏</string>
     <string name="exit">退出</string>
     <string name="no_control_element_selected">未选择控制元素</string>
+    <string name="no_controller_changes_detected">未检测到控制器更改</string>
+    <string name="undo">撤销</string>
+    <string name="redo">重做</string>
+    <string name="reset_controller">重置控制器</string>
     <string name="scale">缩放</string>
     <string name="shape">形状</string>
     <string name="type">类型</string>
@@ -226,43 +230,62 @@
         <i><b>CNC DDraw</b></i> 是 DirectDraw 的实现，旨在提高经典游戏的兼容性。
     ]]></string>
     <string name="box64_env_var_help__dynarec_safeflags"><![CDATA[
-        CALL/RET 操作码上的标志处理<br /><br />
-        <b>0</b> : 将 CALL/RET 视为从不需要标志 (更快，不稳定)<br />
-        <b>1</b> : 大多数 RET 需要标志，大多数 CALL 不需要<br />
-        <b>2</b> : 所有 CALL/RET 都需要标志 (更慢)
+        CALL/RET 操作码及其他边界情况的标志处理。<br /><br /><b>0</b> ：把 CALL/RET 当作从不需要标志处理。最快，但可能破坏在 call/return 后立刻读取标志的程序。<br /><b>1</b> ：大多数 RET 仍需要标志，大多数 CALL 不需要。均衡的默认值。<br /><b>2</b> ：所有 CALL/RET 都需要标志，且所有边界情况都得到处理。最慢，兼容性最安全。
     ]]></string>
-    <string name="box64_env_var_help__dynarec_fastnan">生成类似 x86 的 -NAN</string>
+    <string name="box64_env_var_help__dynarec_fastnan"><![CDATA[
+        像 x86 一样生成 -NaN。<br /><br /><b>0</b> ：精确模拟 x86 的 -NaN（负安静 NaN）生成及其在运算中的传播。对检查 NaN 符号位的软件更准确，但因需测试特殊情况而更慢。<br /><b>1</b> ：不对 -NaN 生成做特殊处理。快得多，且几乎所有真实程序结果都相同；只有显式检查 NaN 符号的代码可能表现不同。[默认]
+    ]]></string>
     <string name="box64_env_var_help__dynarec_fastround"><![CDATA[
-        生成精确的 x86 舍入<br /><br />
-        <b>0</b> : 像 x86 一样生成 float/double -> int 舍入<br />
-        <b>1</b> : 不对边界舍入情况进行特殊处理<br />
-        <b>2</b> : 包含1的所有内容，外加 double -> float 快速舍入
+        生成精确的 x86 舍入。<br /><br /><b>0</b> ：像 x86 一样生成 float/double 到 int 的舍入，并在 float/double 计算中使用当前舍入模式。最精确，最慢。<br /><b>1</b> ：不对舍入的边界情况做特殊处理，以尽可能快速（无 INF/NAN/溢出到 MIN_INT 的转换）。[默认]<br /><b>2</b> ：与模式 0 一样精确舍入，但 int 到 float/double 的转换更快。
     ]]></string>
-    <string name="box64_env_var_help__dynarec_x87double">使用 Float/Double 进行 x87 仿真</string>
+    <string name="box64_env_var_help__dynarec_x87double"><![CDATA[
+        x87 模拟中使用 float/double。<br /><br /><b>0</b> ：当值能容纳时尽量用单精度 float 进行 x87 数学运算。更快且内存占用更少，但中间结果精度降低。[默认]<br /><b>1</b> ：x87 模拟仅使用双精度。结果更准确，稍慢。<br /><b>2</b> ：仅使用双精度，并额外遵循 x87 精度控制设置（低精度模式）。最忠实于真实 x87 行为，三者中最慢。
+    ]]></string>
     <string name="box64_env_var_help__dynarec_bigblock"><![CDATA[
-        Dynarec 构建 BigBlock<br /><br />
-        <b>0</b> : 不尝试构建尽可能大的块<br />
-        <b>1</b> : 构建尽可能大的 Dynarec 块<br />
-        <b>2</b> : 构建更大的 Dynarec 块 (重叠时继续，仅限 elf 内存)<br />
-        <b>3</b> : 构建更大的 Dynarec 块 (适用于所有类型内存)
+        Dynarec 构建 BigBlock。<br /><br /><b>0</b> ：不尝试把块建得尽可能大，适合使用大量线程和 JIT 的程序，如 Unity。<br /><b>1</b> ：把 Dynarec 块建到尽可能大。<br /><b>2</b> ：把 Dynarec 块建得更大（块重叠时继续构建，但仅限 ELF 内存中的块）。[默认]<br /><b>3</b> ：把 Dynarec 块建得更大（块重叠时继续构建，适用于所有类型内存），对 Wine 程序性能最佳。
     ]]></string>
     <string name="box64_env_var_help__dynarec_strongmem"><![CDATA[
-        强内存模型 (Strong Memory) 仿真<br /><br />
-        <b>0</b> : 不尝试任何特殊操作<br />
-        <b>1</b> : 写入内存时启用内存屏障<br />
-        <b>2</b> : 使用 MOV 写入内存时的内存屏障<br />
-        <b>3</b> : 从内存读取时的内存屏障
+        模拟 x86 强内存模型。<br /><br />ARM 是弱内存模型，因此没有内存屏障时，翻译后的代码可能以 x86 程序意想不到的方式重排内存访问。值越大越慢但越安全。<br /><b>0</b> ：不做任何特殊处理。最快；对大多数游戏足够。[默认]<br /><b>1</b> ：在向内存写入时启用一些内存屏障（有限的强模型）。<br /><b>2</b> ：1 的全部，再加上 SIMD 指令上的内存屏障。<br /><b>3</b> ：2 的全部，再加上从内存读取时以及某些 SSE/SSE2 操作码上的内存屏障。此处提供的最严格级别，最慢。
     ]]></string>
     <string name="box64_env_var_help__dynarec_weakbarrier"><![CDATA[
-        调整内存屏障以减少对性能的影响<br /><br />
-        <b>0</b> : 使用常规安全屏障<br />
-        <b>1</b> : 使用弱屏障以获得更高的性能<br />
-        <b>2</b> : 禁用最后一次写入屏障
+        调整内存屏障以降低 strongmem 的性能影响。<br /><br /><b>0</b> ：使用常规安全屏障。<br /><b>1</b> ：使用弱屏障以获得更多性能提升 [默认]<br /><b>2</b> : 1 的全部，再加上禁用最后的写屏障。
     ]]></string>
-    <string name="box64_env_var_help__dynarec_forward">定义构建块时允许的最大前向值</string>
-    <string name="box64_env_var_help__dynarec_callret">优化 CALL/RET 操作码</string>
-    <string name="box64_env_var_help__dynarec_wait">定义 Dynarec 是否等待 FillBlock 准备就绪</string>
-    <string name="box64_env_var_help__dynarec_nativeflags">生成的代码将在可能时使用原生标志</string>
+    <string name="box64_env_var_help__dynarec_forward"><![CDATA[
+        构建块时允许的最大前向间隙。<br /><br />当一个块结束时，Dynarec 可以跨越短间隙把块扩展到下一个前向跳转目标，而不是提前退出。<br /><b>0</b> ：不向前扩展；块在其自然边界停止。<br /><b>128</b> ：允许最大 128 字节间隙。[默认]<br /><b>256 / 512 / 1024</b> ：允许最大对应字节数的间隙。更大的块意味着更少退出和更好性能，但编译时间更长、内存占用更高。无效值回退为 128。
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_callret"><![CDATA[
+        CALL/RET 操作码优化。<br /><br /><b>0</b> ：不优化 CALL/RET；调用和返回走跳转表。最安全的路径，在调用密集的代码中稍慢。<br /><b>1</b> ：目标块已知时跳过跳转表来优化 CALL/RET。执行更快，尤其是在调用频繁的代码中。[默认]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_wait"><![CDATA[
+        Dynarec 是否等待另一线程正在构建的块就绪。<br /><br /><b>0</b> ：不等；块准备好之前使用解释器执行。在大量多线程或重 JIT 程序（如 Unity）上可能启动更快，代价是重复编译工作。<br /><b>1</b> ：等待 FillBlock 就绪，然后只执行已编译代码。[默认]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_nativeflags"><![CDATA[
+        在生成代码中使用原生（主机 ARM）标志。<br /><br /><b>0</b> ：不使用原生标志；x86 标志始终被显式计算，与真硬件完全一致。对标志敏感的代码最安全，但更慢。<br /><b>1</b> ：尽可能使用原生标志，仅当某条指令真正读取标志时才转换为 x86 标志。更快，且对几乎所有程序结果相同。[默认]
+    ]]></string>
+    <string name="box64_env_var_help__avx"><![CDATA[
+        向访客的 CPUID 和 cpuinfo 暴露 AVX 扩展。<br /><br /><b>0</b> ：不暴露 AVX。程序回退到 SSE 代码路径，一些现代游戏可能拒绝启动。<br /><b>1</b> ：暴露 AVX、BMI1、F16C 和 VAES。为许多引擎启用第一波 AVX 优化。<br /><b>2</b> ：1 的全部，再加上 AVX2、BMI2、FMA、ADX、VPCLMULQDQ 和 RDRAND。完整的 AVX2 功能集，在 ARM64 的 Dynarec 中已完整实现（那里为默认）。若游戏在 2 下崩溃，降到 1 或 0 以隔离原因。
+    ]]></string>
+    <string name="box64_env_var_help__maxcpu"><![CDATA[
+        向访客程序暴露的 CPU 核心最大数量。<br /><br /><b>0</b> ：报告设备实际核心数。[默认]<br /><b>4 / 8 / 16 / 32 / 64</b> ：无论真实硬件如何，准确报告该数量的核心。游戏据此确定线程池大小：较低的数字可减少 big.LITTLE 手机上的争用，较高的数字可在扩展良好的引擎中释放更多并行。报告多于实际的核心也可能造成过订阅和卡顿，请与您的设备匹配。
+    ]]></string>
+    <string name="box64_env_var_help__unityplayer"><![CDATA[
+        检测 UnityPlayer 并应用保守设置。<br /><br /><b>0</b> ：什么都不做；不检测 UnityPlayer。<br /><b>1</b> ：检测 UnityPlayer（Windows 或 Linux），检测到时应用 BOX64_UNITY=1：Windows 专用检测代码和强内存模型，使 Unity 游戏保持稳定。[默认]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_aligned_atomics"><![CDATA[
+        仅生成对齐的原子操作（目前仅 Arm64 可用）。<br /><br /><b>0</b> ：同时生成处理未对齐原子操作的代码，使 LOCK 前缀指令可在任何地址工作。对每个程序都安全。[默认]<br /><b>1</b> ：仅生成对齐的原子操作。翻译后的代码更快更小，但对未对齐地址的 LOCK 操作会以 SIGBUS 崩溃而不是被模拟。仅在已知保持数据对齐的原子密集型游戏上启用。
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_df"><![CDATA[
+        启用或禁用延迟标志（deferred flags）的使用。<br /><br />启用延迟标志时，生成代码不会立即计算 x86 标志；它只记录计算方法，仅当后续指令真正读取标志时才具体化。<br /><b>0</b> ：禁用延迟标志；每条设置标志的指令都立即计算标志。兼容性最高，较慢。<br /><b>1</b> ：启用延迟标志。生成代码更快，对几乎所有程序结果相同。[默认]
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_dirty"><![CDATA[
+        允许继续运行不受保护且可能已脏（其页面同时包含正在写入的数据）的块。<br /><br /><b>0</b> ：不允许；块停止，并在其页面被写入时重新测试。对自修改代码和加壳程序最安全。[默认]<br /><b>1</b> ：允许继续运行向自身代码所在同一页面写入数据的块。某些游戏的加载时间可能明显改善，但可能出现意外崩溃。<br /><b>2</b> ：同 1，另加：检测到 HotPage（同时被执行和写入的页面）时，该页面被标记为 NEVERCLEAN：保持不保护，其块总是被重新测试。最快，但某些自修改情况可能被漏过。注：此对话框中的开关只能在 0 和 1 之间选择。
+    ]]></string>
+    <string name="box64_env_var_help__dynarec_pause"><![CDATA[
+        模拟自旋锁在等待其他线程时使用的 x86 PAUSE 指令。可能有助于自旋锁性能。<br /><br /><b>0</b> ：忽略 PAUSE 指令。旋转线程反应最快但烧满 CPU。[默认]<br /><b>1</b> ：用 ARM YIELD 提示模拟 PAUSE。几乎无成本，对调度器和其他核心更友好。<br /><b>2</b> ：用 WFI（等待中断）模拟 PAUSE。旋转时功耗低得多，可能增加少量延迟。<br /><b>3</b> ：用 SEVL+WFE 模拟 PAUSE。与 WFI 类似的节能效果，事先发送事件信号。
+    ]]></string>
+    <string name="box64_env_var_help__mmap32"><![CDATA[
+        强制使用 32 位兼容内存映射。<br /><br /><b>0</b> ：不强制 32 位内存映射；分配可能落在 64 位地址空间的任何位置。<br /><b>1</b> ：把 mmap 分配强制到低 4GB 空间，使运行 32 位代码的 64 位程序（如 Wine WOW64）能安全使用 32 位指针。还可能提升 WOW64 标题的性能。[默认]
+    ]]></string>
     <string name="columns">列数</string>
     <string name="directinput_mapper_type">DirectInput 映射类型</string>
     <string name="desktop">桌面</string>
@@ -320,6 +343,11 @@
     <string name="volume">音量</string>
     <string name="average_latency">平均延迟</string>
     <string name="performance_mode">性能模式</string>
+    <string name="sound_output">音频输出</string>
+    <string name="sound_output_stereo">立体声</string>
+    <string name="sound_output_mono">单声道</string>
+    <string name="sound_output_left">左</string>
+    <string name="sound_output_right">右</string>
     <string name="audio">音频</string>
     <string name="opengl_version">OpenGL 版本</string>
     <string name="disable_vertex_array_bgra">禁用顶点数组 BGRA</string>
@@ -436,6 +464,8 @@
     <string name="wizard_files_access_description">允许应用安装系统文件 (rootfs)。</string>
     <string name="wizard_all_files_access">所有文件访问权限（可选）</string>
     <string name="wizard_all_files_access_description">允许应用管理设备上任意位置的文件。</string>
+    <string name="wizard_notifications_access">通知（推荐）</string>
+    <string name="wizard_notifications_access_description">允许接收 Social Hub 中新闻、视频和论坛新帖的通知。</string>
     <string name="wizard_grant">授予</string>
     <string name="wizard_granted">已授予</string>
     <string name="wizard_not_granted">未授予</string>
@@ -445,8 +475,8 @@
     <string name="wizard_rootfs_installed">系统文件已安装。</string>
     <string name="wizard_tap_to_retry">点击重试。</string>
     <string name="wizard_need_files_permission">请授予文件访问权限！</string>
-    <string name="wizard_box64_title">Box64 &amp; Wine 设置</string>
-    <string name="wizard_box64_message">选择 Box64 预设、管理 Box64 RC 文件及 Wine 版本。</string>
+    <string name="wizard_box64_title">Box64 设置</string>
+    <string name="wizard_box64_message">选择 Box64 预设并管理 Box64 RC 文件。这些选项与设置和主菜单中的选项相同，之后可以更改。</string>
     <string name="wizard_container_title">创建容器</string>
     <string name="wizard_container_message">创建您的第一个容器以运行 Windows 应用程序。</string>
     <string name="wizard_input_controls_title">输入控件设置</string>
@@ -502,7 +532,6 @@
     <string name="add_icons_from_storage">从存储添加图标</string>
     <string name="tap_icon_to_remove_hint">点击图标进行删除。</string>
     <string name="no_icons_in_pack">此包中暂无图标。</string>
-    <string name="component_source">组件来源</string>
     <string name="add_to_home_screen">添加到主屏幕</string>
     <string name="export_to_frontend">导出到前端Launcher</string>
     <string name="shortcut_added_to_home_screen">快捷方式已添加到主屏幕。</string>
@@ -607,9 +636,10 @@
     <string name="use_device_locale">使用设备语言</string>
     <string name="use_device_timezone">使用设备时区</string>
     <string name="env_var_managed_by_config">此变量由其配置窗口管理，无法手动添加</string>
-    <string name="fgs_notification_channel_desc">保持 Winlator@Frost 在后台运行，防止 Wine 会话被 Android 中断。</string>
-    <string name="fgs_notification_content_container_background">容器会话正在后台运行</string>
-    <string name="fgs_notification_content_container_foreground">有正在运行的容器会话</string>
+    <string name="fgs_notification_channel_desc">让 Winlator@Frost 在后台保持运行，避免 Wine 会话被 Android 的后台进程管理中断。</string>
+    <string name="fgs_notification_channel_name">Winlator@Frost 前台服务</string>
+    <string name="fgs_notification_content_container_background">Winlator@Frost 正在后台运行，请勿关闭或滑动清除此通知</string>
+    <string name="fgs_notification_content_container_foreground">Winlator@Frost 正在运行，请勿关闭或滑动清除此通知</string>
     <string name="fgs_notification_content_else">Winlator@Frost 正在后台运行</string>
     <string name="save_mem_on_run_from_steam">从 Steam 运行游戏时节省内存</string>
     <string name="present_mode">呈现模式</string>
@@ -1077,4 +1107,247 @@
         <item quantity="one">%1$d 条回复</item>
         <item quantity="other">%1$d 条回复</item>
     </plurals>
+    <string name="panvk_driver_hint">内置的 Mesa PanVK 26.3（上游 Mesa + kbase）用于 FristOneRR 软件包未覆盖的 Mali GPU，包括较新的 CSF 型号。FristOneRR 列出的 Mali GPU（如 Mali-G57）请使用内置的 FristOneRR 3.7 软件包。使用 Termux 构建的软件包（如 2.0-rc1）需要 libz.so.1/libzstd.so.1，无法在此应用中加载。</string>
+    <string name="panvk_driver_unloadable">PanVK 驱动程序 %1$s 无法在此版本中加载（缺少：%2$s）。请选择其他 PanVK 驱动程序。将在没有 PanVK 的情况下启动。</string>
+    <string name="panvk_driver_auto_switched">PanVK 驱动程序 %1$s 无法加载（缺少：%2$s）。将改用 %3$s。</string>
+    <string name="panvk_driver_library_missing">PanVK 驱动程序 %1$s 没有 Vulkan 库；请重新安装完整的驱动程序包。</string>
+    <string name="panvk_driver_none">未安装可加载的 PanVK 驱动程序。请重新安装应用或导入 PanVK 驱动程序包。</string>
+    <string name="panvk_driver_status_unloadable">无法加载此驱动程序：缺少 %1$s</string>
+    <string name="panvk_fristonerr_wrapper">FristOneRR 封装层</string>
+    <string name="panvk_fristonerr_wrapper_hint">通过 FristOneRR Mesa 封装层（BC→ASTC、DXVK 1.x 功能模拟）加载所选 PanVK 驱动，而不是使用 Vortek 内置的 PanVK 处理。</string>
+    <string name="panvk_heap_mb">GPU 堆（PANVK_HEAP_MB）</string>
+    <string name="panvk_tiler_heap_mb">Tiler 堆（PANVK_TILER_HEAP_MB）</string>
+    <string name="panvk_poly_heap_mb">多边形堆（PANVK_POLY_HEAP_MB）</string>
+    <string name="panvk_auto_default">自动（驱动程序默认值）</string>
+    <string name="panvk_stencil_late">Stencil Late（修复黑色三角形；可能使渲染变暗或变慢）</string>
+    <string name="panvk_trace">驱动程序跟踪（输出 PanVK 调试信息）</string>
+    <string name="panvk_atom_stride">Exynos 原子步长 (PANVK_ATOM_STRIDE=56)</string>
+    <string name="panvk_atom_stride_hint">三星 Exynos 2100/1380（Mali-G78/G68）设备需要此选项以修复黑屏。其他 GPU 请保持关闭。</string>
+    <string name="pandxvk_force_transcode">强制 BC→ASTC 转码 (PANDXVK_FORCE_TRANSCODE=1)</string>
+    <string name="pandxvk_force_transcode_hint">当 Vulkan 包装层宣称支持 BC 纹理但在 Mali 上纹理错误或全黑时启用。其他情况请保持关闭。</string>
+    <string name="ram_booster">RAM 增强器（LMK 触发）</string>
+    <string name="enable_ram_booster">启用 RAM 增强器</string>
+    <string name="enable_ram_booster_toast">显示 RAM 增强器通知</string>
+    <string name="booster_profile">配置</string>
+    <string name="booster_manual_tuning">手动调整</string>
+    <string name="crisis_threshold">危机阈值</string>
+    <string name="pre_crisis_level">危机前阈值</string>
+    <string name="crisis_intensity">危机强度</string>
+    <string name="pre_crisis_intensity">危机前强度</string>
+    <string name="ram_booster_note">短时间制造内存压力，让 Android 在系统 RAM 耗尽前回收后台应用。</string>
+    <string name="ram_limiter">RAM 限制器</string>
+    <string name="enable_ram_limiter">启用 RAM 限制器</string>
+    <string name="ram_limiter_limit">来宾内存上限</string>
+    <string name="ram_limiter_device_ram">设备物理 RAM：%1$d MB（不含交换空间）</string>
+    <string name="ram_limiter_note">仅限制 Wine/box64 进程的总内存。每秒检查一次；若连续两次超出上限，游戏将被安全关闭。低于 1024 MB 的上限可能导致 Wine 在启动时被关闭。</string>
+    <string name="ram_limiter_exceeded">已超出 RAM 上限（%1$d MB / %2$d MB）。正在关闭游戏。</string>
+    <string name="ram_booster_profile_smart_auto">智能自动</string>
+    <string name="ram_booster_profile_low">低</string>
+    <string name="ram_booster_profile_medium">中</string>
+    <string name="ram_booster_profile_high">高</string>
+    <string name="ram_booster_profile_aggressive">激进</string>
+    <string name="ram_booster_profile_max">最大</string>
+    <string name="ram_booster_profile_manual">手动</string>
+    <string name="ram_booster_help_content" formatted="false"><![CDATA[
+        <b>RAM 增强器（LMK 触发）</b><br/><br/>
+        短时间制造内存压力，让 Android 在 RAM 耗尽前回收后台应用。<br/><br/>
+        &#8226; <b>危机阈值：</b>触发强力增强的使用率。<br/>
+        &#8226; <b>危机前阈值：</b>在达到危机水平前进行轻度清理。<br/>
+        &#8226; <b>强度：</b>压力大小；数值越高可释放更多后台 RAM，但可能造成短暂卡顿。<br/>
+        &#8226; <b>智能自动：</b>根据设备自适应，并在游戏自身占用内存时避免增强。<br/>
+        &#8226; <b>安全下限：</b>可用 RAM 过低时停止施压。<br/><br/>
+        <b>警告：</b>危机阈值高于 95% 或强度高于 50% 可能触发过晚或导致系统不稳定。
+    ]]></string>
+    <string name="ram_booster_manual_pulse">RAM 增强器：手动脉冲（强度 %1$.0f%%）</string>
+    <string name="ram_booster_boosting">RAM 增强器：正在增强...</string>
+    <string name="ram_booster_freed">RAM 增强器：+%1$d MB</string>
+    <string name="ram_booster_saturated">RAM 增强器：已达上限（饱和）</string>
+    <string name="cpu_performance_mode">CPU 性能模式</string>
+    <string name="cpu_performance_mode_turbo">Turbo (超频)</string>
+    <string name="cpu_performance_mode_normal">正常</string>
+    <string name="cpu_performance_mode_power_saving">省电</string>
+    <string name="cpu_performance_mode_manual">手动</string>
+    <string name="cpu_performance_mode_note">Turbo 模式将 Wine 服务端、应用和游戏绑定到最快的 CPU 核心以获得最大性能，但会增加发热和耗电。正常模式保留默认 CPU 亲和性。省电模式将其保留在能效核心。手动模式允许您在下方自定义绑定。</string>
+    <string name="box64_wine11_auto_upgrade">Wine %1$s 需要 Box64 %2$s 以获得正确的内存对齐；本次会话将自动使用它替代 %3$s。</string>
+    <string name="wine11_virgl_fallback">Wine 11 在此构建中需要 VirGL OpenGL 渲染器（Gladio 未实现 glXCreatePbuffer）。本次会话将使用 VirGL；如需保留，请在容器设置中选择 VirGL 作为 OpenGL 驱动。</string>
+    <string name="box64_wine11_fallback">Box64 %1$s 在此构建启动时会导致 Wine %2$s 崩溃 — 正在运行 Box64 %3$s 以确保游戏正常启动。</string>
+    <string name="fetch">获取</string>
+    <string name="searching_game_info_online">正在在线搜索游戏信息…</string>
+    <string name="game_info_not_found_online">未在在线找到游戏信息</string>
+    <string name="game_info_found_online">已找到游戏信息：%1$s</string>
+    <string name="native_rendering">原生渲染</string>
+    <string name="native_rendering_note">通过 SurfaceControl 将游戏画面直接输出到屏幕，跳过 GL 合成器环节。开启后将绕过 FXAA/CRT/HDR/Toon、色彩调节及补帧功能。需要 Android 10+。使用 Vortek 驱动时画面传输为零拷贝。</string>
+    <string name="native_rendering_enabled">已启用原生渲染</string>
+    <string name="native_rendering_disabled">已禁用原生渲染</string>
+    <string name="about_credits_wrapper_mali">leegao 开发的 Mali 包装器</string>
+    <string name="about_credits_wrapper_mali_vortek">改进了 Vortek 驱动程序</string>
+    <string name="about_credits_panvk_g57">FristOneRR 开发的 Mali-G57 PanVK 驱动程序</string>
+    <string name="socialhub_tab_game_configs">游戏配置</string>
+    <string name="community_config_share">分享游戏配置</string>
+    <string name="community_config_upload">上传</string>
+    <string name="community_config_game_name">游戏名称</string>
+    <string name="community_config_title">配置标题</string>
+    <string name="community_config_author_optional">作者名称（可选）</string>
+    <string name="community_config_notes_optional">给其他用户的说明（可选）</string>
+    <string name="community_config_upload_warning">该安装包包含您选择的图形、Direct3D、音频、Windows 组件及 Box64 设置。自定义组件文件、Box64 预设及 box64rc 配置文件也将一并上传。</string>
+    <string name="community_config_uploading">正在生成并上传游戏配置…</string>
+    <string name="community_config_upload_success">游戏配置现已向社区提供。</string>
+    <string name="community_config_upload_failed">上传失败：%1$s</string>
+    <string name="community_config_loading">正在加载社区配置…</string>
+    <string name="community_config_no_items">未找到社区游戏配置。</string>
+    <string name="community_config_search_hint">按游戏或 EXE 名称搜索</string>
+    <string name="community_config_download_apply">下载并应用</string>
+    <string name="community_config_downloading">正在下载配置及组件…</string>
+    <string name="community_config_installing">正在安装配置组件…</string>
+    <string name="community_config_finding_game">正在查找游戏 EXE 及快捷方式…</string>
+    <string name="community_config_import_warning">社区组件由其他用户提供且未经过验证。仅在您信任上传者时下载并安装此配置。</string>
+    <string name="community_config_applied">已将配置应用至 %1$s。已安装 %2$d 个新组件。</string>
+    <string name="community_config_exe_missing">未找到 %1$s。未修改任何快捷方式。已保留下载的 %2$d 个组件及 Box64 数据。</string>
+    <string name="community_config_select_shortcut">选择要配置的快捷方式</string>
+    <string name="community_config_select_exe">选择匹配的游戏 EXE</string>
+    <string name="community_config_select_container">选择快捷方式容器</string>
+    <string name="community_config_by_author">作者：%1$s</string>
+    <string name="community_config_unknown_author">社区用户</string>
+    <string name="community_config_downloads">%1$d 次下载</string>
+    <string name="community_config_package_size">包大小：%1$s</string>
+    <string name="community_config_delete_upload">删除上传</string>
+    <string name="community_config_delete_confirm">确定要从社区游戏配置中永久移除此配置吗？</string>
+    <string name="community_config_deleting">正在移除社区配置…</string>
+    <string name="community_config_deleted">社区配置已移除。</string>
+    <string name="community_config_delete_failed">无法移除配置：%1$s</string>
+    <string name="community_config_your_upload">您的上传</string>
+    <string name="community_config_exe_label">游戏 EXE：%1$s</string>
+    <string name="community_config_components_label">组件数量：%1$d</string>
+    <string name="community_config_settings_label">显卡驱动：%1$s\nDirect3D：%2$s</string>
+    <string name="community_config_no_container">没有可用于游戏快捷方式的容器。已保留下载的组件。</string>
+    <string name="community_config_failed">导入失败：%1$s</string>
+    <string name="community_config_required_fields">游戏名称和配置标题为必填项。</string>
+    <string name="community_config_offline">请连接到互联网以下载社区配置。</string>
+    <string name="vortek_driver">Vortek 驱动</string>
+    <string name="contents_manager">内容管理器</string>
+    <string name="import_component">导入组件</string>
+    <string name="download_and_install">下载并安装</string>
+    <string name="select_component_type">选择组件类型</string>
+    <string name="repository">仓库</string>
+    <string name="gpu_drivers">GPU 驱动程序</string>
+    <string name="unable_to_import_component">无法导入组件</string>
+    <string name="component_installed">组件已安装</string>
+    <string name="no_components_installed">未安装任何组件</string>
+    <string name="music_and_radio">音乐与广播</string>
+    <string name="music_player">音乐播放器</string>
+    <string name="music">音乐</string>
+    <string name="radio">广播</string>
+    <string name="play">播放</string>
+    <string name="pause">暂停</string>
+    <string name="next">下一个</string>
+    <string name="previous">上一个</string>
+    <string name="shuffle">随机播放</string>
+    <string name="repeat">循环播放</string>
+    <string name="repeat_off">关闭循环</string>
+    <string name="repeat_all">循环全部</string>
+    <string name="repeat_one">单曲循环</string>
+    <string name="playlist">播放列表</string>
+    <string name="import_music_files">导入文件</string>
+    <string name="import_music_folder">导入文件夹</string>
+    <string name="remove_all_music">移除全部音乐</string>
+    <string name="no_music_imported">尚未导入音乐</string>
+    <string name="music_library_summary">已导入 %1$d 首歌曲</string>
+    <string name="importing_music">正在导入音乐...</string>
+    <string name="music_import_complete">已导入 %1$d 首歌曲</string>
+    <string name="no_music_files_found">未找到支持的音频文件</string>
+    <string name="unable_to_import_music">无法导入音乐</string>
+    <string name="music_playback_error">无法播放此音乐文件</string>
+    <string name="radio_country">广播国家/地区</string>
+    <string name="custom_radio_stations">自定义电台</string>
+    <string name="built_in_radio">内置电台</string>
+    <string name="built_in_stations_country">内置电台（%1$s）</string>
+    <string name="add_radio_station">添加广播电台</string>
+    <string name="radio_station_name">电台名称</string>
+    <string name="radio_station_url">流媒体 URL</string>
+    <string name="invalid_radio_url">请输入有效的 http:// 或 https:// 流媒体 URL</string>
+    <string name="no_radio_stations">没有广播电台。请在设置中添加自定义流媒体 URL。</string>
+    <string name="loading_radio_stations">正在加载广播电台...</string>
+    <string name="unable_to_load_radio_stations">无法加载广播电台</string>
+    <string name="radio_playback_error">无法播放此广播电台</string>
+    <string name="remove_all_music_confirm">是否移除所有已导入的音乐？</string>
+    <string name="open_music_player">打开音乐播放器</string>
+    <string name="minimize">最小化</string>
+    <string name="now_playing">正在播放：%1$s</string>
+    <string name="radio_stations">广播电台</string>
+    <string name="select_radio_station">选择广播电台</string>
+    <string name="music_player_hidden">音乐播放器已从屏幕上隐藏。要重新显示，请打开 xserver 菜单并再次打开音乐播放器。</string>
+
+    <!-- Game Stores: Xbox -->
+    <string name="xbox_title">Xbox</string>
+    <string name="xbox_signin_sub">使用 Microsoft 帐户登录，以下载你拥有或可通过 PC Game Pass 获取的 PC 游戏。</string>
+    <string name="xbox_experimental">实验性功能。请使用可承受损失的帐户。</string>
+    <string name="xbox_backend_missing">此版本缺少 Xbox 后端。</string>
+    <string name="xbox_login_btn">使用 Microsoft 登录</string>
+    <string name="xbox_close">关闭</string>
+    <string name="xbox_refresh">刷新</string>
+    <string name="xbox_view_library">查看游戏库</string>
+    <string name="xbox_installed_count">已安装 %1$d 个</string>
+    <string name="xbox_sign_out_title">退出 Xbox 登录？</string>
+    <string name="xbox_sign_out_message">将移除已保存的 Microsoft 帐户。已安装的游戏仍会保留。</string>
+    <string name="xbox_signed_out">已退出 Xbox 登录。已安装的游戏仍会保留。</string>
+    <string name="xbox_login_preparing">正在准备 Microsoft 登录…</string>
+    <string name="xbox_login_webview_update">Xbox 登录需要 Android 9 或更高版本以及最新的 Android System WebView。</string>
+    <string name="xbox_login_completing">正在完成 Microsoft 登录…</string>
+    <string name="xbox_login_failed">Microsoft 登录未完成。请关闭此窗口后重试。</string>
+    <string name="xbox_login_title">Microsoft 登录</string>
+    <string name="xbox_login_required">请先登录 Xbox。</string>
+    <string name="xbox_search_hint">搜索你的 Xbox 游戏库或 Microsoft Store…</string>
+    <string name="xbox_search_store">搜索商店</string>
+    <string name="xbox_library_button">游戏库</string>
+    <string name="xbox_search_no_results">没有与该搜索匹配的 PC 游戏。</string>
+    <string name="xbox_search_count">找到 %1$d 款 PC 游戏</string>
+    <string name="xbox_search_failed">搜索失败：%1$s</string>
+    <string name="xbox_loading_library">正在同步你的 Xbox 游戏库…</string>
+    <string name="xbox_library_count">游戏库中有 %1$d 款 PC 游戏</string>
+    <string name="xbox_library_failed">无法加载游戏库：%1$s</string>
+    <string name="xbox_library_empty">尚未找到 PC 游戏。游戏库会列出你的帐户拥有或可通过 PC Game Pass 获取的 PC 游戏。</string>
+    <string name="xbox_owned">已拥有</string>
+    <string name="xbox_game_pass">PC Game Pass</string>
+    <string name="xbox_installed">已安装</string>
+    <string name="xbox_not_in_library">不在你的游戏库中</string>
+    <string name="xbox_open_game">点按打开</string>
+    <string name="xbox_download_progress">正在下载… %1$d%% · %2$s / %3$s %4$s</string>
+    <string name="xbox_install_complete">安装完成。将游戏添加到快捷方式即可游玩。</string>
+    <string name="xbox_download_failed">下载失败：%1$s</string>
+    <string name="xbox_update_verify">更新 / 校验</string>
+    <string name="xbox_view_in_store">在 Microsoft Store 中查看</string>
+    <string name="xbox_how_it_runs">PC 版会使用你自己的许可证下载，并在添加为快捷方式时选择的 Wine 容器中运行。每次启动都会向 Microsoft 校验许可证，因此首次游玩时请保持联网。 如果游戏提示缺少 VCRUNTIME140.dll，请在容器中安装 Microsoft Visual C++ Redistributable。</string>
+    <string name="xbox_product_id">ID：%1$s</string>
+    <string name="xbox_installed_version">已安装 · %1$s%2$s</string>
+    <string name="xbox_in_pc_game_pass">包含在 PC Game Pass 中</string>
+    <string name="xbox_checking_package">正在检查 PC 包…</string>
+    <string name="xbox_package_choice">选择 PC 包</string>
+    <string name="xbox_pc_only">PC 版不可用</string>
+    <string name="xbox_uninstall_title">卸载 %1$s？</string>
+    <string name="xbox_uninstall_message">将删除游戏文件。指向该游戏的快捷方式在重新安装前将无法使用。</string>
+    <string name="xbox_launch_failed">Xbox 启动失败：%1$s</string>
+    <string name="xbox_shortcut_missing_id">此 Xbox 快捷方式没有产品 ID；请从 Xbox 商店重新添加该游戏。</string>
+    <string name="xbox_preparing_game">正在准备 Xbox 游戏…</string>
+    <string name="stores_desc_xbox">使用 Microsoft 登录，以下载你拥有或可通过 PC Game Pass 获取的 PC 游戏。</string>
+    <string name="containers_empty_hint">点按 + 按钮以创建您的第一个容器。</string>
+    <string name="drawer_library">游戏库</string>
+    <string name="drawer_system">系统</string>
+    <string name="drawer_tagline">Android 上的 Windows</string>
+    <string name="drawer_tools">工具</string>
+    <string name="export_complete">已导出存档</string>
+    <string name="export_failed">导出存档失败</string>
+    <string name="import_failed">导入存档失败</string>
+    <string name="import_save_success">存档导入成功</string>
+    <string name="more_options">更多选项</string>
+    <string name="theme_accent_color">强调色</string>
+    <string name="theme_applies_live">更改会立即生效</string>
+    <string name="theme_custom_accent">自定义强调色</string>
+    <string name="theme_custom_hint">滑动调色板，或在下方微调色调。</string>
+    <string name="theme_presets">主题预设</string>
+    <string name="theme_preview">预览</string>
+    <string name="theme_preview_subtitle">快速预览您的新主题</string>
+    <string name="theme_reset">重置为默认设置</string>
+    <string name="theme_wizard_note">您稍后可以从主菜单的“主题”中微调或重置此设置。</string>
+    <string name="wizard_theme_message">为 Winlator@Frost 选择一个外观。选择一个预设或一种强调色 - 您稍后可以从主菜单的“主题”中进行微调。</string>
+    <string name="wizard_theme_title">主题</string>
 </resources>

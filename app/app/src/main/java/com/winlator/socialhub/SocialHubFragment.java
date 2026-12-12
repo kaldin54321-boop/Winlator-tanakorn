@@ -10,37 +10,46 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.compose.ui.platform.ComposeView;
 import androidx.fragment.app.Fragment;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
 import androidx.viewpager2.widget.ViewPager2;
 
-import com.google.android.material.tabs.TabLayout;
-import com.google.android.material.tabs.TabLayoutMediator;
+import java.util.Arrays;
 
 /**
- * Social Hub entry point hosted from the app main menu. Contains three tabs:
- * News Feed, Official Videos and Forums.
+ * Social Hub entry point hosted from the app main menu. Contains News Feed,
+ * Official Videos, Forums and Community Game Configurations.
  *
- * <p>The tab bar is a Material {@link TabLayout} styled exactly like the
- * container settings ({@code tab_layout_background}), and pages live in a
- * {@link ViewPager2} so tabs switch by tapping the bar or by swiping
- * left/right.
+ * <p>The tab bar is a Compose {@code TabRow} (see {@link SocialHubTabs})
+ * synced with the {@link ViewPager2}, so tabs switch by tapping the bar or
+ * by swiping left/right. Pages, web content and logic are unchanged.
  */
 public class SocialHubFragment extends Fragment {
-    private static final int TAB_NEWS = 0;
-    private static final int TAB_VIDEOS = 1;
-    private static final int TAB_FORUMS = 2;
-    private static final int TAB_COUNT = 3;
+    public static final int TAB_NEWS = 0;
+    public static final int TAB_VIDEOS = 1;
+    public static final int TAB_FORUMS = 2;
+    public static final int TAB_GAME_CONFIGS = 3;
+    private static final int TAB_COUNT = 4;
+    private static final String ARG_TAB = "initial_tab";
+
+    public static SocialHubFragment forTab(int tab) {
+        SocialHubFragment fragment = new SocialHubFragment();
+        Bundle args = new Bundle();
+        args.putInt(ARG_TAB, tab);
+        fragment.setArguments(args);
+        return fragment;
+    }
 
     private Context ctx;
     private int currentTab = TAB_NEWS;
     private ViewPager2 viewPager;
-    private TabLayoutMediator mediator;
 
     private final ViewPager2.OnPageChangeCallback pageCallback = new ViewPager2.OnPageChangeCallback() {
         @Override
         public void onPageSelected(int position) {
             currentTab = position;
+            SocialHubTabs.setSelectedTab(position);
         }
     };
 
@@ -53,15 +62,20 @@ public class SocialHubFragment extends Fragment {
         if (actionBar != null) actionBar.setTitle(ctx.getString(com.winlator.R.string.social_hub));
 
         View view = inflater.inflate(com.winlator.R.layout.social_hub_fragment, container, false);
-        TabLayout tabLayout = view.findViewById(com.winlator.R.id.SocialHubTabLayout);
         viewPager = view.findViewById(com.winlator.R.id.SocialHubViewPager);
         viewPager.setAdapter(new HubPagerAdapter(this));
         viewPager.registerOnPageChangeCallback(pageCallback);
 
         if (savedInstanceState != null) currentTab = savedInstanceState.getInt("socialhub_tab", TAB_NEWS);
-        mediator = new TabLayoutMediator(tabLayout, viewPager,
-                (tab, position) -> tab.setText(titleFor(position)));
-        mediator.attach();
+        else if (getArguments() != null) currentTab = getArguments().getInt(ARG_TAB, TAB_NEWS);
+
+        ComposeView composeTabs = view.findViewById(com.winlator.R.id.ComposeSocialHubTabs);
+        SocialHubTabs.setSelectedTab(currentTab);
+        if (composeTabs != null) {
+            SocialHubTabs.bind(composeTabs,
+                Arrays.asList(titleFor(TAB_NEWS), titleFor(TAB_VIDEOS), titleFor(TAB_FORUMS), titleFor(TAB_GAME_CONFIGS)),
+                position -> { if (viewPager != null) viewPager.setCurrentItem(position, true); });
+        }
         if (currentTab != TAB_NEWS) viewPager.setCurrentItem(currentTab, false);
         return view;
     }
@@ -69,8 +83,6 @@ public class SocialHubFragment extends Fragment {
     @Override
     public void onDestroyView() {
         if (viewPager != null) viewPager.unregisterOnPageChangeCallback(pageCallback);
-        if (mediator != null) mediator.detach();
-        mediator = null;
         viewPager = null;
         super.onDestroyView();
     }
@@ -90,6 +102,7 @@ public class SocialHubFragment extends Fragment {
     private String titleFor(int position) {
         if (position == TAB_VIDEOS) return ctx.getString(com.winlator.R.string.socialhub_tab_videos);
         if (position == TAB_FORUMS) return ctx.getString(com.winlator.R.string.socialhub_tab_forums);
+        if (position == TAB_GAME_CONFIGS) return ctx.getString(com.winlator.R.string.socialhub_tab_game_configs);
         return ctx.getString(com.winlator.R.string.socialhub_tab_news);
     }
 
@@ -105,6 +118,9 @@ public class SocialHubFragment extends Fragment {
             if (f instanceof NewsFeedFragment) ((NewsFeedFragment) f).refreshOfflineState();
             else if (f instanceof OfficialVideosFragment) ((OfficialVideosFragment) f).refreshOfflineState();
             else if (f instanceof ForumsFragment) ((ForumsFragment) f).refreshOfflineState();
+            else if (f instanceof com.winlator.socialhub.gameconfig.GameConfigsFragment) {
+                ((com.winlator.socialhub.gameconfig.GameConfigsFragment) f).refreshOfflineState();
+            }
         }
     }
 
@@ -127,6 +143,7 @@ public class SocialHubFragment extends Fragment {
         public Fragment createFragment(int position) {
             if (position == TAB_VIDEOS) return new OfficialVideosFragment();
             if (position == TAB_FORUMS) return new ForumsFragment();
+            if (position == TAB_GAME_CONFIGS) return new com.winlator.socialhub.gameconfig.GameConfigsFragment();
             return new NewsFeedFragment();
         }
 

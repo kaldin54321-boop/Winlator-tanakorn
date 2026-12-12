@@ -5,14 +5,16 @@ import com.winlator.xconnector.ConnectionHandler;
 
 public class ALSAClientConnectionHandler implements ConnectionHandler {
     private final ALSAClient.Options options;
+    private final boolean enhanced;
 
-    public ALSAClientConnectionHandler(ALSAClient.Options options) {
+    public ALSAClientConnectionHandler(ALSAClient.Options options, boolean enhanced) {
         this.options = options;
+        this.enhanced = enhanced;
     }
 
     @Override
     public void handleNewConnection(ConnectedClient client) {
-        client.setTag(new ALSAClient(options));
+        client.setTag(new ALSAClient(options, enhanced));
     }
 
     @Override

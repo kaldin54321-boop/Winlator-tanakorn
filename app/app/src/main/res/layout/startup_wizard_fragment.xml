@@ -4,25 +4,10 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <LinearLayout
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/ComposeWizardHeader"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
-
-        <TextView
-            android:id="@+id/TVWizardStep"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textSize="14sp" />
-
-        <TextView
-            android:id="@+id/TVWizardTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textStyle="bold"
-            android:textSize="20sp" />
-    </LinearLayout>
+        android:layout_height="wrap_content" />
 
     <FrameLayout
         android:id="@+id/FLWizardContent"
@@ -32,38 +17,8 @@
 
     <View style="@style/HorizontalLine" />
 
-    <LinearLayout
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/ComposeWizardFooter"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:padding="12dp">
-
-        <Button
-            style="@style/ButtonNeutral"
-            android:id="@+id/BTWizardPrevious"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/wizard_previous" />
-
-        <Button
-            style="@style/ButtonNeutral"
-            android:id="@+id/BTWizardSkip"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginLeft="8dp"
-            android:text="@string/wizard_skip" />
-
-        <View
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <Button
-            style="@style/ButtonPositive"
-            android:id="@+id/BTWizardNext"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/wizard_next" />
-    </LinearLayout>
+        android:layout_height="wrap_content" />
 </LinearLayout>
