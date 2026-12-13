@@ -614,6 +614,16 @@ void XWindowSwapchain_presentImage(XWindowSwapchain* swapchain, VkContext* conte
     XWindowSwapchain_Image* swapchainImage = &swapchain->images[imageIndex];
     VkCommandBuffer commandBuffer = swapchain->commandBuffers[imageIndex];
 
+    // The previous copy into this image may still be executing on the GPU
+    // (MAILBOX re-acquires the same image immediately, and its command buffer
+    // and fence are per-image). Re-recording a pending command buffer or
+    // submitting with an already-signaled fence is invalid usage: tolerant
+    // drivers absorb it, the Mali proprietary driver faults the device
+    // (VK_ERROR_DEVICE_LOST on the next submit). Wait for the prior copy to
+    // retire, then reset the fence so this submit can signal it again.
+    swapchain->wrapper->vkWaitForFences(swapchain->device, 1, &swapchainImage->fence, VK_TRUE, 1000000000);
+    swapchain->wrapper->vkResetFences(swapchain->device, 1, &swapchainImage->fence);
+
     VkCommandBufferBeginInfo beginInfo = {0};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
