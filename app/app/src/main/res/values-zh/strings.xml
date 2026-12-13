@@ -1350,4 +1350,10 @@
     <string name="theme_wizard_note">您稍后可以从主菜单的“主题”中微调或重置此设置。</string>
     <string name="wizard_theme_message">为 Winlator@Frost 选择一个外观。选择一个预设或一种强调色 - 您稍后可以从主菜单的“主题”中进行微调。</string>
     <string name="wizard_theme_title">主题</string>
+    <string name="box64_env_var_no_help">暂无此选项的帮助。</string>
+    <string name="theme_mode">主题模式</string>
+    <string name="hide_mouse_cursor">隐藏鼠标指针</string>
+    <string name="file_location">文件位置</string>
+    <string name="native_resolution">原生</string>
+    <string name="async_pipeline_creation">异步管道创建</string>
 </resources>

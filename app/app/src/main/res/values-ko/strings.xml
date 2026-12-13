@@ -1350,4 +1350,10 @@
     <string name="theme_wizard_note">나중에 기본 메뉴의 테마에서 이를 세밀하게 조정하거나 재설정할 수 있습니다.</string>
     <string name="wizard_theme_message">Winlator@Frost의 모양을 선택하세요. 프리셋 또는 강조 색상을 선택하세요 - 나중에 기본 메뉴의 테마에서 세밀하게 조정할 수 있습니다.</string>
     <string name="wizard_theme_title">테마</string>
+    <string name="box64_env_var_no_help">이 옵션에 대한 도움말이 아직 없습니다.</string>
+    <string name="theme_mode">테마 모드</string>
+    <string name="hide_mouse_cursor">마우스 커서 숨기기</string>
+    <string name="file_location">파일 위치</string>
+    <string name="native_resolution">네이티브</string>
+    <string name="async_pipeline_creation">비동기 파이프라인 생성</string>
 </resources>

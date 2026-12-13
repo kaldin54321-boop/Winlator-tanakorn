@@ -1350,4 +1350,10 @@
     <string name="theme_wizard_note">Bunu daha sonra ana menüdeki Tema bölümünden ince ayarlayabilir veya sıfırlayabilirsiniz.</string>
     <string name="wizard_theme_message">Winlator@Frost için bir görünüm seçin. Bir önayar veya vurgu rengi seçin - bunu daha sonra ana menüdeki Tema bölümünden ince ayarlayabilirsiniz.</string>
     <string name="wizard_theme_title">Tema</string>
+    <string name="box64_env_var_no_help">Bu seçenek için henüz yardım mevcut değil.</string>
+    <string name="theme_mode">Tema Modu</string>
+    <string name="hide_mouse_cursor">Fare imlecini gizle</string>
+    <string name="file_location">Dosya Konumu</string>
+    <string name="native_resolution">Yerel</string>
+    <string name="async_pipeline_creation">Eşzamansız pipeline oluşturma</string>
 </resources>

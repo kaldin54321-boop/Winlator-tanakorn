@@ -1350,4 +1350,10 @@
     <string name="theme_wizard_note">คุณสามารถปรับแต่งหรือรีเซ็ตภายหลังได้จากธีมในเมนูหลัก.</string>
     <string name="wizard_theme_message">เลือกหน้าตาสำหรับ Winlator@Frost. เลือกพรีเซ็ตหรือสีเน้น - คุณสามารถปรับแต่งภายหลังได้จากธีมในเมนูหลัก.</string>
     <string name="wizard_theme_title">ธีม</string>
+    <string name="box64_env_var_no_help">ยังไม่มีคำแนะนำสำหรับตัวเลือกนี้.</string>
+    <string name="theme_mode">โหมดธีม</string>
+    <string name="hide_mouse_cursor">ซ่อนเคอร์เซอร์เมาส์</string>
+    <string name="file_location">ตำแหน่งไฟล์</string>
+    <string name="native_resolution">ดั้งเดิม</string>
+    <string name="async_pipeline_creation">การสร้างไปป์ไลน์แบบอะซิงโครนัส</string>
 </resources>

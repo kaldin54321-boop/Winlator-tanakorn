@@ -1350,4 +1350,10 @@
     <string name="theme_wizard_note">Puedes ajustar esto con más detalle o restablecerlo más tarde desde Tema en el menú principal.</string>
     <string name="wizard_theme_message">Elige un aspecto para Winlator@Frost. Elige un ajuste predeterminado o un color de acento - puedes ajustarlo más tarde desde Tema en el menú principal.</string>
     <string name="wizard_theme_title">Tema</string>
+    <string name="box64_env_var_no_help">Aún no hay ayuda disponible para esta opción.</string>
+    <string name="theme_mode">Modo de tema</string>
+    <string name="hide_mouse_cursor">Ocultar cursor del ratón</string>
+    <string name="file_location">Ubicación del archivo</string>
+    <string name="native_resolution">Nativo</string>
+    <string name="async_pipeline_creation">Creación de pipeline asíncrono</string>
 </resources>

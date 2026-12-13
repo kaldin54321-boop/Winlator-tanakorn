@@ -1363,4 +1363,6 @@
     <string name="theme_wizard_note">Позже вы сможете точно настроить это или сбросить из раздела Тема в главном меню.</string>
     <string name="wizard_theme_message">Выберите внешний вид для Winlator@Frost. Выберите предустановку или акцентный цвет - позже вы сможете точно настроить это в разделе Тема в главном меню.</string>
     <string name="wizard_theme_title">Тема</string>
+    <string name="box64_env_var_no_help">Справка по этой опции пока недоступна.</string>
+    <string name="theme_mode">Режим темы</string>
 </resources>

@@ -1386,4 +1386,10 @@
     <string name="theme_wizard_note">يمكنك ضبط هذا لاحقًا بدقة أو إعادة تعيينه من قسم المظهر في القائمة الرئيسية.</string>
     <string name="wizard_theme_message">اختر مظهرًا لـ Winlator@Frost. اختر إعدادًا مسبقًا أو لون تمييز - يمكنك ضبطه لاحقًا من قسم المظهر في القائمة الرئيسية.</string>
     <string name="wizard_theme_title">المظهر</string>
+    <string name="box64_env_var_no_help">لا تتوفر مساعدة لهذا الخيار بعد.</string>
+    <string name="theme_mode">وضع المظهر</string>
+    <string name="hide_mouse_cursor">إخفاء مؤشر الماوس</string>
+    <string name="file_location">موقع الملف</string>
+    <string name="native_resolution">أصلي</string>
+    <string name="async_pipeline_creation">إنشاء خط أنابيب غير متزامن</string>
 </resources>

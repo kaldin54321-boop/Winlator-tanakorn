@@ -1350,4 +1350,10 @@
     <string name="theme_wizard_note">これは後でメインメニューの「テーマ」から細かく調整したり、リセットしたりできます。</string>
     <string name="wizard_theme_message">Winlator@Frost の外観を選んでください。プリセットまたはアクセントカラーを選んでください - 後でメインメニューの「テーマ」から細かく調整できます。</string>
     <string name="wizard_theme_title">テーマ</string>
+    <string name="box64_env_var_no_help">このオプションのヘルプはまだ利用できません。</string>
+    <string name="theme_mode">テーマモード</string>
+    <string name="hide_mouse_cursor">マウスカーソルを非表示</string>
+    <string name="file_location">ファイルの場所</string>
+    <string name="native_resolution">ネイティブ</string>
+    <string name="async_pipeline_creation">非同期パイプライン作成</string>
 </resources>

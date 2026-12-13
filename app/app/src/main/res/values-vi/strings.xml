@@ -1350,4 +1350,10 @@
     <string name="theme_wizard_note">Bạn có thể tinh chỉnh hoặc đặt lại sau từ Giao diện trong menu chính.</string>
     <string name="wizard_theme_message">Chọn giao diện cho Winlator@Frost. Chọn một mẫu thiết lập hoặc màu nhấn - bạn có thể tinh chỉnh sau từ Giao diện trong menu chính.</string>
     <string name="wizard_theme_title">Giao diện</string>
+    <string name="box64_env_var_no_help">Chưa có trợ giúp cho tùy chọn này.</string>
+    <string name="theme_mode">Chế độ giao diện</string>
+    <string name="hide_mouse_cursor">Ẩn con trỏ chuột</string>
+    <string name="file_location">Vị trí tệp</string>
+    <string name="native_resolution">Gốc</string>
+    <string name="async_pipeline_creation">Tạo pipeline không đồng bộ</string>
 </resources>

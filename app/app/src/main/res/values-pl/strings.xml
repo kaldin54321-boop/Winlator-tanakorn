@@ -1368,4 +1368,10 @@
     <string name="theme_wizard_note">Możesz to później dokładnie dostroić lub zresetować, wybierając Motyw w menu głównym.</string>
     <string name="wizard_theme_message">Wybierz wygląd Winlator@Frost. Wybierz szablon lub kolor akcentu - możesz to później dokładnie dostroić, wybierając Motyw w menu głównym.</string>
     <string name="wizard_theme_title">Motyw</string>
+    <string name="box64_env_var_no_help">Pomoc dotycząca tej opcji nie jest jeszcze dostępna.</string>
+    <string name="theme_mode">Tryb motywu</string>
+    <string name="hide_mouse_cursor">Ukryj kursor myszy</string>
+    <string name="file_location">Lokalizacja pliku</string>
+    <string name="native_resolution">Natywna</string>
+    <string name="async_pipeline_creation">Asynchroniczne tworzenie potoku</string>
 </resources>

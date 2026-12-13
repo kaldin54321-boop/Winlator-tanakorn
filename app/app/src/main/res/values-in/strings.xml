@@ -1350,4 +1350,10 @@
     <string name="theme_wizard_note">Anda dapat menyesuaikannya dengan presisi atau mengatur ulangnya nanti dari Tema di menu utama.</string>
     <string name="wizard_theme_message">Pilih tampilan untuk Winlator@Frost. Pilih prasetel atau warna aksen - Anda dapat menyesuaikannya nanti dari Tema di menu utama.</string>
     <string name="wizard_theme_title">Tema</string>
+    <string name="box64_env_var_no_help">Bantuan untuk opsi ini belum tersedia.</string>
+    <string name="theme_mode">Mode Tema</string>
+    <string name="hide_mouse_cursor">Sembunyikan kursor mouse</string>
+    <string name="file_location">Lokasi File</string>
+    <string name="native_resolution">Asli</string>
+    <string name="async_pipeline_creation">Pembuatan pipeline asinkron</string>
 </resources>

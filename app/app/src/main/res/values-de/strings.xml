@@ -1350,4 +1350,10 @@
     <string name="theme_wizard_note">Du kannst dies später über Design im Hauptmenü fein einstellen oder zurücksetzen.</string>
     <string name="wizard_theme_message">Wähle ein Design für Winlator@Frost. Wähle eine Voreinstellung oder eine Akzentfarbe - du kannst sie später über Design im Hauptmenü fein einstellen.</string>
     <string name="wizard_theme_title">Design</string>
+    <string name="box64_env_var_no_help">Für diese Option ist noch keine Hilfe verfügbar.</string>
+    <string name="theme_mode">Design-Modus</string>
+    <string name="hide_mouse_cursor">Mauszeiger ausblenden</string>
+    <string name="file_location">Dateispeicherort</string>
+    <string name="native_resolution">Nativ</string>
+    <string name="async_pipeline_creation">Asynchrone Pipeline-Erstellung</string>
 </resources>
