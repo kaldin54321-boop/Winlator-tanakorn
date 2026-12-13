@@ -17,6 +17,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.IOException;
+import java.util.Locale;
 
 public abstract class WineThemeManager {
     public enum Theme {LIGHT, DARK}
@@ -165,6 +167,32 @@ public abstract class WineThemeManager {
         }
     }
 
+    /**
+     * Bundled wallpaper bitmap for an id like "wallpaper-2", whatever the
+     * image extension is (wallpaper-1/3 ship image.png, wallpaper-2 ships
+     * image.jpg). Hardcoding "/image.png" made wallpaper-2 unloadable:
+     * its picker thumbnail stayed blank and desktop generation fell back
+     * to the default wallpaper.
+     */
+    public static Bitmap getBundledWallpaperBitmap(Context context, String wallpaperId) {
+        String wallpaperDir = "wallpapers/" + wallpaperId;
+        Bitmap bitmap = ImageUtils.getBitmapFromAsset(context, wallpaperDir + "/image.png");
+        if (bitmap != null) return bitmap;
+        try {
+            String[] entries = context.getAssets().list(wallpaperDir);
+            if (entries != null) {
+                for (String entry : entries) {
+                    if (entry.toLowerCase(Locale.ROOT).startsWith("image.")) {
+                        bitmap = ImageUtils.getBitmapFromAsset(context, wallpaperDir + "/" + entry);
+                        if (bitmap != null) return bitmap;
+                    }
+                }
+            }
+        }
+        catch (IOException ignored) {}
+        return null;
+    }
+
     private static void createWallpaperBMPFile(Context context, String wallpaperId, ScreenInfo screenInfo) {
         // Stock Wine paints the bitmap 1:1 centered on the desktop; anything
         // smaller than the screen leaves the desktop background visible around
@@ -204,7 +232,7 @@ public abstract class WineThemeManager {
             int secondaryColor = Color.parseColor(config.optString("secondaryColor", "#ffffff"));
             String orientation = config.optString("orientation", "none");
             float scale = (float)config.optDouble("scale", 1.0);
-            Bitmap wallpaperBitmap = ImageUtils.getBitmapFromAsset(context, wallpaperDir + "/image.png");
+            Bitmap wallpaperBitmap = getBundledWallpaperBitmap(context, targetWallpaperId);
             if (wallpaperBitmap != null) {
                 paint.setStyle(Paint.Style.FILL);
 

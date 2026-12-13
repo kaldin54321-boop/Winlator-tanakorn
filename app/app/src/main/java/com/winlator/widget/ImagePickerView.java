@@ -79,7 +79,7 @@ public class ImagePickerView extends FrameLayout {
 
         Bitmap bitmap = null;
         if (selectedSource.startsWith("wallpaper-")) {
-            bitmap = ImageUtils.getBitmapFromAsset(context, "wallpapers/" + selectedSource + "/image.png");
+            bitmap = WineThemeManager.getBundledWallpaperBitmap(context, selectedSource);
         }
         else {
             File wallpaperFile = WineThemeManager.getUserWallpaperFile(context, selectedSource);
@@ -89,7 +89,7 @@ public class ImagePickerView extends FrameLayout {
         }
 
         if (bitmap == null) {
-            bitmap = ImageUtils.getBitmapFromAsset(context, "wallpapers/" + WineThemeManager.DEFAULT_WALLPAPER_ID + "/image.png");
+            bitmap = WineThemeManager.getBundledWallpaperBitmap(context, WineThemeManager.DEFAULT_WALLPAPER_ID);
         }
 
         if (bitmap != null) {
@@ -140,7 +140,7 @@ public class ImagePickerView extends FrameLayout {
             ImageView itemImageView = itemView.findViewById(R.id.ImageView);
 
             if (source.startsWith("wallpaper-")) {
-                Bitmap bitmap = ImageUtils.getBitmapFromAsset(context, "wallpapers/" + source + "/image.png");
+                Bitmap bitmap = WineThemeManager.getBundledWallpaperBitmap(context, source);
                 itemImageView.setImageBitmap(bitmap);
             }
             else {
