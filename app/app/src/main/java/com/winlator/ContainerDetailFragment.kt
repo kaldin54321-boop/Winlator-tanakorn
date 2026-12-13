@@ -70,6 +70,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -193,6 +194,15 @@ class ContainerDetailFragment @JvmOverloads constructor(
     private var sScreenSizeView: Spinner? = null
     private val screenSizeSelectedText = mutableStateOf("")
     private val screenSizeItems = mutableStateOf<List<String>>(emptyList())
+    // Compose-driven custom-size fields (Star pattern): visibility follows the
+    // selected index state instead of the legacy spinner listener, which never
+    // fires reliably for the GONE data-holder spinner hosted in AndroidView.
+    // Values are mirrored into the legacy EditTexts that getScreenSize reads.
+    private val screenSizeSelectedIndex = mutableIntStateOf(0)
+    private val customScreenWidth = mutableStateOf("")
+    private val customScreenHeight = mutableStateOf("")
+    private var etScreenWidthView: EditText? = null
+    private var etScreenHeightView: EditText? = null
     private var sWineVersion: Spinner? = null
 
     // Graphics/DX picker Compose state (mirrors the legacy picker widgets).
@@ -395,6 +405,8 @@ class ContainerDetailFragment @JvmOverloads constructor(
             setTextColor(AppUtils.getThemeColor(context, R.attr.colorPrimaryText))
             setHintTextColor(AppUtils.getThemeColor(context, R.attr.colorSecondaryText))
         }
+        etScreenWidthView = etWidth
+        etScreenHeightView = etHeight
         customSize.addView(etWidth, LinearLayout.LayoutParams(dpToPx(context, 78), dpToPx(context, 44)))
         customSize.addView(TextView(context).apply {
             text = "x"
@@ -406,6 +418,14 @@ class ContainerDetailFragment @JvmOverloads constructor(
         screenSizeContainer = root
         loadScreenSizeSpinner(root, if (isEditMode()) container!!.screenSize else Container.DEFAULT_SCREEN_SIZE)
         screenSizeSelectedText.value = sScreenSize.selectedItem?.toString() ?: ""
+        screenSizeSelectedIndex.intValue = sScreenSize.selectedItemPosition
+        customScreenWidth.value = etWidth.text.toString()
+        customScreenHeight.value = etHeight.text.toString()
+        // Compose state (above) owns custom-field visibility now; keep the
+        // hosted legacy row hidden so it cannot duplicate the Compose fields.
+        // (loadScreenSizeSpinner's listener only toggles that legacy row.)
+        sScreenSize.onItemSelectedListener = null
+        customSize.visibility = View.GONE
     }
 
     private fun initGraphicsPickerState(context: Context, selectedGraphicsDriver: String, graphicsDriverConfig: String) {
@@ -1081,10 +1101,30 @@ class ContainerDetailFragment @JvmOverloads constructor(
                     modifier = Modifier.fillMaxWidth(),
                     onSelect = { index ->
                         sScreenSizeView?.setSelection(index)
+                        screenSizeSelectedIndex.intValue = index
                         screenSizeSelectedText.value = screenSizeItems.value.getOrElse(index) { "" }
                     },
                 )
                 AndroidView(factory = { screenSizeContainer!! }, modifier = Modifier.fillMaxWidth())
+
+                if (screenSizeSelectedIndex.intValue == 0) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = customScreenWidth.value,
+                            onValueChange = { customScreenWidth.value = it; etScreenWidthView?.setText(it) },
+                            label = { Text(stringResource(R.string.width)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = customScreenHeight.value,
+                            onValueChange = { customScreenHeight.value = it; etScreenHeightView?.setText(it) },
+                            label = { Text(stringResource(R.string.height)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
 
                 if (wineInfos.size > 1) {
                     FieldLabel(R.string.wine_version)
@@ -1531,6 +1571,10 @@ class ContainerDetailFragment @JvmOverloads constructor(
         fun getScreenSize(view: View): String {
             val sScreenSize = view.findViewById<Spinner>(R.id.SScreenSize)
             var value = sScreenSize.selectedItem.toString()
+            // "Native" entry: store the bare token XServerDisplayActivity's
+            // resolveScreenInfo expects (locale-safe: compare the raw item
+            // text, not its identifier, which is localized).
+            if (value == view.context.getString(R.string.native_resolution)) return "native"
             if (sScreenSize.selectedItemPosition == 0) {
                 value = Container.DEFAULT_SCREEN_SIZE
                 val strWidth = view.findViewById<EditText>(R.id.ETScreenWidth).text.toString().trim()
@@ -1569,6 +1613,20 @@ class ContainerDetailFragment @JvmOverloads constructor(
             val sScreenSize = view.findViewById<Spinner>(R.id.SScreenSize)
             val llCustomScreenSize = view.findViewById<LinearLayout>(R.id.LLCustomScreenSize)
 
+            // Stored "native" token: select the Native entry by its localized
+            // text (identifier matching would miss in non-English locales and
+            // fall through to the custom split below, which expects "WxH").
+            if (selectedValue.equals("native", ignoreCase = true)) {
+                val nativeText = view.context.getString(R.string.native_resolution)
+                for (i in 0 until sScreenSize.count) {
+                    if (sScreenSize.getItemAtPosition(i).toString() == nativeText) {
+                        sScreenSize.setSelection(i)
+                        llCustomScreenSize.visibility = View.GONE
+                        return
+                    }
+                }
+            }
+
             sScreenSize.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(parent: AdapterView<*>?, v: View?, position: Int, id: Long) {
                     llCustomScreenSize.visibility =
@@ -1582,8 +1640,8 @@ class ContainerDetailFragment @JvmOverloads constructor(
             if (!found) {
                 sScreenSize.setSelection(0)
                 val screenSize = selectedValue.split("x")
-                view.findViewById<EditText>(R.id.ETScreenWidth).setText(screenSize[0])
-                view.findViewById<EditText>(R.id.ETScreenHeight).setText(screenSize[1])
+                view.findViewById<EditText>(R.id.ETScreenWidth).setText(screenSize.getOrElse(0) { "" })
+                view.findViewById<EditText>(R.id.ETScreenHeight).setText(screenSize.getOrElse(1) { "" })
             }
         }
 
