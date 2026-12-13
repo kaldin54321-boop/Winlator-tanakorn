@@ -287,7 +287,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             String dxwrapperConfig = container.getDXWrapperConfig();
             String graphicsDriverConfig = container.getGraphicsDriverConfig();
             audioDriverConfig = new KeyValueSet(container.getAudioDriverConfig());
-            screenInfo = new ScreenInfo(container.getScreenSize());
+            screenInfo = resolveScreenInfo(container.getScreenSize());
 
             if (shortcut != null) {
                 graphicsDriver = shortcut.getExtra("graphicsDriver", container.getGraphicsDriver());
@@ -297,7 +297,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 dxwrapperConfig = shortcut.getExtra("dxwrapperConfig", container.getDXWrapperConfig());
                 graphicsDriverConfig = shortcut.getExtra("graphicsDriverConfig", container.getGraphicsDriverConfig());
                 audioDriverConfig = new KeyValueSet(shortcut.getExtra("audioDriverConfig", container.getAudioDriverConfig()));
-                screenInfo = new ScreenInfo(shortcut.getExtra("screenSize", container.getScreenSize()));
+                screenInfo = resolveScreenInfo(shortcut.getExtra("screenSize", container.getScreenSize()));
 
                 String dinputMapperType = shortcut.getExtra("dinputMapperType");
                 if (!dinputMapperType.isEmpty()) winHandler.gamepadHandler.setDInputMapperType(Byte.parseByte(dinputMapperType));
@@ -381,7 +381,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             @Override
             public void onMapWindow(Window window) {
                 if (!flags[0] && window.isRenderable() && !window.getClassName().isEmpty()) {
-                    xServerView.getRenderer().setCursorVisible(true);
+                    updateCursorVisibility();
                     preloaderDialog.closeOnUiThread();
                     hideGameHubLoadingOnUiThread();
                     flags[0] = true;
@@ -519,7 +519,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         super.onWindowFocusChanged(hasFocus);
 
         if (hasFocus) {
-            if (capturePointerOnExternalMouse) touchpadView.requestPointerCapture();
+            if (capturePointerOnExternalMouse) {
+                // Captured events are delivered to the focused view.
+                View captureView = inputControlsView.getVisibility() == View.VISIBLE ? inputControlsView : touchpadView;
+                if (captureView.requestFocus()) captureView.requestPointerCapture();
+            }
 
             if (winHandler != null && clipboardManager != null && clipboardManager.hasPrimaryClip()) {
                 ClipData primaryClip = clipboardManager.getPrimaryClip();
@@ -1519,6 +1523,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         inputControlsView = new InputControlsView(this);
         inputControlsView.setOverlayOpacity(preferences.getFloat("overlay_opacity", InputControlsView.DEFAULT_OVERLAY_OPACITY));
         inputControlsView.setTouchpadView(touchpadView);
+        if (capturePointerOnExternalMouse) {
+            inputControlsView.setOnCapturedPointerListener((view, event) ->
+                touchpadView.isEnabled() && touchpadView.onCapturedPointer(view, event));
+        }
         inputControlsView.setXServer(xServer);
         inputControlsView.setVisibility(View.GONE);
         rootView.addView(inputControlsView);
@@ -1611,15 +1619,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         touchpadView.setSensitivity(profile.getCursorSpeed() * globalCursorSpeed);
         touchpadView.setPointerButtonRightEnabled(false);
 
-        GLRenderer renderer = xServerView.getRenderer();
-        if (profile.isDisableMouseInput()) {
-            renderer.setCursorVisible(false);
-            touchpadView.setEnabled(false);
-        }
-        else {
-            renderer.setCursorVisible(true);
-            touchpadView.setEnabled(true);
-        }
+        touchpadView.setEnabled(!profile.isDisableMouseInput());
+        updateCursorVisibility();
 
         if (inputControlsSettingsButton != null) inputControlsSettingsButton.setVisibility(View.VISIBLE);
         inputControlsView.invalidate();
@@ -1641,10 +1642,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         touchpadView.setPointerButtonLeftEnabled(true);
         touchpadView.setPointerButtonRightEnabled(true);
 
-        if (!touchpadView.isEnabled()) {
-            touchpadView.setEnabled(true);
-            xServerView.getRenderer().setCursorVisible(true);
-        }
+        touchpadView.setEnabled(true);
+        updateCursorVisibility();
 
         inputControlsView.invalidate();
     }
@@ -1790,6 +1789,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if ("true".equals(envVars.get("mesa_glthread"))) envVars.remove("mesa_glthread");
     }
 
+    private void updateCursorVisibility() {
+        ControlsProfile profile = inputControlsView.getProfile();
+        xServerView.getRenderer().setCursorVisible(profile == null || profile.isCursorVisible());
+    }
     private void extractGraphicsDriverFiles() {
         envVars.put("vblank_mode", "0");
 
@@ -2210,6 +2213,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         String dxvkVersion = null;
         if (dxwrapper.equals(DXWrappers.DXVK)) {
             DXVKConfigDialog.setEnvVars(this, dxwrapperConfig[0], envVars);
+            WineD3DConfigDialog.setEnvVars(new KeyValueSet(), envVars);
             dxvkVersion = resolveDXVKVersion(dxwrapperConfig[0].get("version"));
             cacheId += dxwrapper+"-"+dxvkVersion;
         }
@@ -2569,6 +2573,14 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     public void setScreenInfo(ScreenInfo screenInfo) {
         this.screenInfo = screenInfo;
+    }
+
+    private ScreenInfo resolveScreenInfo(String value) {
+        if (!value.equals("native")) return new ScreenInfo(value);
+
+        int width = AppUtils.getScreenWidth();
+        int height = AppUtils.getScreenHeight();
+        return new ScreenInfo(width - (width % 2), height - (height % 2));
     }
 
     public String getWinComponents() {

@@ -43,6 +43,9 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
         public short maxDeviceMemory = 0;
         public short imageCacheSize = IMAGE_CACHE_SIZE;
         public byte resourceMemoryType = 0;
+        public byte presentMode = (byte)VortekConfigDialog.DEFAULT_PRESENT_MODE.ordinal();
+        public short maxFramerate = 0;
+        public boolean asyncPipelineCreation = true;
         public boolean lowTexMem = false;
         public boolean fristoneWrapper = false;
         public String[] exposedDeviceExtensions = null;
@@ -66,6 +69,9 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
             options.maxDeviceMemory = (short)config.getInt("maxDeviceMemory");
             options.imageCacheSize = (short)config.getInt("imageCacheSize", VortekRendererComponent.IMAGE_CACHE_SIZE);
             options.resourceMemoryType = (byte)config.getInt("resourceMemoryType");
+            options.presentMode = (byte)config.getInt("presentMode", VortekConfigDialog.DEFAULT_PRESENT_MODE.ordinal());
+            options.maxFramerate = (short)config.getInt("framerate");
+            options.asyncPipelineCreation = config.getBoolean("asyncPipelineCreation");
             options.lowTexMem = config.getBoolean("lowTexMem");
 
             // Only the Adrenotools driver mode loads a custom ICD; System asks
@@ -126,15 +132,15 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
     }
 
     @Keep
-    private int getWindowWidth(int windowId) {
+    private short getWindowWidth(int windowId) {
         Window window = xServer.windowManager.getWindow(windowId);
-        return window != null ? window.getWidth() : 0;
+        return window != null ? (short)window.getWidth() : 0;
     }
 
     @Keep
-    private int getWindowHeight(int windowId) {
+    private short getWindowHeight(int windowId) {
         Window window = xServer.windowManager.getWindow(windowId);
-        return window != null ? window.getHeight() : 0;
+        return window != null ? (short)window.getHeight() : 0;
     }
 
     @Keep

@@ -745,21 +745,24 @@ public abstract class GeneralComponents {
 
         for (int i = 0; i < filesJSONArray.length(); i++) {
             JSONObject fileJSONObject = filesJSONArray.getJSONObject(i);
-            String target = fileJSONObject.getString("target");
-            File file = null;
+            final String source = fileJSONObject.getString("source");
+            final String target = fileJSONObject.getString("target");
 
+            String parentName = null;
             if (target.contains("system32")) {
-                file = new File(tempDir, "system32/"+FileUtils.getName(target));
+                parentName = tempDir+"/system32/";
             }
             else if (target.contains("syswow64")) {
-                file = new File(tempDir, "syswow64/"+FileUtils.getName(target));
+                parentName = tempDir+"/syswow64/";
+            }
+            else if (target.startsWith("/")) {
+                parentName = tempDir+FileUtils.getDirname(target);
             }
 
-            if (file != null) {
-                File parent = file.getParentFile();
+            if (parentName != null) {
+                final File parent = new File(parentName);
                 parent.mkdirs();
-                final String source = fileJSONObject.getString("source");
-                TarCompressorUtils.extract(compressedType, originFile, tempDir, (destination, size) -> destination.getPath().endsWith(source) ? destination : null);
+                TarCompressorUtils.extract(compressedType, originFile, tempDir, (destination, size) -> destination.getPath().endsWith(source) ? new File(parent, FileUtils.getName(source)) : null);
             }
         }
 

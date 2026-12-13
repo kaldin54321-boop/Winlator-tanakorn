@@ -9,10 +9,8 @@
 typedef struct XWindowSwapchain_Image {
     VkImage image;
     VkDeviceMemory memory;
-    // Set for the driver-owned fallback image: CPU mapping of the whole
-    // allocation and the linear layout of its colour plane.
-    void* mappedPtr;
-    VkSubresourceLayout layout;
+    VkFence fence;
+    bool acquired;
 } XWindowSwapchain_Image;
 
 typedef struct XWindowSwapchain {
@@ -21,30 +19,35 @@ typedef struct XWindowSwapchain {
     AHardwareBuffer* hardwareBuffer;
     // PanVK cannot import the window AHB on gralloc stacks without a
     // reachable mapper; the fallback renders into a driver-owned linear
-    // image and copies it into the AHB on present.
+    // window image and copies it into the AHB on present.
     bool cpuCopy;
+    void* cpuCopyMappedPtr;
+    VkSubresourceLayout cpuCopyLayout;
     int windowId;
+    VkPresentModeKHR presentMode;
     XWindowSwapchain_Image* images;
     int imageCount;
-    VkFormat imageFormat;
-    VkExtent2D imageExtent;
-    // Window size captured when the swapchain was created. imageExtent is the
-    // client size DXVK asked for and may differ from the X window (title bar
-    // / fullscreen transition), so only a real window resize may invalidate
-    // the swapchain.
-    VkExtent2D windowExtent;
-    VkImageUsageFlags imageUsage;
+    short imageSize[2];
+    short windowSize[2];
     VkQueue queue;
     JMethods* jmethods;
+    VkImage windowImage;
+    VkDeviceMemory windowMemory;
+    VkCommandPool commandPool;
+    VkCommandBuffer* commandBuffers;
+    uint64_t lastIdleTime;
 } XWindowSwapchain;
 
-extern void getWindowExtent(JMethods* jmethods, int windowId, VkExtent2D* extent);
-extern int getSurfaceMinImageCount();
+extern void getWindowSize(JMethods* jmethods, int windowId, short* outSize);
+extern int getMinImageCountForPresentMode(VkPresentModeKHR presentMode);
+extern int indexOfPresentMode(VkPresentModeKHR presentMode);
 extern VkSurfaceFormatKHR* getSurfaceFormats(uint32_t* formatCount);
 
 extern XWindowSwapchain* XWindowSwapchain_create(VkDevice device, VulkanWrapper* wrapper, uint32_t graphicsQueueIndex, VkSwapchainCreateInfoKHR* swapchainInfo, JMethods* jmethods, int windowId, bool cpuCopyFallback);
 extern void XWindowSwapchain_destroy(VkDevice device, XWindowSwapchain* swapchain);
-extern VkResult XWindowSwapchain_acquireNextImage(XWindowSwapchain* swapchain, uint64_t timeout, VkSemaphore signalSemaphore, VkFence fence, uint32_t* imageIndex);
-extern void XWindowSwapchain_presentImage(XWindowSwapchain* swapchain);
+extern void XWindowSwapchain_acquireNextImage(XWindowSwapchain* swapchain, VkContext* context, uint64_t timeout, VkSemaphore signalSemaphore, VkFence fence, ringid_t ringId);
+extern void XWindowSwapchain_presentImage(XWindowSwapchain* swapchain, VkContext* context, uint32_t imageIndex, VkSemaphore* waitSemaphores, uint32_t waitSemaphoreCount);
+
+extern const VkPresentModeKHR supportedPresentModes[4];
 
 #endif

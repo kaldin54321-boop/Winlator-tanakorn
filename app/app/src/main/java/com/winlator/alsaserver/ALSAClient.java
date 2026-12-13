@@ -36,6 +36,8 @@ public class ALSAClient {
     private byte frameBytes;
     private short previousUnderrunCount = 0;
     private int bufferCapacity;
+    private int trackBufferFrames;
+    private static final int MAX_START_LATENCY_MILLIS = 40;
     private ByteBuffer sharedBuffer;
     private ByteBuffer auxBuffer;
     private final boolean enhanced;
@@ -156,6 +158,9 @@ public class ALSAClient {
                 .build();
 
             bufferCapacity = track.getBufferCapacityInFrames();
+            int startFrames = Math.max(bufferSize, sampleRate * MAX_START_LATENCY_MILLIS / 1000);
+            trackBufferFrames = track.getBufferSizeInFrames();
+            if (trackBufferFrames > startFrames) trackBufferFrames = track.setBufferSizeInFrames(startFrames);
             previousUnderrunCount = 0;
             if (options.volume != 1.0f) track.setVolume(options.volume);
             return track;
@@ -327,11 +332,11 @@ public class ALSAClient {
     private void increaseBufferSizeIfUnderrunOccurs(AudioTrack track) {
         int underrunCount = track.getUnderrunCount();
         if (underrunCount > previousUnderrunCount) {
-            if (bufferSize < bufferCapacity) {
-                Log.w("ALSAClient", "underrun count="+underrunCount+" growing "+bufferSize+"->"+(bufferSize + framesPerBuffer)+" frames (capacity="+bufferCapacity+")");
+            if (trackBufferFrames < bufferCapacity) {
+                int targetFrames = Math.min(trackBufferFrames + framesPerBuffer, bufferCapacity);
+                Log.w("ALSAClient", "underrun count="+underrunCount+" growing "+trackBufferFrames+"->"+targetFrames+" frames (capacity="+bufferCapacity+")");
                 previousUnderrunCount = (short)underrunCount;
-                bufferSize += framesPerBuffer;
-                track.setBufferSizeInFrames(bufferSize);
+                trackBufferFrames = track.setBufferSizeInFrames(targetFrames);
             }
             else if (underrunCount != previousUnderrunCount) {
                 Log.w("ALSAClient", "underrun count="+underrunCount+" at capacity "+bufferCapacity+" frames");

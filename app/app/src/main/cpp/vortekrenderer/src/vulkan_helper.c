@@ -2,6 +2,7 @@
 
 #include "vulkan_helper.h"
 #include "dma_utils.h"
+#include "string_utils.h"
 
 #define VK_MAKE_VERSION_STR(s, v) sprintf(s, "%d.%d.%d", VK_VERSION_MAJOR(v), VK_VERSION_MINOR(v), VK_VERSION_PATCH(v))
 
@@ -9,7 +10,7 @@ DeviceMemoryInfo deviceMemoryInfo = {0};
 
 #if ENABLE_VALIDATION_LAYER
 static VkBool32 debugReportCallback(VkDebugReportFlagsEXT flags, VkDebugReportObjectTypeEXT type, uint64_t object, size_t location, int32_t messageCode, const char *pLayerPrefix, const char *pMessage, void *pUserData) {
-    println("Vulkan (%s): %s", pLayerPrefix, pMessage);
+    if (flags & VK_DEBUG_REPORT_ERROR_BIT_EXT) println("vulkan:error: %s", pMessage);
     return VK_FALSE;
 }
 #endif
@@ -30,7 +31,6 @@ static bool isExternalMemoryHandleTypeSupported(VulkanWrapper* wrapper, VkPhysic
 
 static void appendDisabledDeviceExtensions(VkContext* context, const char* const* extensions, int count) {
     if (!context->disabledDeviceExtensions) context->disabledDeviceExtensions = calloc(1, sizeof(ArrayList));
-
     for (int i = 0; i < count; i++) {
         bool found = false;
         for (int j = 0; j < context->disabledDeviceExtensions->size; j++) {
@@ -44,10 +44,11 @@ static void appendDisabledDeviceExtensions(VkContext* context, const char* const
 }
 
 static void setupExposedDeviceExtensions(VkContext* context) {
+#define COMMON_DISABLED_EXTENSIONS "VK_EXT_hdr_metadata", "VK_EXT_swapchain_maintenance1", "VK_EXT_graphics_pipeline_library"
     ArrayList_free(context->disabledDeviceExtensions, true);
     context->disabledDeviceExtensions = NULL;
 
-    if (context->engineName && strcmp(context->engineName, "DXVK") == 0) {
+    if (context->engineID == VK_ENGINE_ID_DXVK) {
         // PanVK-on-kbase mods (e.g. FristOneRR Panvk-Mali-G57) report
         // VK_DRIVER_ID_MESA_PANVK, not ARM_PROPRIETARY, but they drive the
         // same Mali hardware quirks. Treat them as Mali so DXVK 1.x gets the
@@ -58,27 +59,25 @@ static void setupExposedDeviceExtensions(VkContext* context) {
             || context->driverID == VK_DRIVER_ID_MESA_PANVK;
         bool isXclipseDevice = context->driverID == VK_DRIVER_ID_SAMSUNG_PROPRIETARY;
         bool isAdrenoDevice = context->driverID == VK_DRIVER_ID_QUALCOMM_PROPRIETARY;
-
         if ((isMaliDevice || isXclipseDevice) && context->engineVersion < MAKE_ENGINE_VERSION(2, 0, 0)) {
-            const char* disabledDeviceExtensions[] = {"VK_EXT_extended_dynamic_state", "VK_EXT_extended_dynamic_state2", "VK_EXT_extended_dynamic_state3", "VK_EXT_hdr_metadata", "VK_EXT_swapchain_maintenance1"};
+            const char* disabledDeviceExtensions[] = {"VK_EXT_extended_dynamic_state", "VK_EXT_extended_dynamic_state2", "VK_EXT_extended_dynamic_state3", COMMON_DISABLED_EXTENSIONS};
             context->disabledDeviceExtensions = ArrayList_fromStrings(disabledDeviceExtensions, ARRAY_SIZE(disabledDeviceExtensions));
         }
         else if (isAdrenoDevice) {
-            const char* disabledDeviceExtensions[] = {"VK_KHR_shader_float_controls", "VK_EXT_hdr_metadata", "VK_EXT_swapchain_maintenance1"};
+            const char* disabledDeviceExtensions[] = {"VK_KHR_shader_float_controls", COMMON_DISABLED_EXTENSIONS};
             context->disabledDeviceExtensions = ArrayList_fromStrings(disabledDeviceExtensions, ARRAY_SIZE(disabledDeviceExtensions));
         }
         else {
-            const char* disabledDeviceExtensions[] = {"VK_EXT_hdr_metadata", "VK_EXT_swapchain_maintenance1"};
+            const char* disabledDeviceExtensions[] = {COMMON_DISABLED_EXTENSIONS};
             context->disabledDeviceExtensions = ArrayList_fromStrings(disabledDeviceExtensions, ARRAY_SIZE(disabledDeviceExtensions));
         }
     }
-    else if (context->engineName && strcmp(context->engineName, "mesa zink") == 0) {
+    else if (context->engineID == VK_ENGINE_ID_ZINK) {
         const char* disabledDeviceExtensions[] = {"VK_EXT_extended_dynamic_state", "VK_EXT_extended_dynamic_state2", "VK_EXT_extended_dynamic_state3", "VK_EXT_color_write_enable", "VK_KHR_push_descriptor"};
         context->disabledDeviceExtensions = ArrayList_fromStrings(disabledDeviceExtensions, ARRAY_SIZE(disabledDeviceExtensions));
         ArrayList_free(context->exposedDeviceExtensions, true);
         context->exposedDeviceExtensions = ArrayList_fromStrings(globalExposedDeviceExtensions, ARRAY_SIZE(globalExposedDeviceExtensions));
     }
-
     if (context->driverID == VK_DRIVER_ID_MESA_PANVK && !context->fristonerrWrapper) {
         // Parity with FristOneRR-Wrapper 3.0, which is the only wrapper the
         // FristOneRR PanVK driver is validated against. The wrapper exposes
@@ -98,17 +97,13 @@ static void setupExposedDeviceExtensions(VkContext* context) {
         };
         appendDisabledDeviceExtensions(context, disabledDeviceExtensions, ARRAY_SIZE(disabledDeviceExtensions));
     }
+#undef COMMON_DISABLED_EXTENSIONS
 }
 
 void initVulkanInstance(VkContext* context, VkInstance instance, const VkApplicationInfo* applicationInfo) {
     VkResult result;
 
     loadVulkanInstanceFuncs(context->wrapper, instance);
-
-    // ICD-only drivers (vk_icdGetInstanceProcAddr) can only resolve
-    // vkGetDeviceProcAddr once a real VkInstance exists.
-    if (!context->wrapper->vkGetDeviceProcAddr && context->wrapper->vkGetInstanceProcAddr)
-        context->wrapper->vkGetDeviceProcAddr = (PFN_vkGetDeviceProcAddr)context->wrapper->vkGetInstanceProcAddr(instance, "vkGetDeviceProcAddr");
 
     uint32_t physicalDeviceCount = 1;
     result = context->wrapper->vkEnumeratePhysicalDevices(instance, &physicalDeviceCount, NULL);
@@ -144,6 +139,7 @@ void initVulkanInstance(VkContext* context, VkInstance instance, const VkApplica
     properties2.pNext = &driverProperties;
     context->wrapper->vkGetPhysicalDeviceProperties2(physicalDevices[0], &properties2);
     context->driverID = driverProperties.driverID;
+
     // Definitive runtime signal for custom-driver diagnosis (logcat tag
     // System.out): 9=ARM proprietary (system Mali), 20=MESA_PANVK (e.g.
     // FristOneRR mod loaded), 8=Qualcomm proprietary (system Adreno).
@@ -154,14 +150,24 @@ void initVulkanInstance(VkContext* context, VkInstance instance, const VkApplica
     println("vortek: underlying driver driverID=%d device=%s driver=%s info=%s",
         (int)driverProperties.driverID, properties2.properties.deviceName,
         driverProperties.driverName, driverProperties.driverInfo);
+
     context->hasExternalMemoryFd = isExternalMemoryHandleTypeSupported(context->wrapper, physicalDevices[0], VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT);
     context->hasExternalMemoryDMABuf = isExternalMemoryHandleTypeSupported(context->wrapper, physicalDevices[0], VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT);
 
-    MEMFREE(context->engineName);
-    context->engineVersion = 0;
-
     if (applicationInfo) {
-        context->engineName = applicationInfo->pEngineName ? strdup(applicationInfo->pEngineName) : NULL;
+        if (applicationInfo->pEngineName) {
+            context->engineID = VK_ENGINE_ID_UNKNOWN;
+            if (stristr(applicationInfo->pEngineName, "dxvk")) {
+                context->engineID = VK_ENGINE_ID_DXVK;
+            }
+            else if (stristr(applicationInfo->pEngineName, "vkd3d")) {
+                context->engineID = VK_ENGINE_ID_VKD3D;
+            }
+            else if (stristr(applicationInfo->pEngineName, "zink")) {
+                context->engineID = VK_ENGINE_ID_ZINK;
+            }
+
+        }
         context->engineVersion = applicationInfo->engineVersion;
     }
 
@@ -170,7 +176,7 @@ void initVulkanInstance(VkContext* context, VkInstance instance, const VkApplica
 #if ENABLE_VALIDATION_LAYER
     VkDebugReportCallbackCreateInfoEXT debugCreateInfo = {0};
     debugCreateInfo.sType = VK_STRUCTURE_TYPE_DEBUG_REPORT_CREATE_INFO_EXT;
-    debugCreateInfo.flags = VK_DEBUG_REPORT_ERROR_BIT_EXT | VK_DEBUG_REPORT_WARNING_BIT_EXT | VK_DEBUG_REPORT_PERFORMANCE_WARNING_BIT_EXT;
+    debugCreateInfo.flags = VK_DEBUG_REPORT_ERROR_BIT_EXT;
     debugCreateInfo.pfnCallback = debugReportCallback;
 
     context->wrapper->vkCreateDebugReportCallback(instance, &debugCreateInfo, NULL, &context->debugReportCallback);
@@ -248,7 +254,7 @@ void injectExtensions(VkContext* context, char*** extensions, uint32_t* extensio
             if (!skipped[i]) newExtensionCount++;
         }
 
-        char** newExtensions = vt_alloc(&context->memoryPool, newExtensionCount * sizeof(char*));
+        char** newExtensions = mp_alloc(&context->memoryPool, newExtensionCount * sizeof(char*));
         for (int i = 0, j = 0; i < oldExtensionCount; i++) if (!skipped[i]) newExtensions[j++] = oldExtensions[i];
 
         *extensions = newExtensions;
@@ -271,10 +277,10 @@ void injectExtensions(VkContext* context, char*** extensions, uint32_t* extensio
 
     if (newExtensionCount == *extensionCount) return;
 
-    char** newExtensions = vt_alloc(&context->memoryPool, newExtensionCount * sizeof(char*));
+    char** newExtensions = mp_alloc(&context->memoryPool, newExtensionCount * sizeof(char*));
     for (int i = 0, j = 0; i < extraExtensionCount; i++) {
         if (!founds[i]) {
-            char* value = vt_alloc(&context->memoryPool, strlen(extraExtensions[i]) + 1);
+            char* value = mp_alloc(&context->memoryPool, strlen(extraExtensions[i]) + 1);
             strcpy(value, extraExtensions[i]);
             newExtensions[(*extensionCount) + j++] = value;
         }
@@ -305,7 +311,7 @@ void injectExtensions2(VkContext* context, VkExtensionProperties** extensions, u
             if (!skipped[i]) newExtensionCount++;
         }
 
-        VkExtensionProperties* newExtensions = vt_alloc(&context->memoryPool, newExtensionCount * sizeof(VkExtensionProperties));
+        VkExtensionProperties* newExtensions = mp_alloc(&context->memoryPool, newExtensionCount * sizeof(VkExtensionProperties));
         for (int i = 0, j = 0; i < oldExtensionCount; i++) {
             if (!skipped[i]) memcpy(&newExtensions[j++], &oldExtensions[i], sizeof(VkExtensionProperties));
         }
@@ -330,7 +336,7 @@ void injectExtensions2(VkContext* context, VkExtensionProperties** extensions, u
 
     if (newExtensionCount == *extensionCount) return;
 
-    VkExtensionProperties* newExtensions = vt_alloc(&context->memoryPool, newExtensionCount * sizeof(VkExtensionProperties));
+    VkExtensionProperties* newExtensions = mp_alloc(&context->memoryPool, newExtensionCount * sizeof(VkExtensionProperties));
     for (int i = 0, j = 0; i < extraExtensionCount; i++) {
         if (!founds[i]) {
             VkExtensionProperties* properties = &newExtensions[(*extensionCount) + j++];
@@ -398,7 +404,7 @@ VkExtensionProperties* getExposedDeviceExtensionProperties(VkContext* context, V
     if (result != VK_SUCCESS) return NULL;
 
     int dstPropertyCount = context->exposedDeviceExtensions ? context->exposedDeviceExtensions->size : srcPropertyCount;
-    VkExtensionProperties* dstProperties = vt_alloc(&context->memoryPool, dstPropertyCount * sizeof(VkExtensionProperties));
+    VkExtensionProperties* dstProperties = mp_alloc(&context->memoryPool, dstPropertyCount * sizeof(VkExtensionProperties));
     *propertyCount = 0;
 
     for (int i = 0, j; i < dstPropertyCount; i++) {
@@ -487,6 +493,17 @@ void checkDeviceProperties(VkContext* context, VkPhysicalDeviceProperties* prope
                 vulkan12Properties->shaderDenormPreserveFloat32 = VK_FALSE;
                 vulkan12Properties->shaderDenormPreserveFloat64 = VK_FALSE;
             }
+        }
+    }
+
+    if (context->engineID == VK_ENGINE_ID_VKD3D) {
+        VkPhysicalDeviceVulkan11Properties* vulkan11Properties = findNextVkStructure(pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_PROPERTIES);
+        if (vulkan11Properties) BITMASK_UNSET(vulkan11Properties->subgroupSupportedOperations, VK_SUBGROUP_FEATURE_BALLOT_BIT);
+
+        VkPhysicalDeviceVulkan13Properties* vulkan13Properties = findNextVkStructure(pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_PROPERTIES);
+        if (vulkan13Properties) {
+            vulkan13Properties->storageTexelBufferOffsetSingleTexelAlignment = VK_TRUE;
+            vulkan13Properties->uniformTexelBufferOffsetSingleTexelAlignment = VK_TRUE;
         }
     }
 

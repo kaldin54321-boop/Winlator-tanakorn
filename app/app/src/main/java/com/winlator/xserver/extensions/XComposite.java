@@ -2,10 +2,10 @@ package com.winlator.xserver.extensions;
 
 import static com.winlator.xserver.XClientRequestHandler.RESPONSE_CODE_SUCCESS;
 
-import com.winlator.renderer.Texture;
 import com.winlator.xconnector.XInputStream;
 import com.winlator.xconnector.XOutputStream;
 import com.winlator.xconnector.XStreamLock;
+import com.winlator.xserver.ChildDrawable;
 import com.winlator.xserver.Drawable;
 import com.winlator.xserver.Window;
 import com.winlator.xserver.XClient;
@@ -41,15 +41,6 @@ public class XComposite extends Extension {
         return "Composite";
     }
 
-    private void setWindowsToOffscreenStorage(Window window, boolean offscreenStorage) {
-        if (!window.attributes.isMapped()) return;
-        window.getContent().setOffscreenStorage(offscreenStorage);
-
-        for (Window child : window.getChildren()) {
-            setWindowsToOffscreenStorage(child, offscreenStorage);
-        }
-    }
-
     private void queryVersion(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
         inputStream.skip(8);
 
@@ -77,15 +68,12 @@ public class XComposite extends Extension {
 
         Window parent = window.getParent();
         window.setTag("compositeRedirectParent", parent);
-        setWindowsToOffscreenStorage(window, true);
-        parent.attributes.setRenderSubwindows(false);
+        window.getContent().setOffscreenStorage(true);
         xServer.windowManager.triggerOnChangeWindowZOrder(window);
 
         if (updateMode == UpdateMode.REDIRECT_AUTOMATIC.ordinal()) {
             Drawable parentContent = parent.getContent();
-            final Texture texture = parentContent.getTexture();
-            if (texture != null) xServer.getRenderer().xServerView.queueEvent(texture::destroy);
-            parentContent.setTexture(window.getContent().getTexture());
+            parentContent.setChildDrawable(new ChildDrawable(window.getContent(), 0, 0));
         }
     }
 
@@ -97,22 +85,13 @@ public class XComposite extends Extension {
         Window window = xServer.windowManager.getWindow(windowId);
         if (window == null) throw new BadWindow(windowId);
 
-        if (window == xServer.windowManager.rootWindow) throw new BadMatch();
         Window oldParent = (Window)window.getTag("compositeRedirectParent");
         if (oldParent == null) throw new BadValue(windowId);
 
-        boolean forceRedirectAutomatic = window.isSurface() && window.getWidth() == oldParent.getWidth() && window.getHeight() == oldParent.getHeight();
-        if (forceRedirectAutomatic) updateMode = (byte)UpdateMode.REDIRECT_AUTOMATIC.ordinal();
-
         window.removeTag("compositeRedirectParent");
-        setWindowsToOffscreenStorage(window, false);
-        oldParent.attributes.setRenderSubwindows(true);
+        window.getContent().setOffscreenStorage(false);
+        oldParent.getContent().setChildDrawable(null);
         xServer.windowManager.triggerOnChangeWindowZOrder(window);
-
-        if (updateMode == UpdateMode.REDIRECT_AUTOMATIC.ordinal()) {
-            Drawable parentContent = oldParent.getContent();
-            parentContent.setTexture(new Texture(parentContent));
-        }
     }
 
     @Override

@@ -2,6 +2,7 @@
 <resources>
     <string-array name="screen_size_entries">
         <item>@string/custom</item>
+        <item>@string/native_resolution</item>
         <item>640x360 (16:9)</item>
         <item>640x480 (4:3)</item>
         <item>800x600 (4:3)</item>
@@ -62,6 +63,13 @@
         <item>256 MB</item>
         <item>512 MB</item>
         <item>1024 MB</item>
+    </string-array>
+    <string-array name="max_framerate_entries">
+        <item>@string/zero_no_limit</item>
+        <item>24</item>
+        <item>30</item>
+        <item>60</item>
+        <item>120</item>
     </string-array>
     <string-array name="dxvk_framerate_entries">
         <item>@string/zero_no_limit</item>

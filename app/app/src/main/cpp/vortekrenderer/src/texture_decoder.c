@@ -945,7 +945,7 @@ VkResult TextureDecoder_createImage(TextureDecoder* textureDecoder, VkImageCreat
     newImage->height = imageInfo->extent.height;
 
     imageInfo->format = newImage->targetFormat;
-    imageInfo->flags &= ~VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE_BIT;
+    BITMASK_UNSET(imageInfo->flags, VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE_BIT);
 
     if (viewFormats) {
         bool hasTargetFormat = false;

@@ -189,6 +189,7 @@ static inline int getGLCallParamsCount(GLenum pname, bool* isColor) {
             return 3;
         case GL_POSITION:
         case GL_PATCH_DEFAULT_OUTER_LEVEL:
+        case GL_TEXTURE_SWIZZLE_RGBA:
             return 4;
         case GL_AMBIENT:
         case GL_DIFFUSE:
@@ -231,7 +232,10 @@ static inline int getGLCallParamsCount(GLenum pname, bool* isColor) {
             dataSize = imageData && !pixelUnpackBuffer ? computeTexImageDataSize(format, type, width, height, depth) : 0; \
             ArrayBuffer_putInt(&outputBuffer, dataSize); \
         } \
-        else ArrayBuffer_putInt(&outputBuffer, compressedSize); \
+        else { \
+            if (!imageData && !pixelUnpackBuffer) dataSize = 0; \
+            ArrayBuffer_putInt(&outputBuffer, dataSize); \
+        } \
         if (pixelUnpackBuffer) ArrayBuffer_putInt(&outputBuffer, (uint64_t)imageData); \
         GL_SEND_CHECKED(requestCode, outputBuffer.buffer, outputBuffer.size); \
         if (pixelUnpackBuffer) { \
@@ -294,6 +298,37 @@ static inline uint8_t indexOfGLTarget(GLenum target) {
             if (target >= GL_TEXTURE_CUBE_MAP_POSITIVE_X && target <= GL_TEXTURE_CUBE_MAP_NEGATIVE_Z) return 2;
             println("gladio: unimplemented gl target %x", target);
             return -1;
+    }
+}
+
+static inline void getDrawIndicesRange(const void* indices, GLsizei count, GLenum indexType, GLint basevertex, GLuint* range) {
+    range[0] = INT32_MAX;
+    range[1] = 0;
+    switch (indexType) {
+        case GL_UNSIGNED_BYTE: {
+            const GLubyte* values = indices;
+            for (int i = 0; i < count; i++) {
+                range[0] = MIN(values[i] + basevertex, range[0]);
+                range[1] = MAX(values[i] + basevertex, range[1]);
+            }
+            break;
+        }
+        case GL_UNSIGNED_SHORT: {
+            const GLushort* values = indices;
+            for (int i = 0; i < count; i++) {
+                range[0] = MIN(values[i] + basevertex, range[0]);
+                range[1] = MAX(values[i] + basevertex, range[1]);
+            }
+            break;
+        }
+        case GL_UNSIGNED_INT: {
+            const GLuint* values = indices;
+            for (int i = 0; i < count; i++) {
+                range[0] = MIN(values[i] + basevertex, range[0]);
+                range[1] = MAX(values[i] + basevertex, range[1]);
+            }
+            break;
+        }
     }
 }
 

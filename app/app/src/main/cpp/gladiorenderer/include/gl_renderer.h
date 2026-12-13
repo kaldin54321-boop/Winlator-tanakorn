@@ -12,6 +12,7 @@
 #include "gl_buffer.h"
 #include "gl_client_state.h"
 #include "gl_query.h"
+#include "gl_color_swap.h"
 
 #define MODEL_VIEW_MATRIX_INDEX 0
 #define PROJECTION_MATRIX_INDEX 1
@@ -33,6 +34,7 @@ typedef struct GLMaterial {
     float diffuse[3];
     float specular[4];
     float emission[3];
+    float alpha; // alpha of the diffuse color, becomes the alpha of the lit color
 } GLMaterial;
 
 typedef struct Mesh {
@@ -73,6 +75,8 @@ typedef struct TexEnv {
 
 typedef struct PixelReadCache {
     GLuint framebuffer;
+    GLenum format;
+    GLenum type;
     int dataSize;
     void* data;
     GLuint frameIndex;
@@ -113,6 +117,12 @@ typedef struct GLState {
         bool sprite;
         bool smooth;
     } point;
+
+    struct {
+        float ambient[4];
+        bool twoSide;
+        bool localViewer;
+    } lightModel;
 
     float color[4];
     float normal[3];
@@ -155,10 +165,13 @@ typedef struct GLRenderer {
     uint32_t frameCount;
 
     PixelReadCache* pixelReadCache;
+    ShaderMaterial* activeMaterial;
+
+    GLColorSwap* colorSwap;
 } GLRenderer;
 
 extern void GLRenderer_initOnEGLContext(GLRenderer* renderer);
-extern bool GLRenderer_useARBProgram(GLRenderer* renderer, bool fullUpdate);
+extern void GLRenderer_useARBProgram(GLRenderer* renderer);
 extern void GLRenderer_drawImmediate(GLRenderer* renderer);
 extern void GLRenderer_beginImmediate(GLRenderer* renderer, GLenum mode);
 extern void GLRenderer_endImmediate(GLRenderer* renderer);
@@ -171,6 +184,7 @@ extern void GLRenderer_addArrayElement(GLRenderer* renderer, int index);
 extern void GLRenderer_setCapabilityState(GLRenderer* renderer, GLenum cap, bool state, int index);
 extern void GLRenderer_setMaterialParams(GLRenderer* renderer, GLenum face, GLenum pname, void* params);
 extern void GLRenderer_setLightParams(GLRenderer* renderer, GLenum id, GLenum pname, void* params);
+extern void GLRenderer_setLightModelParams(GLRenderer* renderer, GLenum pname, GLfloat* params);
 extern void GLRenderer_setTexEnvParams(GLRenderer* renderer, GLenum target, GLenum pname, float* params);
 extern void GLRenderer_setFogParams(GLRenderer* renderer, GLenum pname, GLfloat* params);
 extern void GLRenderer_setPointParams(GLRenderer* renderer, GLenum pname, void* params);

@@ -344,10 +344,12 @@
     <string name="copying_files">Copying Files...</string>
     <string name="removing_files">Removing Files...</string>
     <string name="disable_mouse_input">Disable Mouse Input</string>
+    <string name="hide_mouse_cursor">Hide mouse cursor</string>
     <string name="move_cursor_to_touchpoint">Move Cursor to Touchpoint</string>
     <string name="dpi_font_size">DPI (Font Size)</string>
     <string name="gamepad_model">Gamepad Model</string>
     <string name="file_manager">File Manager</string>
+    <string name="file_location">File Location</string>
     <string name="documents">Documents</string>
     <string name="items">items</string>
     <string name="you_cannot_paste_files_here">You cannot paste files here</string>
@@ -461,6 +463,7 @@
     <string name="resource_memory_type">Resource Memory Type</string>
     <string name="zero_no_limit">0 (No limit)</string>
     <string name="custom">Custom</string>
+    <string name="native_resolution">Native</string>
     <string name="minimal">Minimal</string>
     <string name="trace">Trace</string>
     <string name="builtin_wine">Builtin (Wine)</string>
@@ -682,6 +685,7 @@
     <string name="fgs_notification_content_else">Winlator@Frost is running in the background</string>
     <string name="save_mem_on_run_from_steam">Save memory on run from Steam</string>
     <string name="present_mode">Present Mode</string>
+    <string name="async_pipeline_creation">Async pipeline creation</string>
     <string name="saves">Saves</string>
     <string name="add_save">Add Save</string>
     <string name="new_save">Register a Save</string>

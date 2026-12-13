@@ -3,9 +3,6 @@
 #include "vulkan_helper.h"
 #include "sysvshared_memory.h"
 
-#include <poll.h>
-#include <sys/eventfd.h>
-
 #define MSG_DEBUG_UNIMPLEMENTED_FUNC "%s not implemented yet\n"
 
 void vt_handle_vkCreateInstance(VkContext* context) {
@@ -18,9 +15,9 @@ void vt_handle_vkCreateInstance(VkContext* context) {
     createInfo.ppEnabledLayerNames = validationLayers;
     createInfo.enabledLayerCount = ARRAY_SIZE(validationLayers);
 
-    const char* extraExtensions[] = {"VK_KHR_get_physical_device_properties2", "VK_KHR_external_memory_capabilities", "VK_KHR_external_fence_capabilities", "VK_EXT_debug_report"};
+    const char* extraExtensions[] = {"VK_KHR_get_physical_device_properties2", "VK_KHR_external_memory_capabilities", "VK_EXT_debug_report"};
 #else
-    const char* extraExtensions[] = {"VK_KHR_get_physical_device_properties2", "VK_KHR_external_memory_capabilities", "VK_KHR_external_fence_capabilities"};
+    const char* extraExtensions[] = {"VK_KHR_get_physical_device_properties2", "VK_KHR_external_memory_capabilities"};
 #endif
 
     injectExtensions(context, (char***)&createInfo.ppEnabledExtensionNames, &createInfo.enabledExtensionCount,
@@ -168,7 +165,7 @@ void vt_handle_vkCreateDevice(VkContext* context) {
 
     disableUnsupportedDeviceFeatures(context->wrapper, physicalDevice, &createInfo);
 
-    const char* extraExtensions[] = {"VK_KHR_get_memory_requirements2", "VK_KHR_dedicated_allocation", "VK_KHR_external_memory", "VK_KHR_external_memory_fd", "VK_KHR_external_fence", "VK_KHR_external_fence_fd", "VK_ANDROID_external_memory_android_hardware_buffer", "VK_EXT_queue_family_foreign"};
+    const char* extraExtensions[] = {"VK_KHR_get_memory_requirements2", "VK_KHR_dedicated_allocation", "VK_KHR_external_memory", "VK_KHR_external_memory_fd", "VK_ANDROID_external_memory_android_hardware_buffer", "VK_EXT_queue_family_foreign"};
     injectExtensions(context, (char***)&createInfo.ppEnabledExtensionNames, &createInfo.enabledExtensionCount,
                      extraExtensions, ARRAY_SIZE(extraExtensions),
                      globalImplementedDeviceExtensions, ARRAY_SIZE(globalImplementedDeviceExtensions));
@@ -194,7 +191,7 @@ void vt_handle_vkDestroyDevice(VkContext* context) {
     VkDevice device = VkObject_fromId(deviceId);
 
     // Pipeline creation is asynchronous and the client only blocks on the
-    // result pipe after it already released its call mutex, so the guest can
+    // result ring after it already released its call mutex, so the guest can
     // reach DestroyDevice while a worker is still inside
     // ShaderInspector_inspectShaderStages()/vkCreateGraphicsPipelines() with
     // this device. On slower GPUs (Mali-G52) that window is routinely hit when
@@ -210,19 +207,15 @@ void vt_handle_vkDestroyDevice(VkContext* context) {
     // they point at released driver state, so the later vkDestroyCommandPool locks a
     // mutex the driver already destroyed (FORTIFY SIGABRT) and vkBeginCommandBuffer
     // faults inside the driver (SIGBUS/SIGSEGV). Tear the decoder down while the
-    // device is still alive.
-    if (context->textureDecoder) {
+    // device is still alive. A Vulkan connection is per process/instance, not per
+    // device: DXVK routinely destroys a probe device and immediately creates the
+    // real one on the same connection, and the decoder is re-created by
+    // initVulkanDevice() for the next device.
+    if (context->textureDecoder && context->textureDecoder->device == device) {
         TextureDecoder_destroy(context->textureDecoder);
         context->textureDecoder = NULL;
     }
 
-    // A Vulkan connection is per process/instance, not per device: DXVK
-    // routinely destroys a probe device and immediately creates the real one
-    // on the same connection. The handler must stay alive across
-    // vkDestroyDevice, otherwise the next vkCreateDevice (and the loader's
-    // vkEnumerateDeviceExtensionProperties before it) never gets a response
-    // and the guest hangs forever. The texture decoder above is re-created by
-    // initVulkanDevice() for the next device.
     context->wrapper->vkDestroyDevice(device, NULL);
 }
 
@@ -238,7 +231,7 @@ void vt_handle_vkEnumerateInstanceExtensionProperties(VkContext* context) {
     uint32_t exposedExtensionCount;
     result = context->wrapper->vkEnumerateInstanceExtensionProperties(NULL, &exposedExtensionCount, NULL);
 
-    VkExtensionProperties* exposedExtensions = vt_alloc(&context->memoryPool, propertyCount * sizeof(VkExtensionProperties));
+    VkExtensionProperties* exposedExtensions = mp_alloc(&context->memoryPool, propertyCount * sizeof(VkExtensionProperties));
     result = context->wrapper->vkEnumerateInstanceExtensionProperties(NULL, &exposedExtensionCount, exposedExtensions);
 
     const char* extraExtensions[] = {"VK_KHR_surface", "VK_KHR_xlib_surface"};
@@ -357,12 +350,11 @@ void vt_handle_vkFreeMemory(VkContext* context) {
     vt_unserialize_vkFreeMemory((VkDevice)&deviceId, (VkDeviceMemory)&memoryId, NULL, context->inputBuffer, &context->memoryPool);
     VkDevice device = VkObject_fromId(deviceId);
     ResourceMemory* resourceMemory = VkObject_fromId(memoryId);
-    if (!resourceMemory) return;
 
+    if (!resourceMemory) return;
     // Deferred texture decodes still hold pointers into this allocation (and to
     // its fd); drop them before the memory goes away.
     if (context->textureDecoder) TextureDecoder_removeMemoryBoundBuffers(context->textureDecoder, resourceMemory);
-
     ResourceMemory_free(context, device, resourceMemory);
 }
 
@@ -372,7 +364,6 @@ void vt_handle_vkMapMemory(VkContext* context) {
     ResourceMemory* resourceMemory = VkObject_fromId(memoryId);
 
     VkResult result = (resourceMemory && resourceMemory->fd != -1) ? VK_SUCCESS : VK_ERROR_MEMORY_MAP_FAILED;
-
     // The client always waits for this reply, so on failure send the error code
     // without any fd rather than dereferencing a missing ResourceMemory.
     if (result == VK_SUCCESS) send_fds(context->clientFd, &resourceMemory->fd, 1, &result, sizeof(VkResult));
@@ -451,7 +442,7 @@ void vt_handle_vkBindBufferMemory(VkContext* context) {
     VkBuffer buffer = VkObject_fromId(bufferId);
     ResourceMemory* resourceMemory = VkObject_fromId(memoryId);
 
-    VkResult result = resourceMemory ? context->wrapper->vkBindBufferMemory(device, buffer, resourceMemory->memory, memoryOffset) : VK_ERROR_DEVICE_LOST;
+    VkResult result = context->wrapper->vkBindBufferMemory(device, buffer, resourceMemory->memory, memoryOffset);
 
     if (result == VK_SUCCESS && resourceMemory && context->textureDecoder) {
         TextureDecoder_addBoundBuffer(context->textureDecoder, resourceMemory, buffer, memoryOffset);
@@ -486,7 +477,7 @@ void vt_handle_vkBindImageMemory(VkContext* context) {
     VkImage image = VkObject_fromId(imageId);
     ResourceMemory* resourceMemory = VkObject_fromId(memoryId);
 
-    VkResult result = resourceMemory ? context->wrapper->vkBindImageMemory(device, image, resourceMemory->memory, memoryOffset) : VK_ERROR_DEVICE_LOST;
+    VkResult result = context->wrapper->vkBindImageMemory(device, image, resourceMemory->memory, memoryOffset);
     vt_send(context->clientRing, result, NULL, 0);
 }
 
@@ -552,20 +543,6 @@ void vt_handle_vkCreateFence(VkContext* context) {
     vt_unserialize_vkCreateFence((VkDevice)&deviceId, &createInfo, NULL, NULL, context->inputBuffer, &context->memoryPool);
     VkDevice device = VkObject_fromId(deviceId);
 
-    /* Only ask for an exportable SYNC_FD fence when the backing driver can
-     * provide one. PanVK's kbase layer rejects VkExportFenceCreateInfo on
-     * some profiles (e.g. the upstream JM v9 path used by Mali-G57), which
-     * made vkCreateFence fail and DXVK abort with "Failed to create fence".
-     * PanVK does not need the export anyway: vt_handle_vkWaitForFences
-     * already CPU-waits and synthesizes eventfds for it. */
-    VkExportFenceCreateInfo exportFenceInfo = {0};
-    if (context->driverID != VK_DRIVER_ID_MESA_PANVK) {
-        exportFenceInfo.sType = VK_STRUCTURE_TYPE_EXPORT_FENCE_CREATE_INFO;
-        exportFenceInfo.handleTypes = VK_EXTERNAL_FENCE_HANDLE_TYPE_SYNC_FD_BIT;
-        exportFenceInfo.pNext = createInfo.pNext;
-        createInfo.pNext = &exportFenceInfo;
-    }
-
     VkFence fence;
     VkResult result = context->wrapper->vkCreateFence(device, &createInfo, NULL, &fence);
 
@@ -610,71 +587,7 @@ void vt_handle_vkGetFenceStatus(VkContext* context) {
 }
 
 void vt_handle_vkWaitForFences(VkContext* context) {
-    uint64_t deviceId;
-    uint32_t fenceCount;
-    VkBool32 waitAll;
-    uint64_t timeout;
-
-    vt_unserialize_vkWaitForFences((VkDevice)&deviceId, &fenceCount, NULL, &waitAll, &timeout, context->inputBuffer, &context->memoryPool);
-    VkDevice device = VkObject_fromId(deviceId);
-
-    VkFence fences[fenceCount];
-    vt_unserialize_vkWaitForFences(VK_NULL_HANDLE, NULL, fences, NULL, NULL, context->inputBuffer, &context->memoryPool);
-
-    if (timeout != 0) {
-        if (context->driverID == VK_DRIVER_ID_MESA_PANVK) {
-            /* kbase_cpu_sync_export_sync_file() only CPU-waits and always hands
-             * back fd -1, which sendmsg() refuses to forward, leaving the guest
-             * blocked in recv_fds() forever. Wait here instead and synthesize
-             * eventfds whose state mirrors the fences. */
-            VkResult result = context->wrapper->vkWaitForFences(device, fenceCount, fences, waitAll, timeout);
-
-            int fds[fenceCount];
-            bool failed = false;
-            for (uint32_t i = 0; i < fenceCount; i++) {
-                fds[i] = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
-                if (fds[i] < 0) {
-                    failed = true;
-                    continue;
-                }
-                VkResult status = context->wrapper->vkGetFenceStatus(device, fences[i]);
-                if (status == VK_SUCCESS) {
-                    uint64_t one = 1;
-                    if (write(fds[i], &one, sizeof(one)) != (ssize_t)sizeof(one))
-                        failed = true;
-                }
-                else if (status != VK_NOT_READY) {
-                    failed = true;
-                }
-            }
-            if (failed) result = VK_ERROR_DEVICE_LOST;
-
-            send_fds(context->clientFd, fds, fenceCount, &result, sizeof(VkResult));
-            for (uint32_t i = 0; i < fenceCount; i++) {
-                if (fds[i] >= 0) close(fds[i]);
-            }
-            return;
-        }
-
-        VkResult result = VK_SUCCESS;
-        int fds[fenceCount];
-        for (int i = 0; i < fenceCount; i++) {
-            VkFenceGetFdInfoKHR getFdInfo = {0};
-            getFdInfo.sType = VK_STRUCTURE_TYPE_FENCE_GET_FD_INFO_KHR;
-            getFdInfo.fence = fences[i];
-            getFdInfo.handleType = VK_EXTERNAL_FENCE_HANDLE_TYPE_SYNC_FD_BIT;
-
-            result = context->wrapper->vkGetFenceFd(device, &getFdInfo, &fds[i]);
-            if (result != VK_SUCCESS) break;
-        }
-
-        send_fds(context->clientFd, fds, fenceCount, &result, sizeof(VkResult));
-        for (int i = 0; i < fenceCount; i++) CLOSEFD(fds[i]);
-    }
-    else {
-        VkResult result = context->wrapper->vkWaitForFences(device, fenceCount, fences, waitAll, timeout);
-        vt_send(context->clientRing, result, NULL, 0);
-    }
+    SynchronizationObjectManager_waitForFences(context);
 }
 
 void vt_handle_vkCreateSemaphore(VkContext* context) {
@@ -801,7 +714,7 @@ void vt_handle_vkGetQueryPoolResults(VkContext* context) {
     VkDevice device = VkObject_fromId(deviceId);
     VkQueryPool queryPool = VkObject_fromId(queryPoolId);
 
-    void* data = vt_alloc(&context->memoryPool, dataSize);
+    void* data = mp_alloc(&context->memoryPool, dataSize);
     VkResult result = context->wrapper->vkGetQueryPoolResults(device, queryPool, firstQuery, queryCount, dataSize, data, stride, flags);
     VT_SERIALIZE_CMD(vkGetQueryPoolResults, VK_NULL_HANDLE, VK_NULL_HANDLE, firstQuery, queryCount, dataSize, data, stride, flags);
 
@@ -892,7 +805,6 @@ void vt_handle_vkCreateImage(VkContext* context) {
         println("vortek: vkCreateImage failed format=%d extent=%ux%u usage=0x%x result=%d",
                 sourceFormat, createInfo.extent.width, createInfo.extent.height, createInfo.usage, result);
     }
-
     VT_SERIALIZE_CMD(VkImage, image);
     vt_send(context->clientRing, result, outputBuffer, bufferSize);
 }
@@ -985,12 +897,14 @@ void vt_handle_vkDestroyShaderModule(VkContext* context) {
     VkDevice device = VkObject_fromId(deviceId);
     ShaderModule* shaderModule = VkObject_fromId(shaderModuleId);
 
-    // The guest is allowed to release the module as soon as its
-    // vkCreateGraphicsPipelines call returns, but the server-side worker may
-    // still be inspecting it (the client releases its call lock before it reads
-    // the pipeline result). Freeing the wrapper here would leave the worker
-    // dereferencing freed shader code; keep it until the last job drains.
-    destroyOrDeferShaderModule(context, device, shaderModule);
+    if (!AsyncPipelineManager_markVkObjectAsDestroyed(&context->asyncPipelineManager, shaderModule)) {
+        // The guest is allowed to release the module as soon as its
+        // vkCreateGraphicsPipelines call returns, but the server-side worker may
+        // still be inspecting it (the client releases its call lock before it reads
+        // the pipeline result). Freeing the wrapper here would leave the worker
+        // dereferencing freed shader code; keep it until the last job drains.
+        destroyOrDeferShaderModule(context, device, shaderModule);
+    }
 }
 
 void vt_handle_vkCreatePipelineCache(VkContext* context) {
@@ -1027,7 +941,7 @@ void vt_handle_vkGetPipelineCacheData(VkContext* context) {
     VkDevice device = VkObject_fromId(deviceId);
     VkPipelineCache pipelineCache = VkObject_fromId(pipelineCacheId);
 
-    void* data = dataSize > 0 ? vt_alloc(&context->memoryPool, dataSize) : NULL;
+    void* data = dataSize > 0 ? mp_alloc(&context->memoryPool, dataSize) : NULL;
     VkResult result = context->wrapper->vkGetPipelineCacheData(device, pipelineCache, &dataSize, data);
 
     VT_SERIALIZE_CMD(vkGetPipelineCacheData, VK_NULL_HANDLE, VK_NULL_HANDLE, &dataSize, data);
@@ -1051,11 +965,11 @@ void vt_handle_vkMergePipelineCaches(VkContext* context) {
 }
 
 void vt_handle_vkCreateGraphicsPipelines(VkContext* context) {
-    AsyncPipelineCreator_create(context, PIPELINE_TYPE_GRAPHICS);
+    AsyncPipelineManager_createGraphicsPipelines(context);
 }
 
 void vt_handle_vkCreateComputePipelines(VkContext* context) {
-    AsyncPipelineCreator_create(context, PIPELINE_TYPE_COMPUTE);
+    AsyncPipelineManager_createComputePipelines(context);
 }
 
 void vt_handle_vkDestroyPipeline(VkContext* context) {
@@ -1064,7 +978,7 @@ void vt_handle_vkDestroyPipeline(VkContext* context) {
 
     vt_unserialize_vkDestroyPipeline((VkDevice)&deviceId, (VkPipeline)&pipelineId, NULL, context->inputBuffer, &context->memoryPool);
     VkDevice device = VkObject_fromId(deviceId);
-    VkPipeline pipeline = VkObject_fromId(pipelineId);
+    VkPipeline pipeline = AsyncPipelineManager_getHandle(&context->asyncPipelineManager, pipelineId);
 
     context->wrapper->vkDestroyPipeline(device, pipeline, NULL);
 }
@@ -1199,7 +1113,7 @@ void vt_handle_vkAllocateDescriptorSets(VkContext* context) {
     VkResult result = context->wrapper->vkAllocateDescriptorSets(device, &allocateInfo, descriptorSets);
 
     int bufferSize = allocateInfo.descriptorSetCount * VK_HANDLE_BYTE_COUNT;
-    char* outputBuffer = vt_alloc(&context->memoryPool, bufferSize);
+    char* outputBuffer = mp_alloc(&context->memoryPool, bufferSize);
     for (int i = 0, j = 0; i < allocateInfo.descriptorSetCount; i++, j += VK_HANDLE_BYTE_COUNT) {
         vt_serialize_VkDescriptorSet(descriptorSets[i], outputBuffer + j);
     }
@@ -2070,15 +1984,17 @@ void vt_handle_vkGetPhysicalDeviceSurfaceCapabilitiesKHR(VkContext* context) {
 
     vt_unserialize_vkGetPhysicalDeviceSurfaceCapabilitiesKHR((VkPhysicalDevice)&physicalDeviceId, (VkSurfaceKHR)&windowId, NULL, context->inputBuffer, &context->memoryPool);
 
-    VkExtent2D windowSize;
-    getWindowExtent(&context->jmethods, windowId, &windowSize);
+    short windowSize[2];
+    getWindowSize(&context->jmethods, windowId, windowSize);
+    VkExtent2D extent = {windowSize[0], windowSize[1]};
+    VkPresentModeKHR presentMode = supportedPresentModes[context->presentMode];
 
     VkSurfaceCapabilitiesKHR surfaceCapabilities = {0};
-    surfaceCapabilities.minImageCount = getSurfaceMinImageCount();
+    surfaceCapabilities.minImageCount = getMinImageCountForPresentMode(presentMode);
     surfaceCapabilities.maxImageCount = surfaceCapabilities.minImageCount == 1 ? 2 : 0;
-    surfaceCapabilities.currentExtent = windowSize;
-    surfaceCapabilities.minImageExtent = windowSize;
-    surfaceCapabilities.maxImageExtent = windowSize;
+    surfaceCapabilities.currentExtent = extent;
+    surfaceCapabilities.minImageExtent = extent;
+    surfaceCapabilities.maxImageExtent = extent;
     surfaceCapabilities.maxImageArrayLayers = 1;
     surfaceCapabilities.supportedTransforms = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
     surfaceCapabilities.currentTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
@@ -2111,10 +2027,6 @@ void vt_handle_vkGetPhysicalDeviceSurfaceFormatsKHR(VkContext* context) {
 }
 
 void vt_handle_vkGetPhysicalDeviceSurfacePresentModesKHR(VkContext* context) {
-    static const VkPresentModeKHR supportedPresentModes[] = {VK_PRESENT_MODE_IMMEDIATE_KHR,
-                                                             VK_PRESENT_MODE_MAILBOX_KHR,
-                                                             VK_PRESENT_MODE_FIFO_KHR,
-                                                             VK_PRESENT_MODE_FIFO_RELAXED_KHR};
     uint64_t physicalDeviceId;
     uint32_t presentModeCount;
 
@@ -2137,16 +2049,20 @@ void vt_handle_vkCreateSwapchainKHR(VkContext* context) {
     VkDevice device = VkObject_fromId(deviceId);
 
     VkResult result = VK_SUCCESS;
-    VkExtent2D windowSize;
-    getWindowExtent(&context->jmethods, windowId, &windowSize);
+    short windowSize[2];
+    getWindowSize(&context->jmethods, windowId, windowSize);
+    createInfo.presentMode = supportedPresentModes[context->presentMode];
+
+    RingBuffer_unsetStatus(context->clientRing, SWAPCHAIN_STATUS_SUBOPTIMAL);
 
     XWindowSwapchain* swapchain = NULL;
-    if (windowSize.width > 0 && windowSize.height > 0) {
+    if (windowSize[0] > 0 && windowSize[1] > 0) {
         // DXVK can ask for a swapchain extent that differs from the X window
         // by the title bar height (windowed) or during a fullscreen
         // transition. The images are backed by the window AHB, so accept the
-        // request as long as the window exists; a real resize is detected in
-        // XWindowSwapchain_acquireNextImage against the creation-time size.
+        // request as long as the window exists; XWindowSwapchain_create
+        // resizes the X window to the requested extent, and a later real
+        // resize is detected in XWindowSwapchain_acquireNextImage.
         swapchain = XWindowSwapchain_create(device, context->wrapper, context->graphicsQueueIndex, &createInfo, &context->jmethods, windowId,
                                             context->driverID == VK_DRIVER_ID_MESA_PANVK);
         if (!swapchain) result = VK_ERROR_INITIALIZATION_FAILED;
@@ -2176,8 +2092,8 @@ void vt_handle_vkGetSwapchainImagesKHR(VkContext* context) {
     vt_unserialize_vkGetSwapchainImagesKHR((VkDevice)&deviceId, (VkSwapchainKHR)&swapchainId, &swapchainImageCount, NULL, context->inputBuffer, &context->memoryPool);
     VkDevice device = VkObject_fromId(deviceId);
     XWindowSwapchain* swapchain = VkObject_fromId(swapchainId);
+    if (swapchain && swapchainImageCount > 0) swapchainImageCount = MIN(swapchainImageCount, swapchain->imageCount);
 
-    uint32_t requestedCount = swapchainImageCount;
     VkImage* swapchainImages = swapchain && swapchainImageCount > 0 ? calloc(swapchain->imageCount, sizeof(VkImage)) : NULL;
     if (swapchainImages) {
         for (int i = 0; i < swapchain->imageCount; i++) {
@@ -2199,16 +2115,15 @@ void vt_handle_vkAcquireNextImageKHR(VkContext* context) {
     uint64_t semaphoreId;
     uint64_t fenceId;
 
-    vt_unserialize_vkAcquireNextImageKHR((VkDevice)&deviceId, (VkSwapchainKHR)&swapchainId, &timeout, (VkSemaphore)&semaphoreId, (VkFence)&fenceId, NULL, context->inputBuffer, &context->memoryPool);
+    ringid_t ringId = *(ringid_t*)(context->inputBuffer + 0);
+    char* inputBuffer = context->inputBuffer + sizeof(ringid_t);
+    vt_unserialize_vkAcquireNextImageKHR((VkDevice)&deviceId, (VkSwapchainKHR)&swapchainId, &timeout, (VkSemaphore)&semaphoreId, (VkFence)&fenceId, NULL, inputBuffer, &context->memoryPool);
     VkDevice device = VkObject_fromId(deviceId);
     XWindowSwapchain* swapchain = VkObject_fromId(swapchainId);
     VkSemaphore semaphore = VkObject_fromId(semaphoreId);
     VkFence fence = VkObject_fromId(fenceId);
 
-    uint32_t imageIndex = 0;
-    VkResult result = XWindowSwapchain_acquireNextImage(swapchain, timeout, semaphore, fence, &imageIndex);
-
-    vt_send(context->clientRing, result == VK_SUCCESS ? imageIndex : result, NULL, 0);
+    XWindowSwapchain_acquireNextImage(swapchain, context, timeout, semaphore, fence, ringId);
 }
 
 void vt_handle_vkQueuePresentKHR(VkContext* context) {
@@ -2216,7 +2131,7 @@ void vt_handle_vkQueuePresentKHR(VkContext* context) {
     vt_unserialize_VkPresentInfoKHR(&presentInfo, context->inputBuffer, &context->memoryPool);
 
     for (int i = 0; i < presentInfo.swapchainCount; i++) {
-        XWindowSwapchain_presentImage((XWindowSwapchain*)presentInfo.pSwapchains[i]);
+        XWindowSwapchain_presentImage((XWindowSwapchain*)presentInfo.pSwapchains[i], context, presentInfo.pImageIndices[i], presentInfo.pWaitSemaphores, presentInfo.waitSemaphoreCount);
     }
 }
 
@@ -2528,14 +2443,14 @@ void vt_handle_vkCmdSetDeviceMask(VkContext* context) {
 }
 
 void vt_handle_vkAcquireNextImage2KHR(VkContext* context) {
+    ringid_t ringId = *(ringid_t*)(context->inputBuffer + 0);
+    char* inputBuffer = context->inputBuffer + sizeof(ringid_t);
+
     VkAcquireNextImageInfoKHR acquireInfo = {0};
-    vt_unserialize_VkAcquireNextImageInfoKHR(&acquireInfo, context->inputBuffer, &context->memoryPool);
+    vt_unserialize_VkAcquireNextImageInfoKHR(&acquireInfo, inputBuffer, &context->memoryPool);
     XWindowSwapchain* swapchain = (XWindowSwapchain*)acquireInfo.swapchain;
 
-    uint32_t imageIndex = 0;
-    VkResult result = XWindowSwapchain_acquireNextImage(swapchain, acquireInfo.timeout, acquireInfo.semaphore, acquireInfo.fence, &imageIndex);
-
-    vt_send(context->clientRing, result == VK_SUCCESS ? imageIndex : result, NULL, 0);
+    XWindowSwapchain_acquireNextImage(swapchain, context, acquireInfo.timeout, acquireInfo.semaphore, acquireInfo.fence, ringId);
 }
 
 void vt_handle_vkCmdDispatchBase(VkContext* context) {
@@ -2561,7 +2476,12 @@ void vt_handle_vkGetPhysicalDevicePresentRectanglesKHR(VkContext* context) {
     vt_unserialize_vkGetPhysicalDevicePresentRectanglesKHR((VkPhysicalDevice)&physicalDeviceId, (VkSurfaceKHR)&windowId, &rectCount, NULL, context->inputBuffer, &context->memoryPool);
 
     VkRect2D* rects = rectCount > 0 ? calloc(1, sizeof(VkPhysicalDeviceGroupProperties)) : NULL;
-    if (rects) getWindowExtent(&context->jmethods, windowId, &rects[0].extent);
+    if (rects) {
+        short windowSize[2];
+        getWindowSize(&context->jmethods, windowId, windowSize);
+        rects[0].extent.width = windowSize[0];
+        rects[0].extent.height = windowSize[1];
+    }
     rectCount = 1;
 
     VT_SERIALIZE_CMD(vkGetPhysicalDevicePresentRectanglesKHR, VK_NULL_HANDLE, VK_NULL_HANDLE, &rectCount, rects);
@@ -2838,7 +2758,7 @@ void vt_handle_vkGetSemaphoreCounterValue(VkContext* context) {
 }
 
 void vt_handle_vkWaitSemaphores(VkContext* context) {
-    TimelineSemaphore_asyncWait(context, context->threadPool, context->inputBuffer, context->inputBufferSize);
+    SynchronizationObjectManager_waitSemaphores(context);
 }
 
 void vt_handle_vkSignalSemaphore(VkContext* context) {
@@ -3610,7 +3530,14 @@ void vt_handle_vkGetShaderModuleIdentifierEXT(VkContext* context) {
     VkDevice device = VkObject_fromId(deviceId);
     ShaderModule* shaderModule = VkObject_fromId(shaderModuleId);
 
-    context->wrapper->vkGetShaderModuleIdentifier(device, shaderModule->module, &identifier);
+    if (!shaderModule->module) {
+        VkShaderModuleCreateInfo createInfo = {0};
+        createInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+        createInfo.codeSize = shaderModule->codeSize;
+        createInfo.pCode = shaderModule->code;
+        context->wrapper->vkGetShaderModuleCreateInfoIdentifier(device, &createInfo, &identifier);
+    }
+    else context->wrapper->vkGetShaderModuleIdentifier(device, shaderModule->module, &identifier);
 
     VT_SERIALIZE_CMD(VkShaderModuleIdentifierEXT, &identifier);
     vt_send(context->clientRing, VK_SUCCESS, outputBuffer, bufferSize);

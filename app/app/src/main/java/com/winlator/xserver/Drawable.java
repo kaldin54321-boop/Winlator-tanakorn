@@ -23,6 +23,7 @@ public class Drawable extends XResource {
     private boolean offscreenStorage = false;
     private Callback<Drawable> onDestroyListener;
     public final Object renderLock = new Object();
+    private ChildDrawable childDrawable;
 
     static {
         System.loadLibrary("winlator");
@@ -57,6 +58,14 @@ public class Drawable extends XResource {
     public void setTexture(Texture texture) {
         if (texture instanceof GPUImage) data = ((GPUImage)texture).getVirtualData();
         this.texture = texture;
+    }
+
+    public ChildDrawable getChildDrawable() {
+        return childDrawable;
+    }
+
+    public void setChildDrawable(ChildDrawable childDrawable) {
+        this.childDrawable = childDrawable;
     }
 
     @Nullable

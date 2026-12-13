@@ -345,7 +345,7 @@ public class Shortcut {
             return iconFile != null && iconFile.isFile() ? iconFile : null;
         }
 
-        final short[] iconSizes = {64, 48, 32, 24, 16, 128, 256};
+        final short[] iconSizes = {256, 128, 96, 80, 72, 64, 48, 40, 32, 24, 20, 16};
         String fileName = FileUtils.getName(value);
         for (short iconSize : iconSizes) {
             File iconDir = container.getIconsDir(iconSize);
@@ -378,7 +378,17 @@ public class Shortcut {
         try {
             if (name.endsWith(".ico")) return MSIcon.decodeFile(iconFile);
             if (name.endsWith(".exe") || name.endsWith(".dll")) return PEParser.extractIcon(iconFile);
-            return BitmapFactory.decodeFile(iconFile.getPath());
+
+            BitmapFactory.Options options = null;
+            try {
+                int iconSize = Integer.parseInt(iconFile.getParentFile().getName());
+                if (iconSize >= 256) {
+                    options = new BitmapFactory.Options();
+                    options.inSampleSize = iconSize / 128;
+                }
+            }
+            catch (Exception e) {}
+            return BitmapFactory.decodeFile(iconFile.getPath(), options);
         }
         catch (Exception e) {
             return null;
@@ -420,7 +430,7 @@ public class Shortcut {
     private boolean isContainerIconFile(File iconFile) {
         try {
             String path = iconFile.getCanonicalPath();
-            final short[] iconSizes = {64, 48, 32, 24, 16, 128, 256};
+            final short[] iconSizes = {256, 128, 96, 80, 72, 64, 48, 40, 32, 24, 20, 16};
             for (short iconSize : iconSizes) {
                 String iconDir = container.getIconsDir(iconSize).getCanonicalPath();
                 if (path.startsWith(iconDir+File.separator)) return true;

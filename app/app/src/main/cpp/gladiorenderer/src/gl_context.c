@@ -85,10 +85,12 @@ static void setCurrentRenderWindow(GLContext* context, int windowId) {
 
     short width;
     short height;
-    getWindowSize(&context->jmethods, windowId, &width, &height);
+    getWindowSize(jmethods, windowId, &width, &height);
     if (width == 0 || height == 0) return;
 
     bool resized = currentRenderer->displaySize[0] != width || currentRenderer->displaySize[1] != height;
+    context->currentWindowId = windowId;
+
     currentRenderer->displaySize[0] = width;
     currentRenderer->displaySize[1] = height;
 
@@ -109,19 +111,37 @@ static void setCurrentRenderWindow(GLContext* context, int windowId) {
 static void swapDisplayBuffers(GLContext* context, int drawableId) {
     GLuint framebuffer = currentRenderer->clientState.framebuffer[indexOfGLTarget(GL_FRAMEBUFFER)];
     GLuint drawFramebuffer = currentRenderer->clientState.framebuffer[indexOfGLTarget(GL_DRAW_FRAMEBUFFER)];
+    GLuint readFramebuffer = currentRenderer->clientState.framebuffer[indexOfGLTarget(GL_READ_FRAMEBUFFER)];
     if (framebuffer != drawFramebuffer) GLFramebuffer_bind(GL_FRAMEBUFFER, drawFramebuffer);
+
+    GLuint displayBuffer = currentRenderer->displayBuffer;
+    bool readSourceOverridden = displayBuffer > 0 && readFramebuffer != displayBuffer;
+    if (readSourceOverridden) GLFramebuffer_bind(GL_READ_FRAMEBUFFER, displayBuffer);
 
     JMethods* jmethods = &context->jmethods;
     bool result = (*jmethods->env)->CallBooleanMethod(jmethods->env, jmethods->obj, jmethods->updateWindowContent, drawableId, currentRenderer->displaySize[0], currentRenderer->displaySize[1], JNI_TRUE);
     if (result) {
         GLTexture* texture = GLTexture_getBound(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texture ? texture->id : 0);
+        if (readSourceOverridden) GLFramebuffer_bind(GL_READ_FRAMEBUFFER, readFramebuffer);
     }
     else {
         destroyDisplayBuffer();
         destroyDisplayBufAttachment(context);
         setCurrentRenderWindow(context, drawableId);
     }
+}
+
+void presentIfFrontBufferBound(GLContext* context) {
+    if (!currentRenderer || currentRenderer->displayBuffer == 0 || context->currentWindowId == 0) return;
+
+    GLuint drawFramebuffer = currentRenderer->clientState.framebuffer[indexOfGLTarget(GL_DRAW_FRAMEBUFFER)];
+    if (drawFramebuffer != currentRenderer->displayBuffer) return;
+
+    uint64_t now = nanoTime();
+    if (context->lastPresentNs != 0 && now - context->lastPresentNs < 6000000ull) return;
+    context->lastPresentNs = now;
+    swapDisplayBuffers(context, context->currentWindowId);
 }
 
 static bool isCanDrawImmediate(short requestCode) {
@@ -333,7 +353,7 @@ static void internalReadVertexArrayElement(GLContext* context, int arrayIdx, int
     for (int i = 0; i < vertexAttrib->size; i++) dstValues[i] = arrayIdx == COLOR_ARRAY_INDEX ? (float)values[i] / divVal : (float)values[i]
 
     GLClientState* clientState = &currentRenderer->clientState;
-    if (!clientState->vao->attribs[arrayIdx].state) {
+    if (!clientState->vao->attribs[arrayIdx].enabled) {
         if (constValue && dstBuffer->position > 0) {
             if (arrayIdx == NORMAL_ARRAY_INDEX) {
                 ArrayBuffer_putBytes(dstBuffer, constValue, 3 * sizeof(float));
@@ -353,10 +373,11 @@ static void internalReadVertexArrayElement(GLContext* context, int arrayIdx, int
     dstBuffer->position++;
 
     void* srcValues;
+    short stride = vertexAttrib->stride > 0 ? vertexAttrib->stride : (vertexAttrib->size * sizeofGLType(vertexAttrib->type));
     if (vertexAttrib->pointer) {
-        srcValues = vertexAttrib->pointer + (elementIdx - clientState->indexStart) * vertexAttrib->stride;
+        srcValues = vertexAttrib->pointer + (elementIdx - clientState->indexStart) * stride;
     }
-    else srcValues = ArrayBuffer_getBytes(&context->inputBuffer, vertexAttrib->stride);
+    else srcValues = ArrayBuffer_getBytes(&context->inputBuffer, stride);
 
     switch (vertexAttrib->type) {
         case GL_FLOAT: {
@@ -422,9 +443,11 @@ void readCommandBuffer(GLContext* context) {
     clientState->indexStart = indexStart;
     if (indexCount > 0) {
         for (int i = 0; i < clientState->vao->maxEnabledAttribs; i++) {
-            if (clientState->vao->attribs[i].state) {
-                clientState->vao->attribs[i].pointer = context->inputBuffer.buffer + context->inputBuffer.position;
-                context->inputBuffer.position += indexCount * clientState->vao->attribs[i].stride;
+            GLVertexAttrib* vertexAttrib = &clientState->vao->attribs[i];
+            if (vertexAttrib->enabled) {
+                short stride = vertexAttrib->stride > 0 ? vertexAttrib->stride : (vertexAttrib->size * sizeofGLType(vertexAttrib->type));
+                vertexAttrib->pointer = context->inputBuffer.buffer + context->inputBuffer.position;
+                context->inputBuffer.position += indexCount * stride;
             }
         }
     }
@@ -444,7 +467,7 @@ void readCommandBuffer(GLContext* context) {
     GLRenderer_endImmediate(currentRenderer);
 
     for (int i = 0; i < clientState->vao->maxEnabledAttribs; i++) {
-        if (clientState->vao->attribs[i].state) clientState->vao->attribs[i].pointer = NULL;
+        if (clientState->vao->attribs[i].enabled) clientState->vao->attribs[i].pointer = NULL;
     }
     clientState->indexStart = 0;
 }
@@ -469,7 +492,7 @@ void readVertexArrayElement(GLContext* context, int arrayIdx, int elementIdx) {
     }
 }
 
-bool readUnboundVertexArrays(GLContext* context, GLenum drawMode, int drawCount, void** outIndices, GLenum indexType) {
+void prepareVertexAttribsForDraw(GLContext* context, GLsizei drawCount, void** outIndices, GLenum indexType, GLint basevertex) {
     if (indexType != GL_NONE) {
         if (GLBuffer_getBound(GL_ELEMENT_ARRAY_BUFFER)) {
             *outIndices = (void*)(uint64_t)ArrayBuffer_getInt(&context->inputBuffer);
@@ -477,58 +500,51 @@ bool readUnboundVertexArrays(GLContext* context, GLenum drawMode, int drawCount,
         else *outIndices = ArrayBuffer_getBytes(&context->inputBuffer, drawCount * sizeofGLType(indexType));
     }
 
-    if (ArrayBuffer_available(&context->inputBuffer) == 0) return false;
-    bool meshCreated = false;
-
     GLClientState* clientState = &currentRenderer->clientState;
-    for (int i = 0, j; i < clientState->vao->maxEnabledAttribs; i++) {
-        bool legacyEnabledWithProgram = GLClientState_isLegacyEnabledWithProgram(clientState, i);
-        if (clientState->vao->attribs[i].state == VERTEX_ATTRIB_ENABLED || legacyEnabledWithProgram) {
-            GLVertexAttrib* vertexAttrib = &clientState->vao->attribs[i];
-            int size = MIN(4, vertexAttrib->size);
+    if (!clientState->needsPrepareVertexAttribsForDraw) return;
 
+    GLuint range[2] = {0};
+    for (int i = 0; i < clientState->vao->maxEnabledAttribs; i++) {
+        GLVertexAttrib* vertexAttrib = &clientState->vao->attribs[i];
+        if (!vertexAttrib->enabled) continue;
+
+        void* pointer = vertexAttrib->pointer;
+        if (!vertexAttrib->boundBuffer) {
             int byteCount = ArrayBuffer_getInt(&context->inputBuffer);
-            void* pointer = ArrayBuffer_getBytes(&context->inputBuffer, byteCount);
-
-            GLBuffer* oldArrayBuffer = NULL;
-            if (vertexAttrib->size == GL_BGRA) {
-                uint64_t offset = (uint64_t)vertexAttrib->pointer;
-                swapPixelsRedBlue(pointer + offset, vertexAttrib->stride, byteCount - offset);
-                oldArrayBuffer = clientState->vao->buffer[indexOfGLTarget(GL_ARRAY_BUFFER)];
-                if (clientState->vao->bgraBuffer == 0) glGenBuffers(1, &clientState->vao->bgraBuffer);
-                glBindBuffer(GL_ARRAY_BUFFER, clientState->vao->bgraBuffer);
-                glBufferData(GL_ARRAY_BUFFER, byteCount, pointer, GL_DYNAMIC_DRAW);
-                pointer = vertexAttrib->pointer;
-            }
-
-            int location = i;
-            if (legacyEnabledWithProgram || clientState->arbProgram[0]) {
-                if (clientState->program) {
-                    location = clientState->program->location.attributes[i];
-                }
-                else location = clientState->arbProgram[0]->material->location.attributes[i];
-                GLRenderer_enableVertexAttribute(currentRenderer, location);
-            }
-
-            glVertexAttribPointer(location, size, vertexAttrib->type, vertexAttrib->normalized, vertexAttrib->stride, pointer);
-            if (oldArrayBuffer) glBindBuffer(GL_ARRAY_BUFFER, oldArrayBuffer->id);
+            pointer = ArrayBuffer_getBytes(&context->inputBuffer, byteCount);
         }
-        else if (clientState->vao->attribs[i].state == VERTEX_ATTRIB_LEGACY_ENABLED) {
-            if (!meshCreated) {
-                GLRenderer_beginImmediate(currentRenderer, drawMode);
-                meshCreated = true;
-            }
 
-            for (j = 0; j < drawCount; j++) {
-                readVertexArrayElement(context, i, -1);
-                if (i == POSITION_ARRAY_INDEX) {
-                    GLRenderer_addArrayElement(currentRenderer, currentRenderer->geometry.vertices.position-1);
-                }
-            }
+        int location = i;
+        if (clientState->program) {
+            bool isLegacy = i < GENERIC_VERTEX_ARRAY_INDEX;
+            location = isLegacy ? clientState->program->location.attributes[i] : i-GENERIC_VERTEX_ARRAY_INDEX;
         }
+        else if (currentRenderer->activeMaterial) {
+            location = currentRenderer->activeMaterial->location.attributes[i];
+        }
+        if (location == -1) continue;
+
+        GLBuffer* oldArrayBuffer = GLBuffer_getBound(GL_ARRAY_BUFFER);
+        int size = MIN(4, vertexAttrib->size);
+
+        if (vertexAttrib->size == GL_BGRA && vertexAttrib->boundBuffer) {
+            int drawStart = basevertex;
+            if (!currentRenderer->colorSwap) currentRenderer->colorSwap = GLColorSwap_create();
+            if (indexType != GL_NONE) {
+                GLBuffer* elementArrayBuffer = GLBuffer_getBound(GL_ELEMENT_ARRAY_BUFFER);
+                const void* indices = elementArrayBuffer ? elementArrayBuffer->mappedData + (uint64_t)*outIndices : *outIndices;
+                if (range[1] == 0) getDrawIndicesRange(indices, drawCount, indexType, basevertex, range);
+                drawStart = range[0];
+                drawCount = (range[1] - range[0]) + 1;
+            }
+            GLColorSwap_run(currentRenderer->colorSwap, vertexAttrib->boundBuffer, vertexAttrib->stride, (uint64_t)pointer, drawStart, drawCount);
+        }
+        else glBindBuffer(GL_ARRAY_BUFFER, vertexAttrib->boundBuffer);
+
+        GLRenderer_enableVertexAttribute(currentRenderer, location);
+        glVertexAttribPointer(location, size, vertexAttrib->type, vertexAttrib->normalized, vertexAttrib->stride, pointer);
+        glBindBuffer(GL_ARRAY_BUFFER, oldArrayBuffer ? oldArrayBuffer->id : 0);
     }
-    if (meshCreated) GLRenderer_endImmediate(currentRenderer);
-    return meshCreated;
 }
 
 const char* getGLExtensions(int* outNumExtensions) {

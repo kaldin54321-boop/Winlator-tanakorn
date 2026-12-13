@@ -5,6 +5,7 @@
 #include "vortek_serializer.h"
 #include "descriptor_update_template.h"
 #include "vk_object_pool.h"
+#include "async_pipeline_manager.h"
 #include "vulkan/vk_icd.h"
 #include "vulkan/vk_layer.h"
 
@@ -21,33 +22,8 @@ static pthread_mutex_t vt_call_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 #define VT_CALL_LOCK() pthread_mutex_lock(&vt_call_mutex)
 #define VT_CALL_UNLOCK() \
-    vt_free(&globalMemoryPool); \
+    mp_free(&globalMemoryPool); \
     pthread_mutex_unlock(&vt_call_mutex);
-
-static VkResult waitForPipelineCreation(int pipelineCount, VkPipeline* pPipelines) {
-    int numFds, fd;
-    char success = 0;
-    recv_fds(serverFd, &fd, &numFds, &success, 1);
-    VT_CALL_UNLOCK();
-
-    if (!success || numFds != 1) return VK_ERROR_DEVICE_LOST;
-
-    int bufferSize = sizeof(VkResult) + pipelineCount * VK_HANDLE_BYTE_COUNT;
-    char inputBuffer[bufferSize];
-
-    int bytesRead = read(fd, inputBuffer, bufferSize);
-    CLOSEFD(fd);
-    if (bytesRead != bufferSize) return VK_ERROR_DEVICE_LOST;
-
-    int result = *(int*)(inputBuffer + 0);
-    for (int i = 0, j = sizeof(VkResult); i < pipelineCount; i++, j += VK_HANDLE_BYTE_COUNT) {
-        uint64_t pipelineId = *(uint64_t*)(inputBuffer + j);
-        VkObject* pipelineObject = VkObject_create(VK_OBJECT_TYPE_PIPELINE, pipelineId);
-        pPipelines[i] = VkObject_toHandle(pipelineObject);
-    }
-
-    return (VkResult)result;
-}
 
 VkResult vt_call_vkCreateInstance(const VkInstanceCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkInstance* pInstance) {
     VT_CALL_LOCK();
@@ -585,30 +561,8 @@ VkResult vt_call_vkGetFenceStatus(VkDevice device, VkFence fence) {
 }
 
 VkResult vt_call_vkWaitForFences(VkDevice device, uint32_t fenceCount, const VkFence* pFences, VkBool32 waitAll, uint64_t timeout) {
-    VT_CALL_LOCK();
     VkObject* deviceObject = VkObject_fromHandle(device);
-
-    VT_SERIALIZE_CMD(vkWaitForFences, (VkDevice)&deviceObject->id, fenceCount, pFences, waitAll, timeout);
-    VT_SEND_CHECKED(REQUEST_CODE_VK_WAIT_FOR_FENCES, VT_RETURN);
-    
-    if (timeout == 0) {
-        VT_RECV_CHECKED(VT_RETURN);
-        
-        VT_CALL_UNLOCK();
-        return (VkResult)result;   
-    }
-    else {
-        int fds[fenceCount];
-        int result, numFds;
-        recv_fds(serverFd, fds, &numFds, &result, sizeof(VkResult));
-        VT_CALL_UNLOCK();
-        
-        if (numFds == 0 || result != VK_SUCCESS) return VK_ERROR_DEVICE_LOST;
-        int timeoutMs = timeout != UINT64_MAX ? timeout / 1000000 : 0;
-        result = waitForEvents(fds, numFds, waitAll ? true : false, timeoutMs);
-        for (int i = 0; i < numFds; i++) CLOSEFD(fds[i]);
-        return result == EVENT_RESULT_TIMEOUT ? VK_TIMEOUT : (result == EVENT_RESULT_SUCCESS ? VK_SUCCESS : VK_ERROR_DEVICE_LOST);
-    } 
+    VT_WAIT_FOR_OBJECT(REQUEST_CODE_VK_WAIT_FOR_FENCES, vkWaitForFences, (VkDevice)&deviceObject->id, fenceCount, pFences, waitAll, timeout);
 }
 
 VkResult vt_call_vkCreateSemaphore(VkDevice device, const VkSemaphoreCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkSemaphore* pSemaphore) {
@@ -982,10 +936,19 @@ VkResult vt_call_vkCreateGraphicsPipelines(VkDevice device, VkPipelineCache pipe
     VkObject* deviceObject = VkObject_fromHandle(device);
     VkObject* pipelineCacheObject = VkObject_fromHandle(pipelineCache);
 
-    VT_SERIALIZE_CMD(vkCreateGraphicsPipelines, (VkDevice)&deviceObject->id, (VkPipelineCache)&pipelineCacheObject->id, createInfoCount, pCreateInfos, NULL, NULL);
+    ringid_t ringId = RingBufferPool_acquire(globalRingPool);
+    if (ringId == RING_ID_INVALID) {
+        VT_CALL_UNLOCK();
+        return VK_ERROR_DEVICE_LOST;
+    }
+    int bufferSize = vt_sizeof_vkCreateGraphicsPipelines((VkDevice)&deviceObject->id, (VkPipelineCache)&pipelineCacheObject->id, createInfoCount, pCreateInfos, NULL, NULL) + sizeof(ringid_t);
+    char* outputBuffer = mp_alloc(&globalMemoryPool, bufferSize);
+    *(ringid_t*)(outputBuffer + 0) = ringId;
+    vt_serialize_vkCreateGraphicsPipelines((VkDevice)&deviceObject->id, (VkPipelineCache)&pipelineCacheObject->id, createInfoCount, pCreateInfos, NULL, NULL, outputBuffer + sizeof(ringid_t));    
     VT_SEND_CHECKED(REQUEST_CODE_VK_CREATE_GRAPHICS_PIPELINES, VT_RETURN);
+    VT_CALL_UNLOCK();
 
-    return waitForPipelineCreation(createInfoCount, pPipelines);
+    return AsyncPipelineManager_waitForCreation(ringId, createInfoCount, pPipelines);
 }
 
 VkResult vt_call_vkCreateComputePipelines(VkDevice device, VkPipelineCache pipelineCache, uint32_t createInfoCount, const VkComputePipelineCreateInfo* pCreateInfos, const VkAllocationCallbacks* pAllocator, VkPipeline* pPipelines) {
@@ -993,10 +956,19 @@ VkResult vt_call_vkCreateComputePipelines(VkDevice device, VkPipelineCache pipel
     VkObject* deviceObject = VkObject_fromHandle(device);
     VkObject* pipelineCacheObject = VkObject_fromHandle(pipelineCache);
 
-    VT_SERIALIZE_CMD(vkCreateComputePipelines, (VkDevice)&deviceObject->id, (VkPipelineCache)&pipelineCacheObject->id, createInfoCount, pCreateInfos, NULL, NULL);
+    ringid_t ringId = RingBufferPool_acquire(globalRingPool);
+    if (ringId == RING_ID_INVALID) {
+        VT_CALL_UNLOCK();
+        return VK_ERROR_DEVICE_LOST;
+    }
+    int bufferSize = vt_sizeof_vkCreateComputePipelines((VkDevice)&deviceObject->id, (VkPipelineCache)&pipelineCacheObject->id, createInfoCount, pCreateInfos, NULL, NULL) + sizeof(ringid_t);
+    char* outputBuffer = mp_alloc(&globalMemoryPool, bufferSize);
+    *(ringid_t*)(outputBuffer + 0) = ringId;
+    vt_serialize_vkCreateComputePipelines((VkDevice)&deviceObject->id, (VkPipelineCache)&pipelineCacheObject->id, createInfoCount, pCreateInfos, NULL, NULL, outputBuffer + sizeof(ringid_t));
     VT_SEND_CHECKED(REQUEST_CODE_VK_CREATE_COMPUTE_PIPELINES, VT_RETURN);
+    VT_CALL_UNLOCK();
 
-    return waitForPipelineCreation(createInfoCount, pPipelines);
+    return AsyncPipelineManager_waitForCreation(ringId, createInfoCount, pPipelines);
 }
 
 void vt_call_vkDestroyPipeline(VkDevice device, VkPipeline pipeline, const VkAllocationCallbacks* pAllocator) {
@@ -1368,7 +1340,8 @@ VkResult vt_call_vkBeginCommandBuffer(VkCommandBuffer commandBuffer, const VkCom
     CommandBatch* batch = commandBufferObject->tag;
     *(uint64_t*)(batch->buffer) = commandBufferObject->id;
     batch->size = VK_HANDLE_BYTE_COUNT;
-    
+    batch->skipCmdDraw = false;
+
     VT_SERIALIZE_CMD(vkBeginCommandBuffer, (VkCommandBuffer)&commandBufferObject->id, pBeginInfo);
     VT_SEND_CHECKED(REQUEST_CODE_VK_BEGIN_COMMAND_BUFFER, VT_RETURN);
     
@@ -1411,6 +1384,14 @@ void vt_call_vkCmdBindPipeline(VkCommandBuffer commandBuffer, VkPipelineBindPoin
     VkObject* pipelineObject = VkObject_fromHandle(pipeline);
 
     CommandBatch* batch = commandBufferObject->tag;
+    batch->skipCmdDraw = false;
+    if (pipelineObject->tag == VK_HANDLE_NOT_READY) {
+        VT_CALL_LOCK();
+        if (!AsyncPipelineManager_checkIfReady(pipelineObject)) batch->skipCmdDraw = true;
+        VT_CALL_UNLOCK();
+        if (batch->skipCmdDraw) return;
+    }
+
     VT_CMD_ENQUEUE(vkCmdBindPipeline, REQUEST_CODE_VK_CMD_BIND_PIPELINE, batch, (VkCommandBuffer)&commandBufferObject->id, pipelineBindPoint, (VkPipeline)&pipelineObject->id);
 }
 
@@ -1504,6 +1485,8 @@ void vt_call_vkCmdDraw(VkCommandBuffer commandBuffer, uint32_t vertexCount, uint
     VkObject* commandBufferObject = VkObject_fromHandle(commandBuffer);
 
     CommandBatch* batch = commandBufferObject->tag;
+    if (batch->skipCmdDraw) return;
+
     VT_CMD_ENQUEUE(vkCmdDraw, REQUEST_CODE_VK_CMD_DRAW, batch, (VkCommandBuffer)&commandBufferObject->id, vertexCount, instanceCount, firstVertex, firstInstance);
 }
 
@@ -1511,6 +1494,8 @@ void vt_call_vkCmdDrawIndexed(VkCommandBuffer commandBuffer, uint32_t indexCount
     VkObject* commandBufferObject = VkObject_fromHandle(commandBuffer);
 
     CommandBatch* batch = commandBufferObject->tag;
+    if (batch->skipCmdDraw) return;
+
     VT_CMD_ENQUEUE(vkCmdDrawIndexed, REQUEST_CODE_VK_CMD_DRAW_INDEXED, batch, (VkCommandBuffer)&commandBufferObject->id, indexCount, instanceCount, firstIndex, vertexOffset, firstInstance);
 }
 
@@ -1519,6 +1504,8 @@ void vt_call_vkCmdDrawIndirect(VkCommandBuffer commandBuffer, VkBuffer buffer, V
     VkObject* bufferObject = VkObject_fromHandle(buffer);
 
     CommandBatch* batch = commandBufferObject->tag;
+    if (batch->skipCmdDraw) return;
+
     VT_CMD_ENQUEUE(vkCmdDrawIndirect, REQUEST_CODE_VK_CMD_DRAW_INDIRECT, batch, (VkCommandBuffer)&commandBufferObject->id, (VkBuffer)&bufferObject->id, offset, drawCount, stride);
 }
 
@@ -1527,6 +1514,8 @@ void vt_call_vkCmdDrawIndexedIndirect(VkCommandBuffer commandBuffer, VkBuffer bu
     VkObject* bufferObject = VkObject_fromHandle(buffer);
 
     CommandBatch* batch = commandBufferObject->tag;
+    if (batch->skipCmdDraw) return;
+
     VT_CMD_ENQUEUE(vkCmdDrawIndexedIndirect, REQUEST_CODE_VK_CMD_DRAW_INDEXED_INDIRECT, batch, (VkCommandBuffer)&commandBufferObject->id, (VkBuffer)&bufferObject->id, offset, drawCount, stride);
 }
 
@@ -1673,6 +1662,8 @@ void vt_call_vkCmdBeginQuery(VkCommandBuffer commandBuffer, VkQueryPool queryPoo
     VkObject* queryPoolObject = VkObject_fromHandle(queryPool);
 
     CommandBatch* batch = commandBufferObject->tag;
+    if (batch->skipCmdDraw) return;
+
     VT_CMD_ENQUEUE(vkCmdBeginQuery, REQUEST_CODE_VK_CMD_BEGIN_QUERY, batch, (VkCommandBuffer)&commandBufferObject->id, (VkQueryPool)&queryPoolObject->id, query, flags);
 }
 
@@ -1681,6 +1672,8 @@ void vt_call_vkCmdEndQuery(VkCommandBuffer commandBuffer, VkQueryPool queryPool,
     VkObject* queryPoolObject = VkObject_fromHandle(queryPool);
 
     CommandBatch* batch = commandBufferObject->tag;
+    if (batch->skipCmdDraw) return;
+
     VT_CMD_ENQUEUE(vkCmdEndQuery, REQUEST_CODE_VK_CMD_END_QUERY, batch, (VkCommandBuffer)&commandBufferObject->id, (VkQueryPool)&queryPoolObject->id, query);
 }
 
@@ -1866,18 +1859,27 @@ VkResult vt_call_vkAcquireNextImageKHR(VkDevice device, VkSwapchainKHR swapchain
     VkObject* swapchainObject = VkObject_fromHandle(swapchain);
     VkObject* semaphoreObject = VkObject_fromHandle(semaphore);
     VkObject* fenceObject = VkObject_fromHandle(fence);
- 
-    VT_SERIALIZE_CMD(vkAcquireNextImageKHR, (VkDevice)&deviceObject->id, (VkSwapchainKHR)&swapchainObject->id, timeout, (VkSemaphore)&semaphoreObject->id, (VkFence)&fenceObject->id, NULL);
-    VT_SEND_CHECKED(REQUEST_CODE_VK_ACQUIRE_NEXT_IMAGE_KHR, VT_RETURN);
-    VT_RECV_CHECKED(VT_RETURN);
-
-    if (result >= 0 && result <= 10) {
-        *pImageIndex = result;
-        result = VK_SUCCESS;
+    
+    ringid_t ringId = RingBufferPool_acquire(globalRingPool);
+    if (ringId == RING_ID_INVALID) {
+        VT_CALL_UNLOCK();
+        return VK_ERROR_DEVICE_LOST;
     }
+    int bufferSize = vt_sizeof_vkAcquireNextImageKHR((VkDevice)&deviceObject->id, (VkSwapchainKHR)&swapchainObject->id, timeout, (VkSemaphore)&semaphoreObject->id, (VkFence)&fenceObject->id, NULL) + sizeof(ringid_t);
+    char* outputBuffer = mp_alloc(&globalMemoryPool, bufferSize);
+    *(ringid_t*)(outputBuffer + 0) = ringId;
+    vt_serialize_vkAcquireNextImageKHR((VkDevice)&deviceObject->id, (VkSwapchainKHR)&swapchainObject->id, timeout, (VkSemaphore)&semaphoreObject->id, (VkFence)&fenceObject->id, NULL, outputBuffer + sizeof(ringid_t));
 
+    VT_SEND_CHECKED(REQUEST_CODE_VK_ACQUIRE_NEXT_IMAGE_KHR, VT_RETURN);
     VT_CALL_UNLOCK();
-    return (VkResult)result;
+
+    char inputBuffer[8];
+    if (!RingBuffer_read(globalRingPool[ringId].ring, inputBuffer, sizeof(inputBuffer))) return VK_ERROR_DEVICE_LOST;
+    globalRingPool[ringId].acquired = false;
+
+    VkResult result = *(int*)(inputBuffer + 0);
+    *pImageIndex = *(int*)(inputBuffer + 4);
+    return result;
 }
 
 VkResult vt_call_vkQueuePresentKHR(VkQueue queue, const VkPresentInfoKHR* pPresentInfo) {
@@ -1886,14 +1888,17 @@ VkResult vt_call_vkQueuePresentKHR(VkQueue queue, const VkPresentInfoKHR* pPrese
     VT_SERIALIZE_CMD(VkPresentInfoKHR, pPresentInfo);
     VT_SEND_CHECKED(REQUEST_CODE_VK_QUEUE_PRESENT_KHR, VT_RETURN);
     
+    VkResult result = VK_SUCCESS;
+    if (RingBuffer_hasStatus(clientRing, SWAPCHAIN_STATUS_SUBOPTIMAL)) result = VK_SUBOPTIMAL_KHR;
+    
     if (pPresentInfo->pResults) {
         for (int i = 0; i < pPresentInfo->swapchainCount; i++) {
-            pPresentInfo->pResults[i] = VK_SUCCESS;
+            pPresentInfo->pResults[i] = result;
         }
     }
     
     VT_CALL_UNLOCK();
-    return VK_SUCCESS;
+    return result;
 }
 
 VkResult vt_call_vkCreateXlibSurfaceKHR(VkInstance instance, const VkXlibSurfaceCreateInfoKHR* pCreateInfo, const VkAllocationCallbacks* pAllocator, VkSurfaceKHR* pSurface) {
@@ -2177,18 +2182,26 @@ VkResult vt_call_vkGetDeviceGroupSurfacePresentModesKHR(VkDevice device, VkSurfa
 
 VkResult vt_call_vkAcquireNextImage2KHR(VkDevice device, const VkAcquireNextImageInfoKHR* pAcquireInfo, uint32_t* pImageIndex) {
     VT_CALL_LOCK();
- 
-    VT_SERIALIZE_CMD(VkAcquireNextImageInfoKHR, pAcquireInfo);
-    VT_SEND_CHECKED(REQUEST_CODE_VK_ACQUIRE_NEXT_IMAGE2_KHR, VT_RETURN);
-    VT_RECV_CHECKED(VT_RETURN);
-
-    if (result >= 0 && result <= 10) {
-        *pImageIndex = result;
-        result = VK_SUCCESS;
+    ringid_t ringId = RingBufferPool_acquire(globalRingPool);
+    if (ringId == RING_ID_INVALID) {
+        VT_CALL_UNLOCK();
+        return VK_ERROR_DEVICE_LOST;
     }
+    int bufferSize = vt_sizeof_VkAcquireNextImageInfoKHR(pAcquireInfo) + sizeof(ringid_t);
+    char* outputBuffer = mp_alloc(&globalMemoryPool, bufferSize);
+    *(ringid_t*)(outputBuffer + 0) = ringId;
+    vt_serialize_VkAcquireNextImageInfoKHR(pAcquireInfo, outputBuffer + sizeof(ringid_t));
 
+    VT_SEND_CHECKED(REQUEST_CODE_VK_ACQUIRE_NEXT_IMAGE2_KHR, VT_RETURN);
     VT_CALL_UNLOCK();
-    return (VkResult)result;
+
+    char inputBuffer[8];
+    if (!RingBuffer_read(globalRingPool[ringId].ring, inputBuffer, sizeof(inputBuffer))) return VK_ERROR_DEVICE_LOST;
+    globalRingPool[ringId].acquired = false;
+
+    VkResult result = *(int*)(inputBuffer + 0);
+    *pImageIndex = *(int*)(inputBuffer + 4);
+    return result;
 }
 
 void vt_call_vkCmdDispatchBase(VkCommandBuffer commandBuffer, uint32_t baseGroupX, uint32_t baseGroupY, uint32_t baseGroupZ, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) {
@@ -2501,22 +2514,8 @@ VkResult vt_call_vkGetSemaphoreCounterValue(VkDevice device, VkSemaphore semapho
 }
 
 VkResult vt_call_vkWaitSemaphores(VkDevice device, const VkSemaphoreWaitInfo* pWaitInfo, uint64_t timeout) {
-    VT_CALL_LOCK();
     VkObject* deviceObject = VkObject_fromHandle(device);
-
-    VT_SERIALIZE_CMD(vkWaitSemaphores, (VkDevice)&deviceObject->id, pWaitInfo, timeout);
-    VT_SEND_CHECKED(REQUEST_CODE_VK_WAIT_SEMAPHORES, VT_RETURN);
-    
-    int numFds, fd;
-    recv_fds(serverFd, &fd, &numFds, NULL, 0);
-    VT_CALL_UNLOCK();
-    
-    uint64_t value = 0;
-    int bytesRead = read(fd, &value, sizeof(uint64_t));
-    CLOSEFD(fd);
-    if (bytesRead != sizeof(uint64_t)) return VK_ERROR_DEVICE_LOST;
-    
-    return value == 1 ? VK_SUCCESS : (value == 2 ? VK_ERROR_DEVICE_LOST : VK_ERROR_UNKNOWN);
+    VT_WAIT_FOR_OBJECT(REQUEST_CODE_VK_WAIT_SEMAPHORES, vkWaitSemaphores, (VkDevice)&deviceObject->id, pWaitInfo, timeout);
 }
 
 VkResult vt_call_vkSignalSemaphore(VkDevice device, const VkSemaphoreSignalInfo* pSignalInfo) {
@@ -2537,6 +2536,8 @@ void vt_call_vkCmdDrawIndirectCount(VkCommandBuffer commandBuffer, VkBuffer buff
     VkObject* countBufferObject = VkObject_fromHandle(countBuffer);
 
     CommandBatch* batch = commandBufferObject->tag;
+    if (batch->skipCmdDraw) return;
+
     VT_CMD_ENQUEUE(vkCmdDrawIndirectCount, REQUEST_CODE_VK_CMD_DRAW_INDIRECT_COUNT, batch, (VkCommandBuffer)&commandBufferObject->id, (VkBuffer)&bufferObject->id, offset, (VkBuffer)&countBufferObject->id, countBufferOffset, maxDrawCount, stride);
 }
 
@@ -2546,6 +2547,8 @@ void vt_call_vkCmdDrawIndexedIndirectCount(VkCommandBuffer commandBuffer, VkBuff
     VkObject* countBufferObject = VkObject_fromHandle(countBuffer);
 
     CommandBatch* batch = commandBufferObject->tag;
+    if (batch->skipCmdDraw) return;
+
     VT_CMD_ENQUEUE(vkCmdDrawIndexedIndirectCount, REQUEST_CODE_VK_CMD_DRAW_INDEXED_INDIRECT_COUNT, batch, (VkCommandBuffer)&commandBufferObject->id, (VkBuffer)&bufferObject->id, offset, (VkBuffer)&countBufferObject->id, countBufferOffset, maxDrawCount, stride);
 }
 
@@ -2560,6 +2563,8 @@ void vt_call_vkCmdBeginTransformFeedbackEXT(VkCommandBuffer commandBuffer, uint3
     VkObject* commandBufferObject = VkObject_fromHandle(commandBuffer);
 
     CommandBatch* batch = commandBufferObject->tag;
+    if (batch->skipCmdDraw) return;
+
     VT_CMD_ENQUEUE(vkCmdBeginTransformFeedbackEXT, REQUEST_CODE_VK_CMD_BEGIN_TRANSFORM_FEEDBACK_EXT, batch, (VkCommandBuffer)&commandBufferObject->id, firstCounterBuffer, counterBufferCount, pCounterBuffers, pCounterBufferOffsets);
 }
 
@@ -2567,6 +2572,8 @@ void vt_call_vkCmdEndTransformFeedbackEXT(VkCommandBuffer commandBuffer, uint32_
     VkObject* commandBufferObject = VkObject_fromHandle(commandBuffer);
 
     CommandBatch* batch = commandBufferObject->tag;
+    if (batch->skipCmdDraw) return;
+
     VT_CMD_ENQUEUE(vkCmdEndTransformFeedbackEXT, REQUEST_CODE_VK_CMD_END_TRANSFORM_FEEDBACK_EXT, batch, (VkCommandBuffer)&commandBufferObject->id, firstCounterBuffer, counterBufferCount, pCounterBuffers, pCounterBufferOffsets);
 }
 
@@ -2575,6 +2582,8 @@ void vt_call_vkCmdBeginQueryIndexedEXT(VkCommandBuffer commandBuffer, VkQueryPoo
     VkObject* queryPoolObject = VkObject_fromHandle(queryPool);
 
     CommandBatch* batch = commandBufferObject->tag;
+    if (batch->skipCmdDraw) return;
+
     VT_CMD_ENQUEUE(vkCmdBeginQueryIndexedEXT, REQUEST_CODE_VK_CMD_BEGIN_QUERY_INDEXED_EXT, batch, (VkCommandBuffer)&commandBufferObject->id, (VkQueryPool)&queryPoolObject->id, query, flags, index);
 }
 
@@ -2583,6 +2592,8 @@ void vt_call_vkCmdEndQueryIndexedEXT(VkCommandBuffer commandBuffer, VkQueryPool 
     VkObject* queryPoolObject = VkObject_fromHandle(queryPool);
 
     CommandBatch* batch = commandBufferObject->tag;
+    if (batch->skipCmdDraw) return;
+
     VT_CMD_ENQUEUE(vkCmdEndQueryIndexedEXT, REQUEST_CODE_VK_CMD_END_QUERY_INDEXED_EXT, batch, (VkCommandBuffer)&commandBufferObject->id, (VkQueryPool)&queryPoolObject->id, query, index);
 }
 
@@ -2591,6 +2602,8 @@ void vt_call_vkCmdDrawIndirectByteCountEXT(VkCommandBuffer commandBuffer, uint32
     VkObject* counterBufferObject = VkObject_fromHandle(counterBuffer);
 
     CommandBatch* batch = commandBufferObject->tag;
+    if (batch->skipCmdDraw) return;
+
     VT_CMD_ENQUEUE(vkCmdDrawIndirectByteCountEXT, REQUEST_CODE_VK_CMD_DRAW_INDIRECT_BYTE_COUNT_EXT, batch, (VkCommandBuffer)&commandBufferObject->id, instanceCount, firstInstance, (VkBuffer)&counterBufferObject->id, counterBufferOffset, counterOffset, vertexStride);
 }
 
@@ -2914,6 +2927,7 @@ void vt_call_vkDestroyPrivateDataSlot(VkDevice device, VkPrivateDataSlot private
     ArrayList* dataList = privateDataSlotObject->tag;
     
     ArrayList_free(dataList, true);
+    MEMFREE(dataList);
     VkObject_free(privateDataSlotObject);
     VT_CALL_UNLOCK();
 }
@@ -3393,8 +3407,12 @@ static const struct VulkanFunc vkDispatchTable[] = {
     {"vkCmdEndQueryIndexedEXT", vt_call_vkCmdEndQueryIndexedEXT},
     {"vkCmdDrawIndirectByteCountEXT", vt_call_vkCmdDrawIndirectByteCountEXT},
     {"vkGetBufferOpaqueCaptureAddress", vt_call_vkGetBufferOpaqueCaptureAddress},
+    {"vkGetBufferOpaqueCaptureAddressKHR", vt_call_vkGetBufferOpaqueCaptureAddress},
     {"vkGetBufferDeviceAddress", vt_call_vkGetBufferDeviceAddress},
+    {"vkGetBufferDeviceAddressKHR", vt_call_vkGetBufferDeviceAddress},
+    {"vkGetBufferDeviceAddressEXT", vt_call_vkGetBufferDeviceAddress},
     {"vkGetDeviceMemoryOpaqueCaptureAddress", vt_call_vkGetDeviceMemoryOpaqueCaptureAddress},
+    {"vkGetDeviceMemoryOpaqueCaptureAddressKHR", vt_call_vkGetDeviceMemoryOpaqueCaptureAddress},
     {"vkCmdSetLineStippleKHR", vt_call_vkCmdSetLineStippleKHR},
     {"vkCmdSetLineStippleEXT", vt_call_vkCmdSetLineStippleKHR},
     {"vkGetPhysicalDeviceToolProperties", vt_call_vkGetPhysicalDeviceToolProperties},
@@ -3491,7 +3509,11 @@ PFN_vkVoidFunction vk_icdGetInstanceProcAddr(VkInstance instance, const char* pN
     return findVkDispatchFuncWithName(pName);
 }
 
+PFN_vkVoidFunction vk_icdGetPhysicalDeviceProcAddr(VkInstance instance, const char* pName) {
+    return NULL;
+}
+
 VkResult vk_icdNegotiateLoaderICDInterfaceVersion(uint32_t* pSupportedVersion) {
-    *pSupportedVersion = 3;
+    *pSupportedVersion = 5;
     return VK_SUCCESS;
 }

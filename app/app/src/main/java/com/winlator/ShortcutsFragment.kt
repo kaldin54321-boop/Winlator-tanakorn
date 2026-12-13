@@ -104,6 +104,7 @@ import com.winlator.core.UnitUtils
 import com.winlator.core.WineUtils
 import com.winlator.socialhub.gameconfig.GameConfigShareDialog
 import com.winlator.ui.theme.WinlatorTheme
+import com.winlator.win32.MSLink
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -115,7 +116,7 @@ import java.util.concurrent.Executors
 private enum class ViewStyle { LIST, GRID }
 
 private enum class ShortcutAction {
-    Settings, ShareConfig, Copy, Cut, Remove, AddToHome, ExportFrontend
+    Settings, FileLocation, ShareConfig, Copy, Cut, Remove, AddToHome, ExportFrontend
 }
 
 /**
@@ -269,6 +270,10 @@ class ShortcutsFragment : Fragment() {
                 clearClipboard()
                 ShortcutSettingsDialog(this, shortcut).show()
             }
+            ShortcutAction.FileLocation -> {
+                clearClipboard()
+                openShortcutLocation(shortcut)
+            }
             ShortcutAction.ShareConfig -> {
                 clearClipboard()
                 GameConfigShareDialog.show(this, shortcut)
@@ -291,6 +296,15 @@ class ShortcutsFragment : Fragment() {
                 exportShortcutToFrontend(shortcut)
             }
         }
+    }
+
+    private fun openShortcutLocation(shortcut: Shortcut) {
+        val linkInfo = MSLink.extractLinkInfo(shortcut.linkFile) ?: return
+        val targetPath = linkInfo.targetPath ?: return
+        val unixPath = WineUtils.dosToUnixPath(targetPath, shortcut.container)
+        if (unixPath.isEmpty()) return
+        val activity = activity as? MainActivity ?: return
+        activity.showFragment(ContainerFileManagerFragment(shortcut.containerId, FileUtils.getDirname(unixPath)))
     }
 
     private fun runFromShortcut(shortcut: Shortcut) {
@@ -1084,6 +1098,7 @@ private fun ShortcutActionMenu(onAction: (ShortcutAction) -> Unit) {
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             val entries = listOf(
                 Triple(ShortcutAction.Settings, R.string.settings, Icons.Filled.Edit),
+                Triple(ShortcutAction.FileLocation, R.string.file_location, Icons.Filled.FolderOpen),
                 Triple(ShortcutAction.ShareConfig, R.string.community_config_share, Icons.Filled.Share),
                 Triple(ShortcutAction.Copy, R.string.copy, Icons.Filled.ContentCopy),
                 Triple(ShortcutAction.Cut, R.string.cut, Icons.Filled.ContentCopy),

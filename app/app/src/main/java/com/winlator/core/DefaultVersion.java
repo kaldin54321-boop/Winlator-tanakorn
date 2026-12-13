@@ -9,7 +9,7 @@ import java.util.Locale;
 public abstract class DefaultVersion {
     public static final String BOX64 = "0.4.4";
     public static final String TURNIP = "26.3.0";
-    public static final String VORTEK = "2.1";
+    public static final String VORTEK = "3.0";
     public static final String ZINK = "22.2.5";
     // Mesa 24.0.9 guest built against the frozen classic vtest host:
     // needs the classic wire patch (workflow patch + patch-24-final/fix2/
@@ -21,7 +21,7 @@ public abstract class DefaultVersion {
     // Must always name a file present under
     // app/src/main/assets/graphics_driver/.
     public static final String VIRGL = "24.0.9";
-    public static final String GLADIO = "1.1";
+    public static final String GLADIO = "1.2";
     // Pinned to 25.0.0 (Mesa 25 + LLVM 15, contemporaneous pairing): the
     // in-house Mesa 26.0.0 + LLVM 22 build rendered clear-color/black only
     // (no geometry, zero errors) on both the GL and Vulkan slots, while its
