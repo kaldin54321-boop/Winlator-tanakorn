@@ -169,6 +169,21 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
         }
     }
 
+    /** Minimum interval between MAILBOX copies into the single window AHB:
+     *  one display period plus margin, so a notified frame stays stable
+     *  until the compositor's next vsync has sampled it. */
+    @Keep
+    private int getPresentIntervalMs() {
+        float refreshRate = 60f;
+        try {
+            android.view.Display display = xServer.activity.getWindowManager().getDefaultDisplay();
+            if (display != null && display.getRefreshRate() > 0) refreshRate = display.getRefreshRate();
+        }
+        catch (Exception ignored) {}
+        int periodMs = (int)Math.ceil(1000f / refreshRate);
+        return Math.max(6, periodMs + 6);
+    }
+
     @Keep
     private boolean resizeWindow(int windowId, int width, int height) {
         if (width <= 0 || height <= 0 || width > 32767 || height > 32767) return false;

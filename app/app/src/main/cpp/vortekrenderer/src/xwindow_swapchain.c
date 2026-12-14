@@ -405,10 +405,10 @@ XWindowSwapchain* XWindowSwapchain_create(VkDevice device, VulkanWrapper* wrappe
                 swapchain->windowSize[0], swapchain->windowSize[1],
                 swapchainInfo->imageExtent.width, swapchainInfo->imageExtent.height);
     }
-    println("vortek: swapchain window=%d format=%d extent=%ux%u window=%dx%d images=%d usage=0x%x",
+    println("vortek: swapchain window=%d format=%d extent=%ux%u window=%dx%d images=%d usage=0x%x presentMode=%d",
             windowId, swapchainInfo->imageFormat, swapchainInfo->imageExtent.width, swapchainInfo->imageExtent.height,
             swapchain->windowSize[0], swapchain->windowSize[1],
-            swapchain->imageCount, swapchainInfo->imageUsage);
+            swapchain->imageCount, swapchainInfo->imageUsage, (int)swapchainInfo->presentMode);
 
     if (createWindowImage(swapchain, swapchainInfo->imageFormat, swapchainInfo->imageUsage, cpuCopyFallback) != VK_SUCCESS) goto error;
     if (createCopyCommandBuffers(swapchain, graphicsQueueIndex) != VK_SUCCESS) goto error;
@@ -425,6 +425,26 @@ XWindowSwapchain* XWindowSwapchain_create(VkDevice device, VulkanWrapper* wrappe
     }
 
     swapchain->wrapper->vkGetDeviceQueue(device, graphicsQueueIndex, 0, &swapchain->queue);
+
+    {
+        VkCommandBufferAllocateInfo presentCbInfo = {0};
+        presentCbInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+        presentCbInfo.commandPool = swapchain->commandPool;
+        presentCbInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        presentCbInfo.commandBufferCount = 1;
+        if (swapchain->wrapper->vkAllocateCommandBuffers(swapchain->device, &presentCbInfo, &swapchain->presentCommandBuffer) != VK_SUCCESS) goto error;
+
+        VkFenceCreateInfo presentFenceInfo = {0};
+        presentFenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        presentFenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+        if (swapchain->wrapper->vkCreateFence(swapchain->device, &presentFenceInfo, NULL, &swapchain->presentFence) != VK_SUCCESS) goto error;
+    }
+
+    if (jmethods->getPresentIntervalMs) {
+        jint intervalMs = (*jmethods->env)->CallIntMethod(jmethods->env, jmethods->obj, jmethods->getPresentIntervalMs);
+        if ((*jmethods->env)->ExceptionCheck(jmethods->env)) (*jmethods->env)->ExceptionClear(jmethods->env);
+        if (intervalMs > 0) swapchain->presentIntervalNs = (uint64_t)intervalMs * 1000000ull;
+    }
     return swapchain;
 
 error:
@@ -447,6 +467,16 @@ void XWindowSwapchain_destroy(VkDevice device, XWindowSwapchain* swapchain) {
     if (swapchain->windowMemory) {
         swapchain->wrapper->vkFreeMemory(device, swapchain->windowMemory, NULL);
         swapchain->windowMemory = VK_NULL_HANDLE;
+    }
+
+    if (swapchain->presentFence) {
+        swapchain->wrapper->vkDestroyFence(device, swapchain->presentFence, NULL);
+        swapchain->presentFence = VK_NULL_HANDLE;
+    }
+
+    if (swapchain->presentCommandBuffer) {
+        swapchain->wrapper->vkFreeCommandBuffers(device, swapchain->commandPool, 1, &swapchain->presentCommandBuffer);
+        swapchain->presentCommandBuffer = VK_NULL_HANDLE;
     }
 
     if (swapchain->commandBuffers) {
@@ -602,6 +632,31 @@ static void copyCpuImageToWindow(XWindowSwapchain* swapchain) {
     AHardwareBuffer_unlock(swapchain->hardwareBuffer, NULL);
 }
 
+static void consumePresentWaitSemaphores(XWindowSwapchain* swapchain, VkSemaphore* waitSemaphores, uint32_t waitSemaphoreCount) {
+    if (!waitSemaphoreCount || !swapchain->presentCommandBuffer || !swapchain->presentFence) return;
+
+    swapchain->wrapper->vkWaitForFences(swapchain->device, 1, &swapchain->presentFence, VK_TRUE, 100000000);
+    swapchain->wrapper->vkResetFences(swapchain->device, 1, &swapchain->presentFence);
+
+    VkCommandBufferBeginInfo beginInfo = {0};
+    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    swapchain->wrapper->vkBeginCommandBuffer(swapchain->presentCommandBuffer, &beginInfo);
+    swapchain->wrapper->vkEndCommandBuffer(swapchain->presentCommandBuffer);
+
+    VkPipelineStageFlags waitDstStageMask[waitSemaphoreCount];
+    for (uint32_t i = 0; i < waitSemaphoreCount; i++) waitDstStageMask[i] = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+
+    VkSubmitInfo submitInfo = {0};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submitInfo.commandBufferCount = 1;
+    submitInfo.pCommandBuffers = &swapchain->presentCommandBuffer;
+    submitInfo.waitSemaphoreCount = waitSemaphoreCount;
+    submitInfo.pWaitSemaphores = waitSemaphores;
+    submitInfo.pWaitDstStageMask = waitDstStageMask;
+    swapchain->wrapper->vkQueueSubmit(swapchain->queue, 1, &submitInfo, swapchain->presentFence);
+}
+
 void XWindowSwapchain_presentImage(XWindowSwapchain* swapchain, VkContext* context, uint32_t imageIndex, VkSemaphore* waitSemaphores, uint32_t waitSemaphoreCount) {
     if (swapchain->presentMode == VK_PRESENT_MODE_IMMEDIATE_KHR) {
         if (swapchain->cpuCopy) copyCpuImageToWindow(swapchain);
@@ -613,6 +668,29 @@ void XWindowSwapchain_presentImage(XWindowSwapchain* swapchain, VkContext* conte
 
     XWindowSwapchain_Image* swapchainImage = &swapchain->images[imageIndex];
     VkCommandBuffer commandBuffer = swapchain->commandBuffers[imageIndex];
+
+    // MAILBOX semantics allow dropping presented frames. At guest present
+    // rates far above the panel rate (TestD3D runs uncapped), copying every
+    // frame into the single window AHB means the GL compositor routinely
+    // samples the AHB while the next copy is writing it: the sampled
+    // EGLImage has no sync against this queue, so those frames show
+    // black/torn bands. Drop presents that arrive inside one display
+    // interval of the last copy so the notified frame stays stable until
+    // the compositor has had a vsync to consume it.
+    if (swapchain->presentMode == VK_PRESENT_MODE_MAILBOX_KHR) {
+        uint64_t now = nanoTime();
+        uint64_t interval = swapchain->presentIntervalNs ? swapchain->presentIntervalNs : 18000000ull;
+        if (swapchain->lastPresentTime && now - swapchain->lastPresentTime < interval) {
+            // Dropping the frame must still consume the present wait
+            // semaphores: leaving them signalled corrupts the guest
+            // semaphore pool, and the next copy would then read the
+            // offscreen image while the guest is still rendering into it.
+            consumePresentWaitSemaphores(swapchain, waitSemaphores, waitSemaphoreCount);
+            swapchainImage->acquired = false;
+            return;
+        }
+        swapchain->lastPresentTime = now;
+    }
 
     // The previous copy into this image may still be executing on the GPU
     // (MAILBOX re-acquires the same image immediately, and its command buffer
@@ -661,6 +739,15 @@ void XWindowSwapchain_presentImage(XWindowSwapchain* swapchain, VkContext* conte
         // copy to land, then mirror it into the window AHB for updateWindowContent.
         swapchain->wrapper->vkWaitForFences(swapchain->device, 1, &swapchainImage->fence, VK_TRUE, 100000000);
         copyCpuImageToWindow(swapchain);
+    }
+    else {
+        // The GL compositor (and SurfaceFlinger in Native Rendering mode)
+        // samples the window AHB through an EGLImage with no implicit sync
+        // against this Vulkan queue: updateWindowContent must not fire
+        // until the copy has actually landed, or the sampler reads tiles
+        // the copy has not flushed yet (intermittent black/torn bands,
+        // worst on PanVK where the copy writes AFBC tiles progressively).
+        swapchain->wrapper->vkWaitForFences(swapchain->device, 1, &swapchainImage->fence, VK_TRUE, 100000000);
     }
 
     (*swapchain->jmethods->env)->CallVoidMethod(swapchain->jmethods->env, swapchain->jmethods->obj,

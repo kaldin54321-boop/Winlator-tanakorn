@@ -127,6 +127,7 @@ static void loadJMethods(JMethods* jmethods) {
     jmethods->getWindowHardwareBuffer = (*env)->GetMethodID(env, cls, "getWindowHardwareBuffer", "(IZ)J");
     jmethods->updateWindowContent = (*env)->GetMethodID(env, cls, "updateWindowContent", "(I)V");
     jmethods->resizeWindow = (*env)->GetMethodID(env, cls, "resizeWindow", "(III)Z");
+    jmethods->getPresentIntervalMs = (*env)->GetMethodID(env, cls, "getPresentIntervalMs", "()I");
 }
 
 static ExtraDataRequest* waitForExtraDataRequest(VkContext* context, uint16_t requestId) {

@@ -35,7 +35,11 @@ typedef struct XWindowSwapchain {
     VkDeviceMemory windowMemory;
     VkCommandPool commandPool;
     VkCommandBuffer* commandBuffers;
+    VkCommandBuffer presentCommandBuffer;
+    VkFence presentFence;
     uint64_t lastIdleTime;
+    uint64_t lastPresentTime;
+    uint64_t presentIntervalNs;
 } XWindowSwapchain;
 
 extern void getWindowSize(JMethods* jmethods, int windowId, short* outSize);
