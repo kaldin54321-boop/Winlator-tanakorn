@@ -1976,7 +1976,14 @@ void vt_call_vkGetPhysicalDeviceQueueFamilyProperties2(VkPhysicalDevice physical
 void vt_call_vkGetPhysicalDeviceMemoryProperties2(VkPhysicalDevice physicalDevice, VkPhysicalDeviceMemoryProperties2* pMemoryProperties) {
     VT_CALL_LOCK();
     VkObject* physicalDeviceObject = VkObject_fromHandle(physicalDevice);
-    
+
+    // memoryProperties is output-only; the caller's storage is uninitialized
+    // and must never be serialized into the request. Its counts otherwise size
+    // both the request and the host-side deserializer read cursor, so stack
+    // garbage here made DXVK send ~128 MiB and crashed the renderer.
+    if (pMemoryProperties)
+        memset(&pMemoryProperties->memoryProperties, 0, sizeof(VkPhysicalDeviceMemoryProperties));
+
     VT_SERIALIZE_CMD(vkGetPhysicalDeviceMemoryProperties2, (VkPhysicalDevice)&physicalDeviceObject->id, pMemoryProperties);
     VT_SEND_CHECKED(REQUEST_CODE_VK_GET_PHYSICAL_DEVICE_MEMORY_PROPERTIES2);
     VT_RECV_CHECKED();

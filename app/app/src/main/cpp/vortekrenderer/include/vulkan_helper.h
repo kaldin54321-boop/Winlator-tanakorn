@@ -26,7 +26,7 @@ static const char* globalImplementedDeviceExtensions[] = {"VK_KHR_swapchain", "V
 
 
 extern void initVulkanInstance(VkContext* context, VkInstance instance, const VkApplicationInfo* applicationInfo);
-extern void initVulkanDevice(VkContext* context, VkPhysicalDevice physicalDevice, VkDevice device);
+extern bool initVulkanDevice(VkContext* context, VkPhysicalDevice physicalDevice, VkDevice device);
 extern uint32_t getMemoryTypeIndex(uint32_t typeBits, VkFlags properties);
 extern uint32_t getMemoryPropertyFlags(uint32_t memoryTypeIndex);
 extern bool isHostVisibleMemory(uint32_t memoryTypeIndex);

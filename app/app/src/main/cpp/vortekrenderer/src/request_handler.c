@@ -178,7 +178,16 @@ void vt_handle_vkCreateDevice(VkContext* context) {
             println("vortek:   requested device extension: %s", createInfo.ppEnabledExtensionNames[i]);
         }
     }
-    else initVulkanDevice(context, physicalDevice, device);
+    else if (!initVulkanDevice(context, physicalDevice, device)) {
+        // The driver created a device but did not expose its dispatch table.
+        // Tear it down through the instance resolver (vkGetDeviceProcAddr is
+        // exactly what is missing) and report failure to the guest rather than
+        // crash on the first NULL device entrypoint and kill the XServer.
+        PFN_vkDestroyDevice destroyDevice = (PFN_vkDestroyDevice)
+            findVulkanInstanceFunc(context->wrapper, context->wrapper->instance, "vkDestroyDevice");
+        if (destroyDevice) destroyDevice(device, NULL);
+        result = VK_ERROR_INITIALIZATION_FAILED;
+    }
 
     VT_SERIALIZE_CMD(VkDevice, device);
     vt_send(context->clientRing, result, outputBuffer, bufferSize);
@@ -2211,11 +2220,63 @@ void vt_handle_vkGetPhysicalDeviceQueueFamilyProperties2(VkContext* context) {
     MEMFREE(queueFamilyProperties);
 }
 
+// vkGetPhysicalDeviceMemoryProperties2's memoryProperties member is output-only:
+// the guest passes uninitialized storage, yet the client serializes the whole
+// struct verbatim. DXVK leaves those bytes as stack garbage, so the counts can
+// be arbitrary -- one launch sent memoryTypeCount=0xFFFFFF and the shared
+// deserializer advanced ~128 MiB past the request, SIGSEGV'ing the XServer.
+// The counts are never inputs, so zero them (bounds-checking the walk to the
+// actual request size) before any deserializer sees them.
+static bool sanitizeVkGetPhysicalDeviceMemoryProperties2Request(VkContext* context) {
+    char* buffer = context->inputBuffer;
+    const int size = context->inputBufferSize;
+    if (!buffer || size < 13) return false;
+
+    int offset = 0;
+    if (buffer[offset++] != 0) offset += sizeof(uint64_t); // serialized VkHandle
+    if (offset + 4 > size) return false;
+    int innerSize = *(int*)(buffer + offset);
+    offset += 4;
+    if (innerSize <= 0 || offset + 12 > size) return false;
+
+    offset += 4; // sType
+    if (offset + 4 > size) return false;
+    int pNextType = *(int*)(buffer + offset);
+    offset += 4;
+    while (pNextType != -1) {
+        if (offset + 4 > size) return false;
+        int itemSize = *(int*)(buffer + offset);
+        offset += 4;
+        if (pNextType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT) {
+            if (itemSize < 0 || itemSize > size - offset) return false;
+            offset += itemSize;
+        }
+        if (offset + 4 > size) return false;
+        pNextType = *(int*)(buffer + offset);
+        offset += 4;
+    }
+
+    if (offset + 8 > size) return false;
+    uint32_t memoryTypeCount = *(uint32_t*)(buffer + offset);
+    uint32_t memoryHeapCount = *(uint32_t*)(buffer + offset + 4);
+    if (memoryTypeCount > VK_MAX_MEMORY_TYPES || memoryHeapCount > VK_MAX_MEMORY_HEAPS ||
+        (int64_t)8 + (int64_t)memoryTypeCount * 8 + (int64_t)memoryHeapCount * 12 > size - offset) {
+        println("vortek: sanitizing vkGetPhysicalDeviceMemoryProperties2 request (typeCount=%u heapCount=%u)",
+                memoryTypeCount, memoryHeapCount);
+    }
+    *(uint32_t*)(buffer + offset) = 0;
+    *(uint32_t*)(buffer + offset + 4) = 0;
+    return true;
+}
+
 void vt_handle_vkGetPhysicalDeviceMemoryProperties2(VkContext* context) {
     uint64_t physicalDeviceId;
     VkPhysicalDeviceMemoryProperties2 memoryProperties = {0};
+    memoryProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
 
-    vt_unserialize_vkGetPhysicalDeviceMemoryProperties2((VkPhysicalDevice)&physicalDeviceId, &memoryProperties, context->inputBuffer, &context->memoryPool);
+    bool sanitized = sanitizeVkGetPhysicalDeviceMemoryProperties2Request(context);
+    vt_unserialize_vkGetPhysicalDeviceMemoryProperties2((VkPhysicalDevice)&physicalDeviceId, sanitized ? &memoryProperties : NULL, context->inputBuffer, &context->memoryPool);
+    memoryProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
     VkPhysicalDevice physicalDevice = VkObject_fromId(physicalDeviceId);
 
     context->wrapper->vkGetPhysicalDeviceMemoryProperties2(physicalDevice, &memoryProperties);

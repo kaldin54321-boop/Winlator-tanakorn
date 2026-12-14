@@ -183,7 +183,12 @@ void initVulkanInstance(VkContext* context, VkInstance instance, const VkApplica
 #endif
 }
 
-void initVulkanDevice(VkContext* context, VkPhysicalDevice physicalDevice, VkDevice device) {
+bool initVulkanDevice(VkContext* context, VkPhysicalDevice physicalDevice, VkDevice device) {
+    if (!context->wrapper->vkGetDeviceProcAddr) {
+        println("vortek: vkGetDeviceProcAddr unavailable; refusing to use device");
+        return false;
+    }
+
     loadVulkanDeviceFuncs(context->wrapper, device);
 
     uint32_t queueFamilyCount = 0;
@@ -209,6 +214,7 @@ void initVulkanDevice(VkContext* context, VkPhysicalDevice physicalDevice, VkDev
     if (!context->fristonerrWrapper && !context->textureDecoder) context->textureDecoder = TextureDecoder_create(context, physicalDevice, device, &supportedFeatures);
     if (!context->shaderInspector) context->shaderInspector = ShaderInspector_create(context, physicalDevice, &supportedFeatures);
     if (context->textureDecoder) context->textureDecoder->threadPool = context->threadPool;
+    return true;
 }
 
 // Returns MEMORY_TYPE_INDEX_INVALID when nothing matches. Silently returning 0 used
