@@ -40,6 +40,30 @@ public class PanvkRendererComponent extends VortekRendererComponent {
 
             Options options = new Options();
             if (config != null && !config.isEmpty()) {
+                // Base Vortek options (fps cap, present mode, memory type,
+                // cache/memory limits, extension mask) are shared with the
+                // PanVK renderer and must be parsed here too: this parser
+                // builds its own Options instead of delegating to the base
+                // one, and silently dropping them made the Vortek/PanVK
+                // dialog settings ineffective in PanVK mode.
+                String exposedDeviceExtensions = config.get("exposedDeviceExtensions", "all");
+                if (!exposedDeviceExtensions.isEmpty() && !exposedDeviceExtensions.equals("all")) {
+                    options.exposedDeviceExtensions = exposedDeviceExtensions.split("[:|]");
+                }
+                String vkMaxVersion = config.get("vkMaxVersion", VortekConfigDialog.DEFAULT_VK_MAX_VERSION);
+                if (!vkMaxVersion.equals(VortekConfigDialog.DEFAULT_VK_MAX_VERSION)) {
+                    String[] parts = vkMaxVersion.split("\\.");
+                    options.vkMaxVersion = com.winlator.core.GPUHelper.vkMakeVersion(
+                        Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), 128);
+                }
+                options.maxDeviceMemory = (short)config.getInt("maxDeviceMemory");
+                options.imageCacheSize = (short)config.getInt("imageCacheSize", VortekRendererComponent.IMAGE_CACHE_SIZE);
+                options.resourceMemoryType = (byte)config.getInt("resourceMemoryType");
+                options.presentMode = (byte)config.getInt("presentMode", VortekConfigDialog.DEFAULT_PRESENT_MODE.ordinal());
+                options.maxFramerate = (short)config.getInt("framerate");
+                options.asyncPipelineCreation = config.getBoolean("asyncPipelineCreation");
+                options.lowTexMem = config.getBoolean("lowTexMem");
+
                 options.heapMb = config.get("heapMb");
                 options.tilerHeapMb = config.get("tilerHeapMb");
                 options.polyHeapMb = config.get("polyHeapMb");

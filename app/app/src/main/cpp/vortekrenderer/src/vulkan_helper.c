@@ -139,6 +139,13 @@ void initVulkanInstance(VkContext* context, VkInstance instance, const VkApplica
     properties2.pNext = &driverProperties;
     context->wrapper->vkGetPhysicalDeviceProperties2(physicalDevices[0], &properties2);
     context->driverID = driverProperties.driverID;
+    // FristOneRR PanVK (3.x and 4.x) maps exported host-visible memory
+    // cached; cross-core CPU writes are invisible to the GPU, which shows
+    // up as intermittent garbled text/geometry buffers in DXVK. Upstream
+    // Mesa PanVK's export is coherent and needs no workaround.
+    context->forceCoherentHostMemory =
+        strstr(driverProperties.driverInfo, "FristOne") != NULL ||
+        strstr(driverProperties.driverName, "FristOne") != NULL;
 
     // Definitive runtime signal for custom-driver diagnosis (logcat tag
     // System.out): 9=ARM proprietary (system Mali), 20=MESA_PANVK (e.g.
