@@ -87,7 +87,8 @@ public abstract class PanvkDriver {
         "PANVK_POLY_HEAP_MB",
         "PANVK_STENCIL_LATE",
         "PANVK_TRACE",
-        "PANVK_ATOM_STRIDE"
+        "PANVK_ATOM_STRIDE",
+        "FRR_T269_COPYGFX"
     };
 
     /**
@@ -502,6 +503,13 @@ public abstract class PanvkDriver {
         // Exynos 2100/1380 (Mali-G78/G68) need a 56-byte atom stride; the
         // FristOneRR README lists this for the Galaxy S21 and A54.
         if (atomStride) setEnv("PANVK_ATOM_STRIDE", "56");
+        // FristOneRR 4.x schedules vkCmdCopyImage (used by Vortek's
+        // swapchain offscreen -> window AHB copy) as a compute-only job.
+        // On Mali-G57/JM that intermittently races with the tiled render
+        // job, leaving black/garbled tile bands in TestD3D and other apps.
+        // COPYGFX=1 runs the copy as a graphics-pipeline job on the tiler
+        // chain, which is synchronized correctly. Ignored by other drivers.
+        setEnv("FRR_T269_COPYGFX", "1");
     }
 
     public static void clearHostEnvironment() {
