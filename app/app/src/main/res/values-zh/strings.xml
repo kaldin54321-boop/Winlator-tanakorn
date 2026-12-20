@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Winlator@Frost</string>
+    <string name="use_xr">"使用 OpenXR 集成"</string>
+    <string name="primary_controller">"主控制器"</string>
+    <string name="left_controller">"左控制器"</string>
+    <string name="right_controller">"右控制器"</string>
+    <string name="controller_mapping">"控制器按键映射"</string>
+    <string name="christmas_greeting_message">"圣诞快乐，2027年新年快乐🎄！祝您假期愉快，在我们这里度过轻松惬意的时光，并将这款模拟器中所有游戏的沉浸式 FPS 提升作为您的圣诞礼物。"</string>
     <string name="run">运行</string>
     <string name="edit">编辑</string>
     <string name="remove">删除</string>
@@ -36,6 +42,7 @@
     <string name="binding_down">向下绑定</string>
     <string name="binding_left">向左绑定</string>
     <string name="overlay_opacity">覆盖透明度</string>
+    <string name="control_style">控制样式</string>
     <string name="opacity">不透明度</string>
     <string name="profile">配置文件</string>
     <string name="select_profile">选择配置文件</string>
@@ -459,13 +466,13 @@
     <string name="wizard_welcome_title">欢迎使用 Winlator@Frost</string>
     <string name="wizard_welcome_message">欢迎使用 Winlator@Frost！最著名和最先进的 Winlator 官方 Mod，拥有令您期待的诸多令人兴奋的功能！让我们通过快速设置开始吧</string>
     <string name="wizard_permissions_title">权限设置</string>
-    <string name="wizard_permissions_message">Winlator@Frost 需要文件访问权限以安装系统文件 (rootfs)。</string>
+    <string name="wizard_permissions_message">Winlator@Frost 需要文件访问权限来安装系统文件（rootfs）。主要的文件访问权限和通知权限是必需的。通知在游戏会话运行期间也会被 XServer 显示活动使用，因此必须允许才能继续。所有文件访问权限是可选的，仅用于更方便地管理文件。</string>
     <string name="wizard_files_access">文件访问权限（必需）</string>
     <string name="wizard_files_access_description">允许应用安装系统文件 (rootfs)。</string>
     <string name="wizard_all_files_access">所有文件访问权限（可选）</string>
     <string name="wizard_all_files_access_description">允许应用管理设备上任意位置的文件。</string>
-    <string name="wizard_notifications_access">通知（推荐）</string>
-    <string name="wizard_notifications_access_description">允许接收 Social Hub 中新闻、视频和论坛新帖的通知。</string>
+    <string name="wizard_notifications_access">通知（必需）</string>
+    <string name="wizard_notifications_access_description">允许 Social Hub 的新闻、视频和论坛帖子通知，以及游戏会话运行期间 XServer 显示活动的通知。继续设置是必需的。如果点击允许时没有出现权限弹窗，您将被带到系统通知设置。</string>
     <string name="wizard_grant">授予</string>
     <string name="wizard_granted">已授予</string>
     <string name="wizard_not_granted">未授予</string>
@@ -552,7 +559,7 @@
     <string name="about_paypal">PayPal</string>
     <string name="about_kofi">Ko-Fi</string>
     <string name="about_buymeacoffee">Buy me a coffee</string>
-    <string name="about_credits_special_thanks">特别感谢我的数字人工智能 &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; 和 &lt;a href="https://gemini.google.com"&gt;Gemini 3.8 Flash&lt;/a&gt;，帮助我在这个 winlator 模组中实现了许多有用的功能</string>
+    <string name="about_credits_special_thanks">特别感谢我的数字人工智能 &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; 和 &lt;a href="https://gemini.google.com"&gt;Gemini 4 Neon&lt;/a&gt;，帮助我在这个 winlator 模组中实现了许多有用的功能</string>
     <string name="about_credits_glibc">GLIBC 补丁开发者</string>
     <string name="about_credits_dgvoodoo">dgVoodoo</string>
     <string name="about_credits_vegas">Vegas 开发者</string>
@@ -1107,7 +1114,7 @@
         <item quantity="one">%1$d 条回复</item>
         <item quantity="other">%1$d 条回复</item>
     </plurals>
-    <string name="panvk_driver_hint">内置的 Mesa PanVK 26.3（上游 Mesa + kbase）用于 FristOneRR 软件包未覆盖的 Mali GPU，包括较新的 CSF 型号。FristOneRR 列出的 Mali GPU（如 Mali-G57）请使用内置的 FristOneRR 3.7 软件包。使用 Termux 构建的软件包（如 2.0-rc1）需要 libz.so.1/libzstd.so.1，无法在此应用中加载。</string>
+    <string name="panvk_driver_hint">内置的 Mesa PanVK 26.3（上游 Mesa + kbase）用于 FristOneRR 软件包未覆盖的 Mali GPU，包括较新的 CSF 型号。FristOneRR 列出的 Mali GPU（如 Mali-G57）请使用内置的 FristOneRR 4.0.1 软件包。使用 Termux 构建的软件包（如 2.0-rc1）需要 libz.so.1/libzstd.so.1，无法在此应用中加载。</string>
     <string name="panvk_driver_unloadable">PanVK 驱动程序 %1$s 无法在此版本中加载（缺少：%2$s）。请选择其他 PanVK 驱动程序。将在没有 PanVK 的情况下启动。</string>
     <string name="panvk_driver_auto_switched">PanVK 驱动程序 %1$s 无法加载（缺少：%2$s）。将改用 %3$s。</string>
     <string name="panvk_driver_library_missing">PanVK 驱动程序 %1$s 没有 Vulkan 库；请重新安装完整的驱动程序包。</string>
@@ -1171,6 +1178,9 @@
     <string name="box64_wine11_auto_upgrade">Wine %1$s 需要 Box64 %2$s 以获得正确的内存对齐；本次会话将自动使用它替代 %3$s。</string>
     <string name="wine11_virgl_fallback">Wine 11 在此构建中需要 VirGL OpenGL 渲染器（Gladio 未实现 glXCreatePbuffer）。本次会话将使用 VirGL；如需保留，请在容器设置中选择 VirGL 作为 OpenGL 驱动。</string>
     <string name="box64_wine11_fallback">Box64 %1$s 在此构建启动时会导致 Wine %2$s 崩溃 — 正在运行 Box64 %3$s 以确保游戏正常启动。</string>
+    <string name="dxvk_system_unsupported_fallback">DXVK %1$s 在这块 GPU 的系统 Vulkan 驱动上不受支持。已回退到 DXVK %2$s。</string>
+    <string name="enabled_async">启用 Async</string>
+    <string name="enabled_async_cache">启用 Async 缓存</string>
     <string name="fetch">获取</string>
     <string name="searching_game_info_online">正在在线搜索游戏信息…</string>
     <string name="game_info_not_found_online">未在在线找到游戏信息</string>
@@ -1356,4 +1366,15 @@
     <string name="file_location">文件位置</string>
     <string name="native_resolution">原生</string>
     <string name="async_pipeline_creation">异步管道创建</string>
+    <string name="homepage_quick_actions">快速操作</string>
+    <string name="continue_playing">继续游戏</string>
+    <string name="recently_played">最近游玩</string>
+    <string name="last_played">上次游玩：%1$s</string>
+    <string name="total_playtime">游戏时长：%1$s</string>
+    <string name="wizard_stores_title">游戏商店设置</string>
+    <string name="wizard_stores_message">现在登录您的游戏商店账户，设置完成后即可直接从每个商店的游戏库下载游戏。这与游戏商店菜单相同，之后也可以修改；您也可以跳过此步骤。</string>
+    <string name="wizard_need_notifications_permission">请授予通知权限！</string>
+    <string name="last_used_containers">最近使用的容器</string>
+    <string name="last_used">上次使用：%1$s</string>
+    <string name="shortcuts_count">%1$d 个快捷方式</string>
 </resources>

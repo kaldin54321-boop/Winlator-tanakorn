@@ -19,11 +19,12 @@ import com.winlator.core.AppUtils;
 import com.winlator.core.LocaleHelper;
 import com.winlator.inputcontrols.IconPack;
 import com.winlator.inputcontrols.IconPackManager;
+import com.winlator.widget.ChristmasDecorationView;
 
 import java.io.File;
 import java.util.ArrayList;
 
-public class IconPacksActivity extends AppCompatActivity {
+public class IconPacksActivity extends ControllerAppCompatActivity {
     private static final int IMPORT_PACK_REQUEST_CODE = 1001;
     private LinearLayout packsContainer;
     private TextView emptyView;
@@ -33,6 +34,7 @@ public class IconPacksActivity extends AppCompatActivity {
         AppUtils.setActivityTheme(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.icon_packs_activity);
+        ChristmasDecorationView.attachToActivity(this);
 
         packsContainer = findViewById(R.id.LLPacks);
         emptyView = findViewById(R.id.TVEmpty);

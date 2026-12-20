@@ -228,8 +228,14 @@ Java_com_winlator_xserver_Drawable_fromBitmap(JNIEnv *env, jclass obj, jobject b
     AndroidBitmap_getInfo(env, bitmap, &info);
     AndroidBitmap_lockPixels(env, bitmap, (void**)&pixels);
 
-    for (int i = 0, size = info.width * info.height * 4; i < size; i++) {
-        memcpy(dataAddr + i, pixels + i, 4);
+    // Android bitmaps are RGBA byte order while drawables (and the GL_BGRA
+    // texture upload) use BGRA byte order. Copying the bytes verbatim made
+    // host-rendered bitmaps (taskbar, Start menu) swap red and blue.
+    for (int i = 0, size = info.width * info.height * 4; i < size; i += 4) {
+        dataAddr[i + 0] = pixels[i + 2];
+        dataAddr[i + 1] = pixels[i + 1];
+        dataAddr[i + 2] = pixels[i + 0];
+        dataAddr[i + 3] = pixels[i + 3];
     }
 
     AndroidBitmap_unlockPixels(env, bitmap);

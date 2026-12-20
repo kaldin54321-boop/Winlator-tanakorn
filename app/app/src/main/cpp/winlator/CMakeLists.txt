@@ -91,6 +91,12 @@ add_library(winlator SHARED
             ../dis/dis.cpp
             ../dis/dis_jni.cpp
             ../qcom/qcom.cpp
+            ../xr/engine.c
+            ../xr/framebuffer.c
+            ../xr/input.c
+            ../xr/main.c
+            ../xr/math.c
+            ../xr/renderer.c
             framegen_service.cpp
             framegen_jni.cpp)
 
@@ -106,6 +112,7 @@ target_link_libraries(winlator
                       log
                       android
                       jnigraphics
+                      openxr_loader
                       EGL
                       GLESv2
                       GLESv3

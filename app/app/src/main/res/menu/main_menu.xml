@@ -2,6 +2,7 @@
 <menu
   xmlns:android="http://schemas.android.com/apk/res/android">
     <group android:checkableBehavior="single">
+        <item android:icon="@drawable/icon_home" android:id="@+id/menu_item_homepage" android:title="@string/home" />
         <item android:icon="@drawable/icon_shortcut" android:id="@+id/menu_item_shortcuts" android:title="@string/shortcuts" />
         <item android:icon="@drawable/icon_menu_stores" android:id="@+id/menu_item_stores" android:title="@string/game_stores" />
         <item android:icon="@drawable/icon_container" android:id="@+id/menu_item_containers" android:title="@string/containers" />

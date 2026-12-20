@@ -10,6 +10,7 @@ import com.winlator.core.WineInfo;
 import com.winlator.core.WineThemeManager;
 import com.winlator.widget.FrameRating;
 import com.winlator.xenvironment.RootFS;
+import com.winlator.xserver.XKeycode;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -18,6 +19,12 @@ import java.io.File;
 import java.util.Iterator;
 
 public class Container {
+    /** VR (XR) controller button mappings, in stored byte order (Star-compatible). */
+    public enum XrControllerMapping {
+        BUTTON_A, BUTTON_B, BUTTON_X, BUTTON_Y, BUTTON_GRIP, BUTTON_TRIGGER,
+        THUMBSTICK_UP, THUMBSTICK_DOWN, THUMBSTICK_LEFT, THUMBSTICK_RIGHT
+    }
+
     public static final String DEFAULT_ENV_VARS = "ZINK_DESCRIPTORS=lazy ZINK_DEBUG=compact MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512MB mesa_glthread=true WINEESYNC=1 VKD3D_SHADER_MODEL=6_0";
     public static final String DEFAULT_LC_ALL = "en_US.UTF-8";
     public static final String DEFAULT_TIMEZONE = "UTC";
@@ -69,6 +76,12 @@ public class Container {
     private int ramBoosterPreCrisisIntensity = 20;
     private boolean ramLimiterEnabled = false;
     private int ramLimiterLimitMB = DEFAULT_RAM_LIMITER_MB;
+    // VR (XR) settings: which VR controller is primary (0=left, 1=right) and
+    // the per-button XKeycode id mapping. Only consumed by a VR/XR runtime;
+    // deliberately separate from the XInput/DInput gamepad pipeline.
+    private int primaryController = 1;
+    private String controllerMapping = defaultXrControllerMapping();
+    private int controllerMappingVersion = 1;
     private File rootDir;
     private JSONObject extraData;
 
@@ -213,6 +226,37 @@ public class Container {
 
     public void setStartupSelection(byte startupSelection) {
         this.startupSelection = startupSelection;
+    }
+
+    public int getPrimaryController() {
+        return primaryController;
+    }
+
+    public void setPrimaryController(int primaryController) {
+        this.primaryController = primaryController;
+    }
+
+    public byte getControllerMapping(XrControllerMapping input) {
+        return controllerMapping != null && input.ordinal() < controllerMapping.length()
+                ? (byte)controllerMapping.charAt(input.ordinal())
+                : defaultXrControllerKeycodes()[input.ordinal()];
+    }
+
+    public void setControllerMapping(String controllerMapping) {
+        this.controllerMapping = controllerMapping != null ? controllerMapping : defaultXrControllerMapping();
+        controllerMappingVersion = 1;
+    }
+
+    private static byte[] defaultXrControllerKeycodes() {
+        return new byte[]{
+                XKeycode.KEY_A.id, XKeycode.KEY_B.id, XKeycode.KEY_X.id, XKeycode.KEY_Y.id,
+                XKeycode.KEY_SPACE.id, XKeycode.KEY_ENTER.id,
+                XKeycode.KEY_UP.id, XKeycode.KEY_DOWN.id, XKeycode.KEY_LEFT.id, XKeycode.KEY_RIGHT.id,
+        };
+    }
+
+    private static String defaultXrControllerMapping() {
+        return new String(defaultXrControllerKeycodes());
     }
 
     public String getCPUList() {
@@ -517,6 +561,9 @@ public class Container {
             data.put("ramBoosterPreCrisisIntensity", ramBoosterPreCrisisIntensity);
             data.put("ramLimiterEnabled", ramLimiterEnabled);
             data.put("ramLimiterLimitMB", ramLimiterLimitMB);
+            data.put("primaryController", primaryController);
+            data.put("controllerMapping", controllerMapping);
+            data.put("controllerMappingVersion", controllerMappingVersion);
             data.put("extraData", extraData);
 
             if (!WineInfo.isMainWineVersion(wineVersion)) data.put("wineVersion", wineVersion);
@@ -597,6 +644,15 @@ public class Container {
                 case "startupSelection" :
                     setStartupSelection((byte)data.getInt(key));
                     break;
+                case "primaryController" :
+                    setPrimaryController(data.getInt(key));
+                    break;
+                case "controllerMapping" :
+                    controllerMapping = data.getString(key);
+                    break;
+                case "controllerMappingVersion" :
+                    controllerMappingVersion = data.getInt(key);
+                    break;
                 case "extraData" : {
                     JSONObject extraData = data.getJSONObject(key);
                     checkObsoleteOrMissingProperties(extraData);
@@ -656,6 +712,15 @@ public class Container {
                     setRamLimiterLimitMB(data.getInt(key));
                     break;
             }
+        }
+
+        // Migrate the first VR-tab iteration (which stored empty/zero-filled
+        // mappings) to Star's actual usable A/B/X/Y/Space/Enter/arrow defaults.
+        // Versioned mappings thereafter preserve deliberate user choices,
+        // including an explicitly selected None.
+        if (!data.has("controllerMappingVersion")) {
+            controllerMapping = defaultXrControllerMapping();
+            controllerMappingVersion = 1;
         }
 
         // Containers saved before the CPU performance mode existed only had

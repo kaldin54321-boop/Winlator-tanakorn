@@ -34,12 +34,16 @@ public abstract class PanvkDriver {
      *       including the CSF families (G610/G710/G720/G925). Validated here
      *       on Mali-G57 (JM); the zenith project also published G615, G710,
      *       G720 and Immortalis-G925 runs.</li>
-     *   <li>FristOneRR 3.7 — validated on Mali-G57 here; the repo lists
-     *       G57/G68/G77/G78/G52/G76/G71/G72 as supported (CSF excluded).</li>
+     *   <li>FristOneRR 4.0.1 (Mesa 27.0.0) — the current release from the
+     *       FristOneRR repo; validated on Mali-G57 here. It adds the Kraid
+     *       shader compiler and native BC → ASTC/EAC texture conversion. The
+     *       repo lists G57/G68/G77/G78 (Valhall v9) and G52/G76/G71/G72
+     *       (Bifrost) as supported; CSF (G610/G710/G720/G925) is still beta,
+     *       so those GPUs keep the upstream Mesa default.</li>
      * </ul>
      */
     public static final String BUNDLED_DRIVER_NAME = "Mesa PanVK 26.3 Upstream";
-    public static final String BUNDLED_FRISTONE_DRIVER_NAME = "PanVK-FristOneRR-V.3.7.0";
+    public static final String BUNDLED_FRISTONE_DRIVER_NAME = "FristOneRR v4.0.1 (Mesa 27.0.0)";
 
     private static final String BUNDLED_DRIVER_LIBRARY = "libvulkan_panfrost.so";
     private static final String BUNDLED_DRIVER_MARKER = ".asset-version";
@@ -62,7 +66,7 @@ public abstract class PanvkDriver {
     private static final BundledDriver BUNDLED_UPSTREAM = new BundledDriver(
         BUNDLED_DRIVER_NAME, "graphics_driver/panvk-mesa-26.3.1.tzst", "26.3.1-universal-1");
     private static final BundledDriver BUNDLED_FRISTONE = new BundledDriver(
-        BUNDLED_FRISTONE_DRIVER_NAME, "graphics_driver/panvk-fristone-v3.7.0.tzst", "FristOneRR-3.7.0");
+        BUNDLED_FRISTONE_DRIVER_NAME, "graphics_driver/panvk-fristone-v4.0.1.tzst", "FristOneRR-4.0.1");
 
     private static final BundledDriver[] BUNDLED_DRIVERS = {
         BUNDLED_UPSTREAM, BUNDLED_FRISTONE
@@ -72,12 +76,13 @@ public abstract class PanvkDriver {
     // upgrade only when the marker proves they came from the apk, so a
     // user-imported package that happens to share the directory name stays.
     private static final BundledDriver[] RETIRED_BUNDLED_DRIVERS = {
+        new BundledDriver("PanVK-FristOneRR-V.3.7.0", null, "FristOneRR-3.7.0"),
         new BundledDriver("PanVK-FristOneRR-V.3.5", null, "FristOneRR-3.5")
     };
 
     // GPU families the FristOneRR repo declares supported (Valhall v9 + older
-    // Bifrost). Its CSF entry (G610/G710...) is explicitly not supported, so
-    // those fall through to the upstream Mesa build.
+    // Bifrost). Its CSF entry (G610/G710...) is still beta, so those fall
+    // through to the upstream Mesa build by default.
     private static final List<String> FRISTONE_MODELS = java.util.Arrays.asList(
         "G57", "G68", "G77", "G78", "G52", "G76", "G71", "G72");
 
@@ -257,8 +262,9 @@ public abstract class PanvkDriver {
 
     /**
      * Bundled driver for the detected GPU: FristOneRR for the Mali families
-     * its repo lists, upstream Mesa for any other Mali GPU (including the
-     * G610/G710 CSF series) and as the generic fallback.
+     * its repo lists as stable, upstream Mesa for any other Mali GPU
+     * (including the CSF series, where FristOneRR is still beta) and as the
+     * generic fallback.
      */
     public static String getPreferredBundledDriverName(Context context) {
         String model = getMaliGpuModel(context);

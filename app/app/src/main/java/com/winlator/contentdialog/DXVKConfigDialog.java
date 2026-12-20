@@ -2,6 +2,8 @@ package com.winlator.contentdialog;
 
 import android.content.Context;
 import android.view.View;
+import android.widget.AdapterView;
+import android.widget.CheckBox;
 import android.widget.Spinner;
 
 import com.winlator.R;
@@ -18,8 +20,21 @@ import com.winlator.widget.MultiSelectionComboBox;
 import com.winlator.xenvironment.RootFS;
 
 import java.io.File;
+import java.util.Locale;
 
 public class DXVKConfigDialog extends ContentDialog {
+    public static final int DXVK_TYPE_NONE = 0;
+    public static final int DXVK_TYPE_ASYNC = 1;
+    public static final int DXVK_TYPE_GPLASYNC = 2;
+
+    /** Classifies a DXVK version identifier by its async patch flavor. */
+    public static int getDXVKType(String version) {
+        if (version == null) return DXVK_TYPE_NONE;
+        String v = version.toLowerCase(Locale.ENGLISH);
+        if (v.contains("gplasync")) return DXVK_TYPE_GPLASYNC;
+        if (v.contains("async")) return DXVK_TYPE_ASYNC;
+        return DXVK_TYPE_NONE;
+    }
     public static final String[] DXVK_HUD_OPTIONS = {"devinfo", "fps", "frametimes", "submissions", "drawcalls", "pipelines", "descriptors", "memory", "gpuload", "version", "api", "cs", "compiler", "samplers", "scale=0.5", "scale=0.7", "scale=1.0"};
 
     public DXVKConfigDialog(String graphicsDriver, final View anchor) {
@@ -29,6 +44,8 @@ public class DXVKConfigDialog extends ContentDialog {
         setTitle("DXVK "+context.getString(R.string.configuration));
 
         final Spinner sVersion = findViewById(R.id.SVersion);
+        final CheckBox cbAsync = findViewById(R.id.CBAsync);
+        final CheckBox cbAsyncCache = findViewById(R.id.CBAsyncCache);
         final Spinner sFramerate = findViewById(R.id.SFramerate);
         final Spinner sMaxDeviceMemory = findViewById(R.id.SMaxDeviceMemory);
         final Spinner sCustomDevice = findViewById(R.id.SCustomDevice);
@@ -50,6 +67,28 @@ public class DXVKConfigDialog extends ContentDialog {
         String version = config.get("version");
         String defaultVersion = DefaultVersion.DXVK(context, graphicsDriver);
         GeneralComponents.loadSpinner(GeneralComponents.Type.DXVK, sVersion, version, defaultVersion);
+
+        Object selectedVersion = sVersion.getSelectedItem();
+        int initialDxvkType = getDXVKType(selectedVersion != null ? selectedVersion.toString() : version);
+        // Async builds used to get DXVK_ASYNC unconditionally (version name
+        // match in setEnvVars); keep that as the default for configs saved
+        // before this checkbox existed, an explicit async=0 still wins.
+        cbAsync.setChecked(config.getBoolean("async", initialDxvkType != DXVK_TYPE_NONE));
+        cbAsyncCache.setChecked(config.getBoolean("asyncCache"));
+        updateAsyncVisibility(cbAsync, cbAsyncCache, initialDxvkType);
+
+        sVersion.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                Object item = parent.getItemAtPosition(position);
+                updateAsyncVisibility(cbAsync, cbAsyncCache, getDXVKType(item != null ? item.toString() : null));
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+                updateAsyncVisibility(cbAsync, cbAsyncCache, DXVK_TYPE_NONE);
+            }
+        });
 
         GPUCardAdapter adapter = new GPUCardAdapter(context, R.layout.spinner_dropdown_item, R.string.none);
         sCustomDevice.setAdapter(adapter);
@@ -80,12 +119,26 @@ public class DXVKConfigDialog extends ContentDialog {
             String[] selectedDxvkHud = mscbDxvkHud.getSelectedItems();
             if (selectedDxvkHud.length > 0) newConfig.put("dxvkHud", String.join(":", selectedDxvkHud));
 
+            newConfig.put("async", cbAsync.isChecked() && cbAsync.getVisibility() == View.VISIBLE ? "1" : "0");
+            newConfig.put("asyncCache", cbAsyncCache.isChecked() && cbAsyncCache.getVisibility() == View.VISIBLE ? "1" : "0");
+
             anchor.setTag(newConfig.toString());
         });
     }
 
+    private static void updateAsyncVisibility(CheckBox cbAsync, CheckBox cbAsyncCache, int dxvkType) {
+        cbAsync.setVisibility(dxvkType == DXVK_TYPE_NONE ? View.GONE : View.VISIBLE);
+        cbAsyncCache.setVisibility(dxvkType == DXVK_TYPE_GPLASYNC ? View.VISIBLE : View.GONE);
+    }
+
     public static void setEnvVars(Context context, KeyValueSet config, EnvVars envVars) {
-        if (config.get("version").contains("async")) envVars.put("DXVK_ASYNC", "1");
+        int dxvkType = getDXVKType(config.get("version"));
+        // Legacy configs without an "async" key keep the old behavior of
+        // async being on for async/gplasync builds.
+        if (dxvkType != DXVK_TYPE_NONE && config.getBoolean("async", true))
+            envVars.put("DXVK_ASYNC", "1");
+        if (dxvkType == DXVK_TYPE_GPLASYNC && config.getBoolean("asyncCache"))
+            envVars.put("DXVK_GPLASYNCCACHE", "1");
         envVars.put("DXVK_STATE_CACHE_PATH", RootFS.getDosUserCachePath());
         envVars.put("DXVK_LOG_LEVEL", "none");
 

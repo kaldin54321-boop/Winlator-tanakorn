@@ -52,7 +52,9 @@ object ContentDialogUI {
     @JvmStatic
     fun bindHeader(view: ComposeView, state: ContentDialogState) {
         view.setContent {
-            WinlatorTheme {
+            // Content dialogs stay undecorated (including small ones such as
+            // frame generation, Quick HUD and music settings dialogs).
+            WinlatorTheme(christmasDecoration = false) {
                 HeaderContent(state)
             }
         }
@@ -61,7 +63,7 @@ object ContentDialogUI {
     @JvmStatic
     fun bindFooter(view: ComposeView, state: ContentDialogState) {
         view.setContent {
-            WinlatorTheme {
+            WinlatorTheme(christmasDecoration = false) {
                 FooterContent(state)
             }
         }

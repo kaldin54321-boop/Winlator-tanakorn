@@ -1,5 +1,6 @@
 package com.winlator.store;
 
+import com.winlator.ControllerActivity;
 import android.app.Activity;
 import android.graphics.Bitmap;
 import android.net.Uri;
@@ -29,7 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Captures redirect via ALL THREE hooks (shouldOverrideUrlLoading×2 + onPageStarted)
  * with AtomicBoolean double-fire guard.
  */
-public class AmazonLoginActivity extends Activity {
+public class AmazonLoginActivity extends ControllerActivity {
 
     private static final String TAG = "BH_AMAZON";
 

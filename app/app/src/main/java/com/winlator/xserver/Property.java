@@ -67,6 +67,8 @@ public class Property {
                 cachedString = StringUtils.fromANSIString(data.array(), StandardCharsets.UTF_8);
                 return cachedString;
             case "STRING":
+            case "TEXT":
+            case "COMPOUND_TEXT":
                 if (cachedString != null) return cachedString;
                 cachedString = StringUtils.fromANSIString(data.array(), XServer.LATIN1_CHARSET);
                 return cachedString;

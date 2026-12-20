@@ -91,6 +91,7 @@ public class GamepadHandler {
 
         ControlsProfile profile = winHandler.activity.getInputControlsView().getProfile();
         boolean useVirtualGamepad = profile != null && profile.isVirtualGamepad();
+        GamepadSlot[] previousSlots = gamepadSlots.clone();
 
         for (byte i = 0; i < GAMEPAD_MAX_COUNT; i++) gamepadSlots[i] = null;
 
@@ -125,6 +126,20 @@ public class GamepadHandler {
                 gamepadSlots[i] = index < connectedControllers.size() ? connectedControllers.get(index) : null;
                 index++;
             }
+        }
+
+        // Stop any rumble left running on a controller that lost or changed its slot.
+        for (byte i = 0; i < GAMEPAD_MAX_COUNT; i++) {
+            GamepadSlot previousSlot = previousSlots[i];
+            if (previousSlot != null && previousSlot != gamepadSlots[i]) {
+                previousSlot.getGamepadVibration(winHandler.activity).cancel();
+            }
+        }
+    }
+
+    public void stopRumble() {
+        for (GamepadSlot gamepadSlot : gamepadSlots) {
+            if (gamepadSlot != null) gamepadSlot.getGamepadVibration(winHandler.activity).cancel();
         }
     }
 
@@ -244,6 +259,7 @@ public class GamepadHandler {
     public void handleReleaseGamepadRequest(int port) {
         int index = gamepadClients.indexOf(port);
         if (index != -1) gamepadClients.remove(index);
+        if (gamepadClients.isEmpty()) stopRumble();
     }
 
     public void handleSetGamepadStateRequest(int port) {
@@ -257,7 +273,7 @@ public class GamepadHandler {
         GamepadSlot gamepadSlot = gamepadSlots[slot];
         if (gamepadSlot == null) return;
 
-        GamepadVibration vibration = gamepadSlot.getGamepadVibration();
+        GamepadVibration vibration = gamepadSlot.getGamepadVibration(winHandler.activity);
         vibration.vibrate(leftMotorSpeed, rightMotorSpeed, durationMs);
     }
 

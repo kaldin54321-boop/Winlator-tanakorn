@@ -1,5 +1,6 @@
 package com.winlator.store
 
+import com.winlator.ControllerActivity
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -17,7 +18,7 @@ import android.os.Bundle
  * The notification prompt appears at a natural checkpoint — after the user
  * consciously opened the Steam tab — rather than interrupting first-run setup.
  */
-class SteamMainActivity : Activity() {
+class SteamMainActivity : ControllerActivity() {
 
     companion object {
         private const val REQ_NOTIFICATIONS = 1001

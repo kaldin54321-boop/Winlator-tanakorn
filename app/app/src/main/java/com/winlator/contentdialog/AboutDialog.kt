@@ -20,17 +20,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -47,6 +51,15 @@ import com.winlator.ui.theme.WinlatorTheme
 private data class LinkSegment(
     val text: String,
     val url: String? = null,
+)
+
+/** Branded link rendered as a filled button with the service's icon + color. */
+private data class BrandLink(
+    val label: String,
+    val url: String,
+    val iconRes: Int,
+    val brandColor: ComposeColor,
+    val onBrandColor: ComposeColor = ComposeColor.White,
 )
 
 private data class LinkLine(
@@ -93,39 +106,40 @@ class AboutDialog(context: Context) : Dialog(context) {
             LinkLine(context.getString(R.string.about_creator_line2)),
         )
 
-        val socialLines = listOf(
-            LinkLine(
-                prefix = context.getString(R.string.about_youtube) + " (",
-                linkText = context.getString(R.string.about_visit),
+        val socialLinks = listOf(
+            BrandLink(
+                label = context.getString(R.string.about_youtube),
                 url = "https://www.youtube.com/@frostappsandgames",
-                suffix = ")",
+                iconRes = R.drawable.icon_youtube,
+                brandColor = ComposeColor(0xFFFF0000),
             ),
-            LinkLine(
-                prefix = context.getString(R.string.about_discord) + " (",
-                linkText = context.getString(R.string.about_visit),
+            BrandLink(
+                label = context.getString(R.string.about_discord),
                 url = "https://discord.gg/Q74CNHJnq2",
-                suffix = ")",
+                iconRes = R.drawable.icon_discord,
+                brandColor = ComposeColor(0xFF5865F2),
             ),
         )
 
-        val supportLines = listOf(
-            LinkLine(
-                prefix = context.getString(R.string.about_paypal) + " (",
-                linkText = context.getString(R.string.about_donate_link),
+        val supportLinks = listOf(
+            BrandLink(
+                label = context.getString(R.string.about_paypal),
                 url = "https://paypal.me/MUHAMMADINISMAIL",
-                suffix = ")",
+                iconRes = R.drawable.icon_paypal,
+                brandColor = ComposeColor(0xFF0070BA),
             ),
-            LinkLine(
-                prefix = context.getString(R.string.about_kofi) + " (",
-                linkText = context.getString(R.string.about_donate_link),
+            BrandLink(
+                label = context.getString(R.string.about_kofi),
                 url = "https://ko-fi.com/haikalmanheem",
-                suffix = ")",
+                iconRes = R.drawable.icon_kofi,
+                brandColor = ComposeColor(0xFF29ABE0),
             ),
-            LinkLine(
-                prefix = context.getString(R.string.about_buymeacoffee) + " (",
-                linkText = context.getString(R.string.about_donate_link),
+            BrandLink(
+                label = context.getString(R.string.about_buymeacoffee),
                 url = "https://buymeacoffee.com/kaltanakorn",
-                suffix = ")",
+                iconRes = R.drawable.icon_buymeacoffee,
+                brandColor = ComposeColor(0xFFFFDD00),
+                onBrandColor = ComposeColor.Black,
             ),
         )
 
@@ -213,7 +227,7 @@ class AboutDialog(context: Context) : Dialog(context) {
             com.winlator.ui.DialogComposeOwners.bind(view, context, window)
         }
         view.setContent {
-            WinlatorTheme {
+            WinlatorTheme(christmasDecoration = false) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -221,9 +235,9 @@ class AboutDialog(context: Context) : Dialog(context) {
                     AboutContent(
                         versionName = versionName,
                         creatorLines = creatorLines,
-                        socialLines = socialLines,
+                        socialLinks = socialLinks,
                         supportDescription = context.getString(R.string.about_support_description),
-                        supportLines = supportLines,
+                        supportLinks = supportLinks,
                         creditLines = creditLines,
                         onOkClick = { dismiss() },
                     )
@@ -266,9 +280,9 @@ class AboutDialog(context: Context) : Dialog(context) {
 private fun AboutContent(
     versionName: String,
     creatorLines: List<LinkLine>,
-    socialLines: List<LinkLine>,
+    socialLinks: List<BrandLink>,
     supportDescription: String,
-    supportLines: List<LinkLine>,
+    supportLinks: List<BrandLink>,
     creditLines: List<LinkLine>,
     onOkClick: () -> Unit = {},
 ) {
@@ -323,7 +337,7 @@ private fun AboutContent(
         }
         Spacer(Modifier.height(12.dp))
         AboutCard(title = stringResource(R.string.about_social_links)) {
-            socialLines.forEach { line -> LinkLineView(line) }
+            BrandLinkRows(socialLinks)
         }
         Spacer(Modifier.height(12.dp))
         AboutCard(title = stringResource(R.string.about_donate)) {
@@ -333,7 +347,7 @@ private fun AboutContent(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(Modifier.height(10.dp))
-            supportLines.forEach { line -> LinkLineView(line) }
+            BrandLinkRows(supportLinks)
         }
         Spacer(Modifier.height(12.dp))
         AboutCard(title = stringResource(R.string.credits_and_third_party_apps)) {
@@ -351,6 +365,52 @@ private fun AboutContent(
                 Text(stringResource(R.string.ok))
             }
         }
+    }
+}
+
+/** Two branded buttons per row; a trailing odd button spans the full width. */
+@Composable
+private fun BrandLinkRows(links: List<BrandLink>) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        links.chunked(2).forEach { rowLinks ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                rowLinks.forEach { link ->
+                    BrandLinkButton(link, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrandLinkButton(link: BrandLink, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    Button(
+        onClick = { openUrl(context, link.url) },
+        modifier = modifier.height(48.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = link.brandColor,
+            contentColor = link.onBrandColor,
+        ),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+    ) {
+        Icon(
+            painter = painterResource(link.iconRes),
+            contentDescription = null,
+            tint = link.onBrandColor,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = link.label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }
 

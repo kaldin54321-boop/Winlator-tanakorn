@@ -12,7 +12,7 @@
 
 // Bump this whenever the renderer changes so logcat can prove which build is
 // actually loaded on a device (grep: "vortek-renderer: build").
-#define VORTEK_RENDERER_BUILD "frost-vortek-fix-22"
+#define VORTEK_RENDERER_BUILD "frost-vortek-fix-23"
 
 #include "winlator.h"
 

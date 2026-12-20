@@ -151,6 +151,7 @@ class SettingsFragment : Fragment() {
     private val enableBackgroundWakelock = mutableStateOf(false)
     private val saveMemOnRunFromSteam = mutableStateOf(true)
     private val enableWineDebug = mutableStateOf(false)
+    private val useXr = mutableStateOf(true)
     private val saveLogsToFile = mutableStateOf(false)
     private val logFileText = mutableStateOf("")
     private val wineDebugChannels = mutableStateListOf<String>()
@@ -197,6 +198,7 @@ class SettingsFragment : Fragment() {
         enableBackgroundWakelock.value = preferences.getBoolean("enable_background_wakelock", false)
         saveMemOnRunFromSteam.value = preferences.getBoolean("save_mem_on_run_from_steam", true)
         enableWineDebug.value = preferences.getBoolean("enable_wine_debug", false)
+        useXr.value = preferences.getBoolean("use_xr", true)
         saveLogsToFile.value = preferences.getBoolean("save_logs_to_file", false)
         defaultLogPath = LogView.getLogFile().path
         logFileText.value = preferences.getString("log_file", defaultLogPath) ?: defaultLogPath
@@ -205,13 +207,12 @@ class SettingsFragment : Fragment() {
         wineDebugChannels.clear()
         wineDebugChannels.addAll(splitChannels(channels))
 
-        loadCustomRadioStations()
-        musicTrackCount.value = MusicLibrary.get(context).trackCount
-
-        // Dropdown data (same sources the former spinner helpers used).
-        loadRadioCountries()
-        loadGamepadModelsList()
-        loadSoundFonts()
+        // Dropdown/list data loads off the main thread (same executor +
+        // main-handler pattern as the music import): these used to run
+        // synchronously inside onCreateView and delayed the first frame
+        // on weak devices. State assignments happen back on the UI thread
+        // with the same values/selections as the synchronous versions.
+        loadSettingsDataAsync()
         refreshBox64Presets()
         loadMidiDevices(preferences.getString("midi_input_device", "auto") ?: "auto")
         box64LogsEntries.value = context.resources.getStringArray(R.array.box64_logs).toList()
@@ -329,6 +330,65 @@ class SettingsFragment : Fragment() {
             }
         }
         radioCountrySelectedIndex.value = selectedPosition
+    }
+
+    private fun loadSettingsDataAsync() {
+        val context = context ?: return
+        val handler = Handler(Looper.getMainLooper())
+        val executor = Executors.newSingleThreadExecutor()
+        executor.execute {
+            try {
+                val countries = CountryUtils.getCountries()
+                val selectedCountryCode = CountryUtils.getSelectedCountry(context)
+                val gamepadModelsList = GamepadHandler.loadGamepadModels(context)
+                val soundFontNames = ArrayList<String>()
+                soundFontNames.addAll(GeneralComponents.getBuiltinComponentNames(GeneralComponents.Type.SOUNDFONT))
+                soundFontNames.addAll(GeneralComponents.getInstalledComponentNames(GeneralComponents.Type.SOUNDFONT, context))
+                val savedSoundFont = preferences.getString("soundfont", null)
+                val stations = RadioStationStore.getStations(context)
+                val trackCount = MusicLibrary.get(context).trackCount
+
+                handler.post {
+                    if (!isAdded) return@post
+                    radioCountries.value = countries
+                    radioCountryCodes.clear()
+                    for (country in countries) radioCountryCodes.add(country.code)
+                    var countryPosition = 0
+                    for (i in radioCountryCodes.indices) {
+                        if (radioCountryCodes[i] == selectedCountryCode) {
+                            countryPosition = i
+                            break
+                        }
+                    }
+                    radioCountrySelectedIndex.value = countryPosition
+
+                    gamepadModels.value = gamepadModelsList
+                    val selectedModel = preferences.getString("gamepad_model", "") ?: ""
+                    var modelPosition = 0
+                    for (i in gamepadModelsList.indices) {
+                        if (gamepadModelsList[i].identifier() == selectedModel) {
+                            modelPosition = i
+                            break
+                        }
+                    }
+                    gamepadModelSelectedIndex.value = modelPosition
+
+                    soundFontItems.value = soundFontNames
+                    soundFontSelected.value = when {
+                        savedSoundFont != null && soundFontNames.contains(savedSoundFont) -> savedSoundFont
+                        soundFontNames.contains(DefaultVersion.SOUNDFONT) -> DefaultVersion.SOUNDFONT
+                        else -> soundFontNames.firstOrNull() ?: ""
+                    }
+
+                    radioStations.clear()
+                    radioStations.addAll(stations)
+                    musicTrackCount.value = trackCount
+                }
+            }
+            catch (ignored: Exception) {
+            }
+            executor.shutdown()
+        }
     }
 
     private fun loadCustomRadioStations() {
@@ -462,6 +522,7 @@ class SettingsFragment : Fragment() {
         editor.putFloat("cursor_scale", (cursorSizeBar?.value ?: 100f) / 100.0f)
         editor.putInt("cursor_color", cursorColorPicker?.color ?: 0xffffff)
         editor.putBoolean("enable_wine_debug", enableWineDebug.value)
+        editor.putBoolean("use_xr", useXr.value)
         editor.putInt("box64_logs", box64LogsSelected.value)
         editor.putBoolean("save_logs_to_file", saveLogsToFile.value)
         editor.putBoolean("open_android_browser_from_wine", openAndroidBrowserFromWine.value)
@@ -882,6 +943,13 @@ class SettingsFragment : Fragment() {
                         checked = enableWineDebug.value,
                     ) { enableWineDebug.value = it }
                     WineDebugChannels()
+                    if (XrActivity.isSupported()) {
+                        SectionDivider()
+                        SettingsCheckbox(
+                            text = stringResource(R.string.use_xr),
+                            checked = useXr.value,
+                        ) { useXr.value = it }
+                    }
 
                     SectionDivider()
                     SettingLabel(stringResource(R.string.box64_logs))
@@ -1086,6 +1154,7 @@ private fun SettingsCheckbox(text: String, checked: Boolean, onCheckedChange: (B
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+        Spacer(Modifier.width(8.dp))
         Text(text = text, style = MaterialTheme.typography.bodyMedium)
     }
 }

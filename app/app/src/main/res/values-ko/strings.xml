@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Winlator@Frost</string>
+    <string name="use_xr">"OpenXR 통합 사용"</string>
+    <string name="primary_controller">"기본 컨트롤러"</string>
+    <string name="left_controller">"왼쪽 컨트롤러"</string>
+    <string name="right_controller">"오른쪽 컨트롤러"</string>
+    <string name="controller_mapping">"컨트롤러 버튼 매핑"</string>
+    <string name="christmas_greeting_message">"메리 크리스마스 그리고 2027년 새해 복 많이 받으세요🎄! 멋진 연휴 시즌과 저희와의 편안한 시간, 그리고 이 에뮬레이터의 모든 게임에서 몰입감 넘치는 FPS 부스트를 크리스마스 선물로 즐기시길 바랍니다."</string>
     <string name="run">실행</string>
     <string name="edit">편집</string>
     <string name="remove">삭제</string>
@@ -36,6 +42,7 @@
     <string name="binding_down">아래로 바인딩</string>
     <string name="binding_left">왼쪽으로 바인딩</string>
     <string name="overlay_opacity">오버레이 투명도</string>
+    <string name="control_style">컨트롤 스타일</string>
     <string name="opacity">투명도</string>
     <string name="profile">프로필</string>
     <string name="select_profile">프로필 선택</string>
@@ -459,13 +466,13 @@
     <string name="wizard_welcome_title">Winlator@Frost에 오신 것을 환영합니다</string>
     <string name="wizard_welcome_message">Winlator@Frost에 오신 것을 환영합니다! 가장 유명하고 고급스러운 Winlator 공식 모드로, 흥미진진한 기능들이 여러분을 기다리고 있습니다! 빠른 설정으로 시작해 봅시다</string>
     <string name="wizard_permissions_title">권한</string>
-    <string name="wizard_permissions_message">Winlator@Frost는 시스템 설치를 위해 파일 액세스 권한이 필요합니다.</string>
+    <string name="wizard_permissions_message">Winlator@Frost는 시스템 파일(rootfs)을 설치하려면 파일 액세스가 필요합니다. 기본 파일 액세스 권한과 알림 권한은 필수입니다. 알림은 게임 세션이 실행되는 동안 XServer 디스플레이 액티비티에서도 사용되므로 계속하려면 허용해야 합니다. 모든 파일 액세스 권한은 선택 사항이며 파일을 더 쉽게 관리하는 데만 사용됩니다.</string>
     <string name="wizard_files_access">파일 액세스 권한 (필수)</string>
     <string name="wizard_files_access_description">시스템 파일 (rootfs) 설치를 허용합니다.</string>
     <string name="wizard_all_files_access">모든 파일 액세스 권한 (선택)</string>
     <string name="wizard_all_files_access_description">저장공간 전체 파일 관리를 허용합니다.</string>
-    <string name="wizard_notifications_access">알림 (권장)</string>
-    <string name="wizard_notifications_access_description">Social Hub의 새 뉴스, 동영상 및 포럼 게시물 알림을 허용합니다.</string>
+    <string name="wizard_notifications_access">알림 (필수)</string>
+    <string name="wizard_notifications_access_description">Social Hub의 새 소식, 동영상, 포럼 게시물 알림과 게임 세션 실행 중 XServer 디스플레이 액티비티의 알림을 허용합니다. 설정을 계속하려면 필수입니다. 허용을 눌러도 권한 팝업이 나타나지 않으면 대신 시스템 알림 설정으로 이동합니다.</string>
     <string name="wizard_grant">허용</string>
     <string name="wizard_granted">허용됨</string>
     <string name="wizard_not_granted">거부됨</string>
@@ -552,7 +559,7 @@
     <string name="about_paypal">PayPal</string>
     <string name="about_kofi">Ko-Fi</string>
     <string name="about_buymeacoffee">Buy me a coffee</string>
-    <string name="about_credits_special_thanks">이 Winlator 모드 내에서 많은 유용한 기능을 구현하는 데 도움을 준 저의 디지털 AI, &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt;와 &lt;a href="https://gemini.google.com"&gt;Gemini 3.8 Flash&lt;/a&gt;에게 특별한 감사를 전합니다</string>
+    <string name="about_credits_special_thanks">이 Winlator 모드 내에서 많은 유용한 기능을 구현하는 데 도움을 준 저의 디지털 AI, &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt;와 &lt;a href="https://gemini.google.com"&gt;Gemini 4 Neon&lt;/a&gt;에게 특별한 감사를 전합니다</string>
     <string name="about_credits_glibc">GLIBC 패치 제작</string>
     <string name="about_credits_dgvoodoo">dgVoodoo</string>
     <string name="about_credits_vegas">Vegas 제작</string>
@@ -1107,7 +1114,7 @@
         <item quantity="one">%1$d개의 답글</item>
         <item quantity="other">%1$d개의 답글</item>
     </plurals>
-    <string name="panvk_driver_hint">기본 제공되는 Mesa PanVK 26.3(업스트림 Mesa + kbase)은 FristOneRR 패키지가 지원하지 않는 Mali GPU(최신 CSF 모델 포함)를 위한 것입니다. FristOneRR이 나열한 Mali GPU(예: Mali-G57)는 기본 제공되는 FristOneRR 3.7 패키지를 사용합니다. 2.0-rc1과 같이 Termux로 빌드한 패키지는 libz.so.1/libzstd.so.1이 필요하여 이 앱에서 로드할 수 없습니다.</string>
+    <string name="panvk_driver_hint">기본 제공되는 Mesa PanVK 26.3(업스트림 Mesa + kbase)은 FristOneRR 패키지가 지원하지 않는 Mali GPU(최신 CSF 모델 포함)를 위한 것입니다. FristOneRR이 나열한 Mali GPU(예: Mali-G57)는 기본 제공되는 FristOneRR 4.0.1 패키지를 사용합니다. 2.0-rc1과 같이 Termux로 빌드한 패키지는 libz.so.1/libzstd.so.1이 필요하여 이 앱에서 로드할 수 없습니다.</string>
     <string name="panvk_driver_unloadable">PanVK 드라이버 %1$s을(를) 이 빌드에서 로드할 수 없습니다(누락: %2$s). 다른 PanVK 드라이버를 선택하세요. PanVK 없이 시작합니다.</string>
     <string name="panvk_driver_auto_switched">PanVK 드라이버 %1$s을(를) 로드할 수 없습니다(누락: %2$s). 대신 %3$s을(를) 사용합니다.</string>
     <string name="panvk_driver_library_missing">PanVK 드라이버 %1$s에 Vulkan 라이브러리가 없습니다. 완전한 드라이버 패키지를 다시 설치하세요.</string>
@@ -1171,6 +1178,9 @@
     <string name="box64_wine11_auto_upgrade">Wine %1$s 은(는) 올바른 메모리 정렬을 위해 Box64 %2$s 이(가) 필요합니다. 이번 세션에서는 %3$s 대신 사용합니다.</string>
     <string name="wine11_virgl_fallback">Wine 11은 이 빌드에서 VirGL OpenGL 렌더러가 필요합니다 (Gladio는 glXCreatePbuffer를 구현하지 않음). 이번 세션에서 VirGL을 사용합니다. 유지하려면 컨테이너 설정에서 OpenGL 드라이버로 VirGL을 선택하세요.</string>
     <string name="box64_wine11_fallback">Box64 %1$s 은(는) 이 빌드의 시작 시 Wine %2$s 을(를) 충돌시킵니다 — 게임이 실행될 수 있도록 대신 Box64 %3$s 을(를) 실행합니다.</string>
+    <string name="dxvk_system_unsupported_fallback">DXVK %1$s는 이 GPU의 시스템 Vulkan 드라이버에서 지원되지 않으므로 DXVK %2$s로 대체합니다.</string>
+    <string name="enabled_async">Async 활성화</string>
+    <string name="enabled_async_cache">Async 캐시 활성화</string>
     <string name="fetch">가져오기</string>
     <string name="searching_game_info_online">온라인에서 게임 정보 검색 중…</string>
     <string name="game_info_not_found_online">온라인에서 게임 정보를 찾을 수 없습니다</string>
@@ -1356,4 +1366,15 @@
     <string name="file_location">파일 위치</string>
     <string name="native_resolution">네이티브</string>
     <string name="async_pipeline_creation">비동기 파이프라인 생성</string>
+    <string name="homepage_quick_actions">빠른 작업</string>
+    <string name="continue_playing">계속 플레이</string>
+    <string name="recently_played">최근 플레이한 게임</string>
+    <string name="last_played">마지막 플레이: %1$s</string>
+    <string name="total_playtime">플레이 시간: %1$s</string>
+    <string name="wizard_stores_title">게임 스토어 설정</string>
+    <string name="wizard_stores_message">지금 게임 스토어 계정에 로그인해 두면 설정 후 각 스토어의 라이브러리에서 바로 게임을 다운로드할 수 있습니다. 이는 게임 스토어 메뉴와 동일하며 나중에 변경할 수 있습니다. 이 단계를 건너뛸 수도 있습니다.</string>
+    <string name="wizard_need_notifications_permission">알림 권한을 허용해 주세요!</string>
+    <string name="last_used_containers">최근 사용한 컨테이너</string>
+    <string name="last_used">마지막 사용: %1$s</string>
+    <string name="shortcuts_count">바로가기 %1$d개</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.winlator.store
 
+import com.winlator.ControllerActivity
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Bitmap
@@ -23,7 +24,7 @@ import com.winlator.R
  * Cancel: installBtn toggles Install → Cancel while downloading (same pattern as Epic/GOG/Amazon).
  * Launch: uses AmazonLaunchHelper.choosePrimaryExe() + picker dialog for multiple exes.
  */
-class SteamGameDetailActivity : Activity(), SteamRepository.SteamEventListener {
+class SteamGameDetailActivity : ControllerActivity(), SteamRepository.SteamEventListener {
 
     companion object {
         const val EXTRA_APP_ID = "steam_app_id"
@@ -395,7 +396,7 @@ class SteamGameDetailActivity : Activity(), SteamRepository.SteamEventListener {
         val threadCounts = intArrayOf(4, 8, 16)
         var selected = 0  // default: Safe
 
-        AlertDialog.Builder(this)
+        com.winlator.widget.ControllerAlertDialogBuilder(this)
             .setTitle(getString(R.string.steam_speed_title))
             .setSingleChoiceItems(options, selected) { _, which -> selected = which }
             .setPositiveButton(getString(R.string.store_download)) { _, _ ->
@@ -416,7 +417,7 @@ class SteamGameDetailActivity : Activity(), SteamRepository.SteamEventListener {
         }.toTypedArray()
 
         ui.post {
-            AlertDialog.Builder(this)
+            com.winlator.widget.ControllerAlertDialogBuilder(this)
                 .setTitle(getString(R.string.store_select_exe))
                 .setItems(labels) { _, which ->
                     Thread { onSelected(candidates[which]) }.start()

@@ -117,7 +117,7 @@ void vt_handle_vkGetPhysicalDeviceFeatures(VkContext* context) {
 
     VkPhysicalDeviceFeatures features = {0};
     context->wrapper->vkGetPhysicalDeviceFeatures(physicalDevice, &features);
-    checkDeviceFeatures(&features, NULL);
+    checkDeviceFeatures(context, &features, NULL);
 
     VT_SERIALIZE_CMD(VkPhysicalDeviceFeatures, &features);
     vt_send(context->clientRing, VK_SUCCESS, outputBuffer, bufferSize);
@@ -163,12 +163,18 @@ void vt_handle_vkCreateDevice(VkContext* context) {
     vt_unserialize_vkCreateDevice((VkPhysicalDevice)&physicalDeviceId, &createInfo, NULL, NULL, context->inputBuffer, &context->memoryPool);
     VkPhysicalDevice physicalDevice = VkObject_fromId(physicalDeviceId);
 
-    disableUnsupportedDeviceFeatures(context->wrapper, physicalDevice, &createInfo);
+    disableUnsupportedDeviceFeatures(context, physicalDevice, &createInfo);
 
     const char* extraExtensions[] = {"VK_KHR_get_memory_requirements2", "VK_KHR_dedicated_allocation", "VK_KHR_external_memory", "VK_KHR_external_memory_fd", "VK_ANDROID_external_memory_android_hardware_buffer", "VK_EXT_queue_family_foreign"};
+    const char* skipExtensions[ARRAY_SIZE(globalImplementedDeviceExtensions) + 1];
+    uint32_t skipExtensionCount = ARRAY_SIZE(globalImplementedDeviceExtensions);
+    memcpy(skipExtensions, globalImplementedDeviceExtensions, sizeof(globalImplementedDeviceExtensions));
+    // Emulated for DXVK when the host driver lacks it; never forward the
+    // unsupported extension name to the host vkCreateDevice.
+    if (!context->hostTransformFeedbackExtension) skipExtensions[skipExtensionCount++] = VK_EXT_TRANSFORM_FEEDBACK_EXTENSION_NAME;
     injectExtensions(context, (char***)&createInfo.ppEnabledExtensionNames, &createInfo.enabledExtensionCount,
                      extraExtensions, ARRAY_SIZE(extraExtensions),
-                     globalImplementedDeviceExtensions, ARRAY_SIZE(globalImplementedDeviceExtensions));
+                     skipExtensions, skipExtensionCount);
 
     VkDevice device;
     VkResult result = context->wrapper->vkCreateDevice(physicalDevice, &createInfo, NULL, &device);
@@ -2152,7 +2158,7 @@ void vt_handle_vkGetPhysicalDeviceFeatures2(VkContext* context) {
     VkPhysicalDevice physicalDevice = VkObject_fromId(physicalDeviceId);
 
     context->wrapper->vkGetPhysicalDeviceFeatures2(physicalDevice, &features);
-    checkDeviceFeatures(&features.features, features.pNext);
+    checkDeviceFeatures(context, &features.features, features.pNext);
 
     VT_SERIALIZE_CMD(VkPhysicalDeviceFeatures2, &features);
     vt_send(context->clientRing, 0, outputBuffer, bufferSize);
@@ -2868,6 +2874,8 @@ void vt_handle_vkCmdDrawIndexedIndirectCount(VkContext* context) {
 }
 
 void vt_handle_vkCmdBindTransformFeedbackBuffersEXT(VkContext* context) {
+    if (!context->hostTransformFeedback || !context->wrapper->vkCmdBindTransformFeedbackBuffers) return;
+
     uint64_t commandBufferId;
     uint32_t firstBinding;
     uint32_t bindingCount;
@@ -2884,6 +2892,8 @@ void vt_handle_vkCmdBindTransformFeedbackBuffersEXT(VkContext* context) {
 }
 
 void vt_handle_vkCmdBeginTransformFeedbackEXT(VkContext* context) {
+    if (!context->hostTransformFeedback || !context->wrapper->vkCmdBeginTransformFeedback) return;
+
     uint64_t commandBufferId;
     uint32_t firstCounterBuffer;
     uint32_t counterBufferCount;
@@ -2899,6 +2909,8 @@ void vt_handle_vkCmdBeginTransformFeedbackEXT(VkContext* context) {
 }
 
 void vt_handle_vkCmdEndTransformFeedbackEXT(VkContext* context) {
+    if (!context->hostTransformFeedback || !context->wrapper->vkCmdEndTransformFeedback) return;
+
     uint64_t commandBufferId;
     uint32_t firstCounterBuffer;
     uint32_t counterBufferCount;
@@ -2914,6 +2926,8 @@ void vt_handle_vkCmdEndTransformFeedbackEXT(VkContext* context) {
 }
 
 void vt_handle_vkCmdBeginQueryIndexedEXT(VkContext* context) {
+    if (!context->hostTransformFeedback || !context->wrapper->vkCmdBeginQueryIndexed) return;
+
     uint64_t commandBufferId;
     uint64_t queryPoolId;
     uint32_t query;
@@ -2928,6 +2942,8 @@ void vt_handle_vkCmdBeginQueryIndexedEXT(VkContext* context) {
 }
 
 void vt_handle_vkCmdEndQueryIndexedEXT(VkContext* context) {
+    if (!context->hostTransformFeedback || !context->wrapper->vkCmdEndQueryIndexed) return;
+
     uint64_t commandBufferId;
     uint64_t queryPoolId;
     uint32_t query;
@@ -2941,6 +2957,8 @@ void vt_handle_vkCmdEndQueryIndexedEXT(VkContext* context) {
 }
 
 void vt_handle_vkCmdDrawIndirectByteCountEXT(VkContext* context) {
+    if (!context->hostTransformFeedback || !context->wrapper->vkCmdDrawIndirectByteCount) return;
+
     uint64_t commandBufferId;
     uint32_t instanceCount;
     uint32_t firstInstance;

@@ -72,6 +72,61 @@ static void destroyUnusedVkObjects(AsyncPipelineManager* manager) {
     }
 }
 
+
+// DXVK 2.5+/3.x use VK_KHR_maintenance5 pipeline shader code: the stage's
+// VkShaderModuleCreateInfo sits in pNext and stage.module is VK_NULL_HANDLE.
+// Convert it into a temporary Vortek ShaderModule wrapper so the usual
+// ShaderInspector workarounds (BC handling, point-size export removal,
+// vertex format fixes, etc.) still run before the host pipeline is created.
+static VkShaderModuleCreateInfo* detachInlineShaderModuleCreateInfo(VkPipelineShaderStageCreateInfo* stageInfo) {
+    VkBaseOutStructure* prev = NULL;
+    VkBaseOutStructure* cur = (VkBaseOutStructure*)stageInfo->pNext;
+    while (cur) {
+        if (cur->sType == VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO) {
+            if (prev) prev->pNext = cur->pNext;
+            else stageInfo->pNext = (void*)cur->pNext;
+            cur->pNext = NULL;
+            return (VkShaderModuleCreateInfo*)cur;
+        }
+        prev = cur;
+        cur = cur->pNext;
+    }
+    return NULL;
+}
+
+static void prepareInlineShaderStages(VkContext* context, VkDevice device,
+        VkPipelineShaderStageCreateInfo* stages, uint32_t stageCount,
+        ArrayList* inlineModules) {
+    for (uint32_t i = 0; i < stageCount; i++) {
+        VkPipelineShaderStageCreateInfo* stageInfo = &stages[i];
+        if (stageInfo->module != VK_NULL_HANDLE) continue;
+        VkShaderModuleCreateInfo* createInfo = detachInlineShaderModuleCreateInfo(stageInfo);
+        if (!createInfo || !createInfo->pCode || createInfo->codeSize < 4) continue;
+        ShaderModule* wrapper = NULL;
+        if (ShaderInspector_createModule(context->shaderInspector, device,
+                createInfo->pCode, createInfo->codeSize, &wrapper) == VK_SUCCESS && wrapper) {
+            stageInfo->module = (VkShaderModule)wrapper;
+            ArrayList_add(inlineModules, wrapper);
+        }
+        else {
+            createInfo->pNext = (void*)stageInfo->pNext;
+            stageInfo->pNext = createInfo;
+        }
+    }
+}
+
+static void cleanupInlineShaderStages(VkContext* context, VkDevice device, ArrayList* inlineModules) {
+    for (int i = 0; i < inlineModules->size; i++) {
+        ShaderModule* wrapper = inlineModules->elements[i];
+        if (!wrapper) continue;
+        if (wrapper->module != VK_NULL_HANDLE)
+            context->wrapper->vkDestroyShaderModule(device, wrapper->module, NULL);
+        MEMFREE(wrapper->code);
+        free(wrapper);
+    }
+    ArrayList_free(inlineModules, false);
+}
+
 static void createGraphicsPipelinesThread(void* param) {
     CreateGraphicsPipelinesRequest* req = param;
     VkContext* context = req->context;
@@ -88,8 +143,10 @@ static void createGraphicsPipelinesThread(void* param) {
 
     if (outputBuffer && (!pipelineCount || pipelines) && (!asyncCreation || pendingPipelineIds)) {
         VkResult result = VK_SUCCESS;
+        ArrayList inlineModules = {0};
 
         for (int i = 0, j; i < pipelineCount; i++) {
+            prepareInlineShaderStages(context, req->device, (VkPipelineShaderStageCreateInfo*)req->createInfos[i].pStages, req->createInfos[i].stageCount, &inlineModules);
             ShaderInspector_inspectShaderStages(shaderInspector, req->device, (VkPipelineShaderStageCreateInfo*)req->createInfos[i].pStages, req->createInfos[i].stageCount, req->createInfos[i].pVertexInputState);
         }
 
@@ -106,6 +163,7 @@ static void createGraphicsPipelinesThread(void* param) {
         }
 
         result = context->wrapper->vkCreateGraphicsPipelines(req->device, req->pipelineCache, pipelineCount, req->createInfos, NULL, pipelines);
+        cleanupInlineShaderStages(context, req->device, &inlineModules);
 
         if (asyncCreation) {
             for (int i = 0; i < req->busyObjects.size; i++) markVkObjectAsUnused(manager, req->busyObjects.values[i]);
@@ -162,10 +220,13 @@ static void createComputePipelinesThread(void* param) {
     VkResult result = VK_SUCCESS;
 
     if (outputBuffer && (!pipelineCount || pipelines)) {
+        ArrayList inlineModules = {0};
         for (int i = 0; i < pipelineCount; i++) {
+            prepareInlineShaderStages(context, req->device, (VkPipelineShaderStageCreateInfo*)&req->createInfos[i].stage, 1, &inlineModules);
             ShaderInspector_inspectShaderStages(shaderInspector, req->device, (VkPipelineShaderStageCreateInfo*)&req->createInfos[i].stage, 1, NULL);
         }
         result = context->wrapper->vkCreateComputePipelines(req->device, req->pipelineCache, pipelineCount, req->createInfos, NULL, pipelines);
+        cleanupInlineShaderStages(context, req->device, &inlineModules);
 
         memset(outputBuffer, 0, bufferSize);
         *(int*)(outputBuffer + 0) = result;

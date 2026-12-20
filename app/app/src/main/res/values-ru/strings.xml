@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Winlator@Frost</string>
+    <string name="use_xr">"Использовать интеграцию OpenXR"</string>
+    <string name="primary_controller">"Основной контроллер"</string>
+    <string name="left_controller">"Левый контроллер"</string>
+    <string name="right_controller">"Правый контроллер"</string>
+    <string name="controller_mapping">"Сопоставление кнопок контроллера"</string>
+    <string name="christmas_greeting_message">"С Рождеством и С Новым 2027 годом🎄! Мы желаем вам прекрасных праздников, спокойных дней вместе с нами и захватывающего прироста FPS во всех играх в этом эмуляторе в качестве рождественского подарка."</string>
     <string name="run">Запустить</string>
     <string name="edit">Редактировать</string>
     <string name="remove">Удалить</string>
@@ -36,6 +42,7 @@
     <string name="binding_down">Привязка Вниз</string>
     <string name="binding_left">Привязка Влево</string>
     <string name="overlay_opacity">Прозрачность оверлея</string>
+    <string name="control_style">Стиль управления</string>
     <string name="opacity">Прозрачность</string>
     <string name="profile">Профиль</string>
     <string name="select_profile">Выбрать профиль</string>
@@ -462,13 +469,13 @@
     <string name="wizard_welcome_title">Добро пожаловать в Winlator@Frost</string>
     <string name="wizard_welcome_message">Добро пожаловать в Winlator@Frost! Самый знаменитый и продвинутый официальный мод Winlator с захватывающими функциями, которые ждут вас! Давайте начнем с быстрой настройки</string>
     <string name="wizard_permissions_title">Разрешения</string>
-    <string name="wizard_permissions_message">Winlator@Frost необходим доступ к файлам для установки системы.</string>
+    <string name="wizard_permissions_message">Winlator@Frost нужен доступ к файлам для установки системных файлов (rootfs). Основные разрешения на доступ к файлам и на уведомления обязательны. Уведомления также используются активностью дисплея XServer во время игровой сессии, поэтому их необходимо разрешить, чтобы продолжить. Разрешение на доступ ко всем файлам является необязательным и используется только для более удобного управления файлами.</string>
     <string name="wizard_files_access">Доступ к файлам (обязательно)</string>
     <string name="wizard_files_access_description">Позволяет установить системные файлы (rootfs).</string>
     <string name="wizard_all_files_access">Доступ ко всем файлам (опционально)</string>
     <string name="wizard_all_files_access_description">Управление файлами в любой папке устройства.</string>
-    <string name="wizard_notifications_access">Уведомления (рекомендуется)</string>
-    <string name="wizard_notifications_access_description">Разрешает уведомления о новых новостях, видео и публикациях форума в Social Hub.</string>
+    <string name="wizard_notifications_access">Уведомления (обязательно)</string>
+    <string name="wizard_notifications_access_description">Разрешает уведомления о новых новостях, видео и сообщениях форума Social Hub, а также уведомления активности дисплея XServer во время игровой сессии. Обязательно для продолжения настройки. Если при нажатии «Разрешить» всплывающее окно разрешения не появится, вы будете перенаправлены в системные настройки уведомлений.</string>
     <string name="wizard_grant">Предоставить</string>
     <string name="wizard_granted">Предоставлено</string>
     <string name="wizard_not_granted">Не предоставлено</string>
@@ -555,7 +562,7 @@
     <string name="about_paypal">PayPal</string>
     <string name="about_kofi">Ko-Fi</string>
     <string name="about_buymeacoffee">Buy me a coffee</string>
-    <string name="about_credits_special_thanks">Особая благодарность моему цифровому ИИ, &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; и &lt;a href="https://gemini.google.com"&gt;Gemini 3.8 Flash&lt;/a&gt; за помощь в реализации множества полезных вещей в этом моде Winlator</string>
+    <string name="about_credits_special_thanks">Особая благодарность моему цифровому ИИ, &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; и &lt;a href="https://gemini.google.com"&gt;Gemini 4 Neon&lt;/a&gt; за помощь в реализации множества полезных вещей в этом моде Winlator</string>
     <string name="about_credits_glibc">Патчи GLIBC от</string>
     <string name="about_credits_dgvoodoo">dgVoodoo</string>
     <string name="about_credits_vegas">Vegas от</string>
@@ -1120,7 +1127,7 @@
         <item quantity="few">%1$d ответа</item>
         <item quantity="many">%1$d ответов</item>
     </plurals>
-    <string name="panvk_driver_hint">Встроенный Mesa PanVK 26.3 (upstream Mesa + kbase) предназначен для GPU Mali, не охваченных пакетом FristOneRR, включая новые модели CSF. Для GPU Mali из списка FristOneRR (например, Mali-G57) используйте встроенный пакет FristOneRR 3.7. Пакеты, собранные в Termux (например, 2.0-rc1), требуют libz.so.1/libzstd.so.1 и не могут быть загружены в этом приложении.</string>
+    <string name="panvk_driver_hint">Встроенный Mesa PanVK 26.3 (upstream Mesa + kbase) предназначен для GPU Mali, не охваченных пакетом FristOneRR, включая новые модели CSF. Для GPU Mali из списка FristOneRR (например, Mali-G57) используйте встроенный пакет FristOneRR 4.0.1. Пакеты, собранные в Termux (например, 2.0-rc1), требуют libz.so.1/libzstd.so.1 и не могут быть загружены в этом приложении.</string>
     <string name="panvk_driver_unloadable">Драйвер PanVK %1$s не удаётся загрузить в этой сборке (отсутствует: %2$s). Выберите другой драйвер PanVK. Запуск без PanVK.</string>
     <string name="panvk_driver_auto_switched">Драйвер PanVK %1$s не удаётся загрузить (отсутствует: %2$s). Вместо него используется %3$s.</string>
     <string name="panvk_driver_library_missing">У драйвера PanVK %1$s нет библиотеки Vulkan; переустановите полный пакет драйвера.</string>
@@ -1184,6 +1191,9 @@
     <string name="box64_wine11_auto_upgrade">Wine %1$s требуется Box64 %2$s для правильного выравнивания памяти; используется вместо %3$s для этой сессии.</string>
     <string name="wine11_virgl_fallback">Wine 11 требуется рендерер VirGL OpenGL в этой сборке (Gladio не реализует glXCreatePbuffer). Используется VirGL для этой сессии; выберите VirGL в качестве OpenGL драйвера в настройках контейнера, чтобы сохранить его.</string>
     <string name="box64_wine11_fallback">Box64 %1$s вызывает сбой Wine %2$s при запуске в этой сборке — запуск Box64 %3$s вместо него, чтобы игра могла запуститься.</string>
+    <string name="dxvk_system_unsupported_fallback">DXVK %1$s не поддерживается системным драйвером Vulkan этого графического процессора. Выполняется откат к DXVK %2$s.</string>
+    <string name="enabled_async">Включить Async</string>
+    <string name="enabled_async_cache">Включить кэш Async</string>
     <string name="fetch">Получить</string>
     <string name="searching_game_info_online">Поиск информации об игре в сети…</string>
     <string name="game_info_not_found_online">Информация об игре в сети не найдена</string>
@@ -1365,4 +1375,15 @@
     <string name="wizard_theme_title">Тема</string>
     <string name="box64_env_var_no_help">Справка по этой опции пока недоступна.</string>
     <string name="theme_mode">Режим темы</string>
+    <string name="homepage_quick_actions">Быстрые действия</string>
+    <string name="continue_playing">Продолжить игру</string>
+    <string name="recently_played">Недавние игры</string>
+    <string name="last_played">Последняя игра: %1$s</string>
+    <string name="total_playtime">Время игры: %1$s</string>
+    <string name="wizard_stores_title">Настройка магазинов игр</string>
+    <string name="wizard_stores_message">Войдите в свои учётные записи магазинов игр сейчас, чтобы после настройки скачивать игры прямо из библиотеки каждого магазина. Это то же самое, что и в меню «Магазины игр», и изменить это можно позже; этот шаг также можно пропустить.</string>
+    <string name="wizard_need_notifications_permission">Разрешите уведомления!</string>
+    <string name="last_used_containers">Недавно использовавшиеся контейнеры</string>
+    <string name="last_used">Последнее использование: %1$s</string>
+    <string name="shortcuts_count">Ярлыков: %1$d</string>
 </resources>

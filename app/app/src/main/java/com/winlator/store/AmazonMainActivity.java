@@ -1,5 +1,6 @@
 package com.winlator.store;
 
+import com.winlator.ControllerActivity;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -23,7 +24,7 @@ import com.winlator.R;
  * Launched from the side menu (ID=11 / 0xb).
  * On resume (return from AmazonLoginActivity) refreshes card visibility.
  */
-public class AmazonMainActivity extends Activity {
+public class AmazonMainActivity extends ControllerActivity {
 
     private LinearLayout loginCard;
     private LinearLayout loggedInCard;

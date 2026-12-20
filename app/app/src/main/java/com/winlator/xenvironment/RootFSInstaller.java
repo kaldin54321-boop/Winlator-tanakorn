@@ -45,13 +45,27 @@ public abstract class RootFSInstaller {
         }
     }
 
+    public interface BytesProgressCallback {
+        void call(long downloadedBytes, long totalBytes);
+    }
+
     public static void install(final MainActivity activity) {
         final DownloadProgressDialog dialog = new DownloadProgressDialog(activity);
         dialog.show(R.string.installing_system_files);
-        install(activity, dialog::setProgress, (success) -> dialog.closeOnUiThread());
+        install(activity, (downloadedBytes, totalBytes) -> dialog.setProgressBytes(downloadedBytes, totalBytes),
+            (success) -> dialog.closeOnUiThread());
     }
 
     public static void install(final MainActivity activity, final Callback<Integer> progressCallback, final Callback<Boolean> callback) {
+        installInternal(activity, progressCallback, null, callback);
+    }
+
+    public static void install(final MainActivity activity, final BytesProgressCallback bytesProgressCallback, final Callback<Boolean> callback) {
+        installInternal(activity, null, bytesProgressCallback, callback);
+    }
+
+    private static void installInternal(final MainActivity activity, final Callback<Integer> progressCallback,
+                                        final BytesProgressCallback bytesProgressCallback, final Callback<Boolean> callback) {
         AppUtils.keepScreenOn(activity);
         RootFS rootFS = RootFS.find(activity);
         final File rootDir = rootFS.getRootDir();
@@ -69,6 +83,7 @@ public abstract class RootFSInstaller {
                     final int progress = (int)(((float)totalSize / contentLength) * 100);
                     activity.runOnUiThread(() -> {
                         if (progressCallback != null) progressCallback.call(progress);
+                        if (bytesProgressCallback != null) bytesProgressCallback.call(totalSize, contentLength);
                     });
                 }
                 return file;

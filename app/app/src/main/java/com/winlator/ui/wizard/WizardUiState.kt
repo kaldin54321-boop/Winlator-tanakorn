@@ -13,6 +13,12 @@ object WizardUiState {
     val stepText = MutableStateFlow("")
 
     @JvmStatic
+    val currentStep = MutableStateFlow(0)
+
+    @JvmStatic
+    val stepCount = MutableStateFlow(9)
+
+    @JvmStatic
     val titleText = MutableStateFlow("")
 
     @JvmStatic
@@ -54,6 +60,16 @@ object WizardUiState {
     @JvmStatic
     fun setStepText(value: String) {
         stepText.value = value
+    }
+
+    @JvmStatic
+    fun setCurrentStep(value: Int) {
+        currentStep.value = value
+    }
+
+    @JvmStatic
+    fun setStepCount(value: Int) {
+        stepCount.value = value
     }
 
     @JvmStatic

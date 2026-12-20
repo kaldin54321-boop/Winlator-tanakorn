@@ -2,6 +2,8 @@ package com.winlator.ui.wizard
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,10 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenuItem
@@ -31,14 +35,17 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.painterResource
@@ -91,18 +98,65 @@ object WizardPages {
 
     @Composable
     private fun WizardHeaderContent() {
-        val stepText by WizardUiState.stepText.collectAsState()
+        val currentStep by WizardUiState.currentStep.collectAsState()
+        val stepCount by WizardUiState.stepCount.collectAsState()
         val titleText by WizardUiState.titleText.collectAsState()
+        val colors = MaterialTheme.colorScheme
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Text(
-                text = stepText,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            // Visual step indicator (Bannerlator-style numbered circles with
+            // done/current states) replacing the "Step X of Y" words. The
+            // connectors stretch to fill the width so all steps fit any screen.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                for (i in 0 until stepCount) {
+                    val done = i < currentStep
+                    val current = i == currentStep
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(24.dp)
+                            .then(
+                                if (current) Modifier.background(colors.primary, CircleShape)
+                                else Modifier.border(
+                                    1.5.dp,
+                                    if (done) colors.primary else colors.outline,
+                                    CircleShape,
+                                ),
+                            ),
+                    ) {
+                        if (done) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        } else {
+                            Text(
+                                text = "${i + 1}",
+                                color = if (current) colors.onPrimary else colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    if (i < stepCount - 1) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(2.dp)
+                                .background(if (done) colors.primary else colors.outlineVariant),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = titleText,
                 style = MaterialTheme.typography.titleLarge,
@@ -166,35 +220,38 @@ object WizardPages {
 
     @Composable
     private fun WelcomeContent() {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Image(
-                painter = painterResource(R.mipmap.ic_launcher_foreground),
-                contentDescription = null,
-                modifier = Modifier.size(96.dp),
-            )
-            Text(
-                text = stringResource(R.string.wizard_welcome_title),
-                modifier = Modifier.padding(top = 16.dp),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = stringResource(R.string.wizard_welcome_message),
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
                 modifier = Modifier
+                    .align(Alignment.Center)
                     .fillMaxWidth()
-                    .padding(top = 12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Image(
+                    painter = painterResource(R.mipmap.ic_launcher_foreground),
+                    contentDescription = null,
+                    modifier = Modifier.size(96.dp),
+                )
+                Text(
+                    text = stringResource(R.string.wizard_welcome_title),
+                    modifier = Modifier.padding(top = 16.dp),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = stringResource(R.string.wizard_welcome_message),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 
@@ -467,13 +524,39 @@ object WizardPages {
                                     )
                                 }
                             }
+                            val presetMenuScrollState = rememberScrollState()
+                            var presetItemHeightPx by remember { mutableIntStateOf(0) }
+                            val selectedPresetIndex = presets.indexOfFirst { it.id == selectedPreset?.id }
+                            // Open scrolled to the ticked (selected) preset.
+                            LaunchedEffect(expanded, presetItemHeightPx, selectedPresetIndex) {
+                                if (expanded && selectedPresetIndex > 0 && presetItemHeightPx > 0) {
+                                    presetMenuScrollState.scrollTo(selectedPresetIndex * presetItemHeightPx)
+                                }
+                            }
                             androidx.compose.material3.DropdownMenu(
                                 expanded = expanded,
                                 onDismissRequest = { expanded = false },
+                                scrollState = presetMenuScrollState,
                             ) {
-                                presets.forEach { preset ->
+                                presets.forEachIndexed { presetIndex, preset ->
                                     DropdownMenuItem(
+                                        modifier = Modifier.onGloballyPositioned { coordinates ->
+                                            if (presetIndex == 0) presetItemHeightPx = coordinates.size.height
+                                        },
                                         text = { Text(preset.name) },
+                                        trailingIcon = if (preset.id == selectedPreset?.id) {
+                                            {
+                                                // Tick on the currently selected preset.
+                                                Icon(
+                                                    imageVector = Icons.Filled.Check,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
                                         onClick = {
                                             expanded = false
                                             onPresetSelected.accept(preset.id)
@@ -535,36 +618,39 @@ object WizardPages {
 
     @Composable
     private fun FinishedContent() {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.icon_confirm),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(96.dp),
-            )
-            Text(
-                text = stringResource(R.string.wizard_finished_title),
-                modifier = Modifier.padding(top = 16.dp),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = stringResource(R.string.wizard_finished_message),
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
                 modifier = Modifier
+                    .align(Alignment.Center)
                     .fillMaxWidth()
-                    .padding(top = 12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.icon_confirm),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(96.dp),
+                )
+                Text(
+                    text = stringResource(R.string.wizard_finished_title),
+                    modifier = Modifier.padding(top = 16.dp),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = stringResource(R.string.wizard_finished_message),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

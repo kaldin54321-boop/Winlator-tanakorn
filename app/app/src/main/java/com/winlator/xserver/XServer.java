@@ -254,7 +254,92 @@ public class XServer {
         }
     }
 
+    // Guest Y at/above which the host taskbar owns the strip (desktop
+    // sessions): button presses there are swallowed before they can fall
+    // through to Wine explorer's own taskbar underneath the host bar.
+    private volatile int hostBarStripTopY = -1;
+    private volatile boolean hostBarPressSuppressed;
+    private volatile HostInputListener hostInputListener;
+
+    /** Lets the desktop host taskbar/Start menu consume pointer input in guest coordinates. */
+    public interface HostInputListener {
+        /**
+         * Called for pointer button presses at guest coordinates. Return true
+         * to consume the press (the matching release is consumed too).
+         */
+        boolean onHostPointerButton(Pointer.Button button, int x, int y);
+
+        /**
+         * Called for wheel presses at guest coordinates. direction is -1 for
+         * up, +1 for down. Return true to consume.
+         */
+        boolean onHostPointerScroll(int direction, int x, int y);
+
+        /**
+         * Called for injected key presses/releases (input controls, keyboard).
+         * Return true to consume the key instead of sending it to the guest.
+         */
+        default boolean onHostKeyPress(XKeycode keycode, boolean pressed) {
+            return false;
+        }
+    }
+
+    public void setHostInputListener(HostInputListener listener) {
+        hostInputListener = listener;
+    }
+
+    public void setHostBarStripTopY(int topY) {
+        if (hostBarStripTopY == topY) return;
+        hostBarStripTopY = topY;
+        hostBarPressSuppressed = false;
+        try (XLock lock = lock(Lockable.WINDOW_MANAGER, Lockable.DRAWABLE_MANAGER, Lockable.INPUT_DEVICE)) {
+            windowManager.setWorkAreaBottom(topY);
+        }
+    }
+
+    public void clearHostBarStrip() {
+        if (hostBarStripTopY == -1 && hostBarPressSuppressed == false) return;
+        hostBarStripTopY = -1;
+        hostBarPressSuppressed = false;
+        try (XLock lock = lock(Lockable.WINDOW_MANAGER, Lockable.DRAWABLE_MANAGER, Lockable.INPUT_DEVICE)) {
+            windowManager.setWorkAreaBottom(-1);
+        }
+    }
+
+    private boolean isInHostBarStrip() {
+        if (hostBarStripTopY < 0 || pointer.getY() < hostBarStripTopY) return false;
+        // A guest popup menu/tooltip drawn above the host bar keeps its clicks.
+        try (XLock lock = lock(Lockable.WINDOW_MANAGER)) {
+            return !windowManager.isPopupAt(pointer.getClampedX(), pointer.getClampedY());
+        }
+    }
+
     public void injectPointerButtonPress(Pointer.Button buttonCode) {
+        // A previous touchpad tap consumed by the host may not have produced
+        // a guest release because the pointer button was never pressed.
+        hostBarPressSuppressed = false;
+        HostInputListener listener = hostInputListener;
+        if (listener != null) {
+            boolean consumed;
+            if (buttonCode == Pointer.Button.BUTTON_SCROLL_UP
+                    || buttonCode == Pointer.Button.BUTTON_SCROLL_DOWN) {
+                consumed = listener.onHostPointerScroll(
+                    buttonCode == Pointer.Button.BUTTON_SCROLL_UP ? -1 : 1,
+                    pointer.getClampedX(), pointer.getClampedY());
+            }
+            else {
+                consumed = listener.onHostPointerButton(buttonCode,
+                    pointer.getClampedX(), pointer.getClampedY());
+            }
+            if (consumed) {
+                hostBarPressSuppressed = true;
+                return;
+            }
+        }
+        if (isInHostBarStrip()) {
+            hostBarPressSuppressed = true;
+            return;
+        }
         try (XLock lock = lock(Lockable.WINDOW_MANAGER, Lockable.INPUT_DEVICE)) {
             pointer.setButton(buttonCode, true);
 
@@ -264,6 +349,10 @@ public class XServer {
     }
 
     public void injectPointerButtonRelease(Pointer.Button buttonCode) {
+        if (hostBarPressSuppressed) {
+            hostBarPressSuppressed = false;
+            return;
+        }
         try (XLock lock = lock(Lockable.WINDOW_MANAGER, Lockable.INPUT_DEVICE)) {
             pointer.setButton(buttonCode, false);
 
@@ -277,12 +366,16 @@ public class XServer {
     }
 
     public void injectKeyPress(XKeycode xKeycode, int keysym) {
+        HostInputListener listener = hostInputListener;
+        if (listener != null && listener.onHostKeyPress(xKeycode, true)) return;
         try (XLock lock = lock(Lockable.WINDOW_MANAGER, Lockable.INPUT_DEVICE)) {
             keyboard.setKeyPress(xKeycode.id, keysym);
         }
     }
 
     public void injectKeyRelease(XKeycode xKeycode) {
+        HostInputListener listener = hostInputListener;
+        if (listener != null && listener.onHostKeyPress(xKeycode, false)) return;
         try (XLock lock = lock(Lockable.WINDOW_MANAGER, Lockable.INPUT_DEVICE)) {
             keyboard.setKeyRelease(xKeycode.id);
         }

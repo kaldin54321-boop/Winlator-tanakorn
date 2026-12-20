@@ -1,5 +1,6 @@
 package com.winlator.store.xbox
 
+import com.winlator.ControllerActivity
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -24,7 +25,7 @@ import com.winlator.R
  * The Xbox library and Microsoft Store search. The library lists the PC games the signed-in account
  * owns or has through PC Game Pass; searching queries the Microsoft Store catalog.
  */
-class XboxGamesActivity : Activity() {
+class XboxGamesActivity : ControllerActivity() {
     private lateinit var accountView: TextView
     private lateinit var statusView: TextView
     private lateinit var searchField: EditText

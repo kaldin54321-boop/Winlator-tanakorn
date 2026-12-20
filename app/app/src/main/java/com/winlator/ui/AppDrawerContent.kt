@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Memory
@@ -37,9 +38,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -55,6 +60,7 @@ private data class DrawerEntry(
 )
 
 private val libraryEntries = listOf(
+    DrawerEntry(R.id.menu_item_homepage, R.string.home, Icons.Filled.Home),
     DrawerEntry(R.id.menu_item_shortcuts, R.string.shortcuts, Icons.AutoMirrored.Filled.OpenInNew),
     DrawerEntry(R.id.menu_item_stores, R.string.game_stores, Icons.Filled.Storefront),
     DrawerEntry(R.id.menu_item_containers, R.string.containers, Icons.Filled.FolderOpen),
@@ -80,7 +86,19 @@ fun AppDrawerContent(
     storage: StorageSnapshot,
     onSelect: (Int) -> Unit,
     onAbout: () -> Unit,
+    focusRequest: Int = 0,
 ) {
+    val focusRequesters = remember { mutableMapOf<Int, FocusRequester>() }
+
+    // The controller opens the drawer with START / the hamburger; put focus on
+    // the current section (or the first row) so D-pad navigation starts there.
+    LaunchedEffect(focusRequest) {
+        if (focusRequest > 0) {
+            val requester = focusRequesters[selectedMenuId] ?: focusRequesters.values.firstOrNull()
+            requester?.requestFocus()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxHeight()
@@ -94,18 +112,19 @@ fun AppDrawerContent(
                 .padding(vertical = 8.dp),
         ) {
             SectionHeader(R.string.drawer_library)
-            libraryEntries.forEach { DrawerItem(it, selectedMenuId, onSelect) }
+            libraryEntries.forEach { DrawerItem(it, selectedMenuId, onSelect, focusRequesters) }
             SectionDivider()
             SectionHeader(R.string.drawer_tools)
-            toolEntries.forEach { DrawerItem(it, selectedMenuId, onSelect) }
+            toolEntries.forEach { DrawerItem(it, selectedMenuId, onSelect, focusRequesters) }
             SectionDivider()
             SectionHeader(R.string.drawer_system)
-            systemEntries.forEach { DrawerItem(it, selectedMenuId, onSelect) }
+            systemEntries.forEach { DrawerItem(it, selectedMenuId, onSelect, focusRequesters) }
             DrawerRow(
                 label = stringResource(R.string.about),
                 icon = Icons.Filled.Info,
                 selected = false,
                 onClick = onAbout,
+                focusRequester = focusRequesters.getOrPut(R.id.menu_item_about) { FocusRequester() },
             )
             Spacer(Modifier.height(12.dp))
         }
@@ -133,12 +152,18 @@ private fun SectionDivider() {
 }
 
 @Composable
-private fun DrawerItem(entry: DrawerEntry, selectedMenuId: Int, onSelect: (Int) -> Unit) {
+private fun DrawerItem(
+    entry: DrawerEntry,
+    selectedMenuId: Int,
+    onSelect: (Int) -> Unit,
+    focusRequesters: MutableMap<Int, FocusRequester>,
+) {
     DrawerRow(
         label = stringResource(entry.label),
         icon = entry.icon,
         selected = selectedMenuId == entry.id,
         onClick = { onSelect(entry.id) },
+        focusRequester = focusRequesters.getOrPut(entry.id) { FocusRequester() },
     )
 }
 
@@ -148,6 +173,7 @@ private fun DrawerRow(
     icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
+    focusRequester: FocusRequester,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val background = if (selected) accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface
@@ -158,6 +184,7 @@ private fun DrawerRow(
             .padding(horizontal = 10.dp, vertical = 2.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(background)
+            .focusRequester(focusRequester)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 11.dp),
     ) {

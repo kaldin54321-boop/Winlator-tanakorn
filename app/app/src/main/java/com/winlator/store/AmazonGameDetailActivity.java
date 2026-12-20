@@ -1,5 +1,6 @@
 package com.winlator.store;
 
+import com.winlator.ControllerActivity;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -38,7 +39,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   RESULT_CANCELED — nothing changed
  *   RESULT_REFRESH  — install state changed
  */
-public class AmazonGameDetailActivity extends Activity {
+public class AmazonGameDetailActivity extends ControllerActivity {
 
     public static final int RESULT_REFRESH = 100;
     private static final String TAG = "BH_AMAZON_DETAIL";
@@ -354,7 +355,7 @@ public class AmazonGameDetailActivity extends Activity {
     // ── Uninstall ─────────────────────────────────────────────────────────────
 
     private void confirmUninstall() {
-        new AlertDialog.Builder(this)
+        new com.winlator.widget.ControllerAlertDialogBuilder(this)
             .setTitle(getString(R.string.store_uninstall_title, title))
             .setMessage(getString(R.string.store_uninstall_message))
             .setPositiveButton(getString(R.string.store_uninstall), (d, w) -> {
@@ -430,7 +431,7 @@ public class AmazonGameDetailActivity extends Activity {
             labels[i] = (parent != null) ? parent.getName() + "/" + f.getName() : f.getName();
         }
         uiHandler.post(() ->
-            new AlertDialog.Builder(this)
+            new com.winlator.widget.ControllerAlertDialogBuilder(this)
                 .setTitle(getString(R.string.store_select_exe))
                 .setItems(labels, (d, which) ->
                     new Thread(() -> onSelected.accept(candidates.get(which))).start())

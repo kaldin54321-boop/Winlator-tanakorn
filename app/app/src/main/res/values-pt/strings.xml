@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Winlator@Frost</string>
+    <string name="use_xr">"Usar integração OpenXR"</string>
+    <string name="primary_controller">"Controle principal"</string>
+    <string name="left_controller">"Controle esquerdo"</string>
+    <string name="right_controller">"Controle direito"</string>
+    <string name="controller_mapping">"Mapeamento de botões do controle"</string>
+    <string name="christmas_greeting_message">"Feliz Natal e próspero Ano Novo 2027🎄! Desejamos a você uma temporada de festas maravilhosa, dias relaxantes conosco e que aproveite o aumento de FPS imersivo em todos os jogos deste emulador como presente de Natal."</string>
     <string name="run">Executar</string>
     <string name="edit">Editar</string>
     <string name="remove">Remover</string>
@@ -36,6 +42,7 @@
     <string name="binding_down">Mapeamento Abaixo</string>
     <string name="binding_left">Mapeamento Esquerda</string>
     <string name="overlay_opacity">Opacidade de Sobreposição</string>
+    <string name="control_style">Estilo de controle</string>
     <string name="opacity">Opacidade</string>
     <string name="profile">Perfil</string>
     <string name="select_profile">Selecione o Perfil</string>
@@ -462,13 +469,13 @@
     <string name="wizard_welcome_title">Bem-vindo ao Winlator@Frost</string>
     <string name="wizard_welcome_message">Bem-vindo ao Winlator@Frost! O mod oficial do Winlator mais famoso e avançado, com recursos incríveis esperando por você para experimentar! Vamos começar com uma configuração rápida</string>
     <string name="wizard_permissions_title">Permissões</string>
-    <string name="wizard_permissions_message">O Winlator@Frost precisa de acesso a arquivos para instalar o sistema base.</string>
+    <string name="wizard_permissions_message">O Winlator@Frost precisa de acesso a arquivos para instalar os arquivos do sistema (rootfs). As permissões principais de acesso a arquivos e de notificações são obrigatórias. As notificações também são usadas pela atividade de tela XServer durante uma sessão de jogo, portanto devem ser permitidas para continuar. A permissão de acesso a todos os arquivos é opcional e usada apenas para gerenciar arquivos mais facilmente.</string>
     <string name="wizard_files_access">Acesso a arquivos (obrigatório)</string>
     <string name="wizard_files_access_description">Permite instalar os arquivos de sistema (rootfs).</string>
     <string name="wizard_all_files_access">Acesso a Todos os Arquivos (opcional)</string>
     <string name="wizard_all_files_access_description">Permite gerenciar arquivos em qualquer lugar do dispositivo.</string>
-    <string name="wizard_notifications_access">Notificações (recomendado)</string>
-    <string name="wizard_notifications_access_description">Permite notificações de novas notícias, vídeos e publicações do fórum no Social Hub.</string>
+    <string name="wizard_notifications_access">Notificações (obrigatório)</string>
+    <string name="wizard_notifications_access_description">Permite notificações de novas notícias, vídeos e postagens no fórum do Social Hub, e da atividade de tela XServer durante uma sessão de jogo. Obrigatório para continuar a configuração. Se nenhum popup de permissão aparecer ao tocar em Permitir, você será levado às configurações de notificação do sistema.</string>
     <string name="wizard_grant">Conceder</string>
     <string name="wizard_granted">Concedido</string>
     <string name="wizard_not_granted">Não concedido</string>
@@ -555,7 +562,7 @@
     <string name="about_paypal">PayPal</string>
     <string name="about_kofi">Ko-Fi</string>
     <string name="about_buymeacoffee">Buy me a coffee</string>
-    <string name="about_credits_special_thanks">Um agradecimento especial à minha IA digital, &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; e &lt;a href="https://gemini.google.com"&gt;Gemini 3.8 Flash&lt;/a&gt; por me ajudarem a implementar muitas coisas úteis dentro deste mod do Winlator</string>
+    <string name="about_credits_special_thanks">Um agradecimento especial à minha IA digital, &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; e &lt;a href="https://gemini.google.com"&gt;Gemini 4 Neon&lt;/a&gt; por me ajudarem a implementar muitas coisas úteis dentro deste mod do Winlator</string>
     <string name="about_credits_glibc">Patches do GLIBC por</string>
     <string name="about_credits_dgvoodoo">dgVoodoo</string>
     <string name="about_credits_vegas">Vegas por</string>
@@ -1111,7 +1118,7 @@
         <item quantity="one">%1$d resposta</item>
         <item quantity="other">%1$d respostas</item>
     </plurals>
-    <string name="panvk_driver_hint">O Mesa PanVK 26.3 incluído (Mesa upstream + kbase) é oferecido para GPUs Mali que o pacote FristOneRR não cobre, incluindo os modelos CSF mais recentes. GPUs Mali listadas pelo FristOneRR (ex.: Mali-G57) usam o pacote FristOneRR 3.7 incluído. Pacotes criados com Termux, como 2.0-rc1, precisam de libz.so.1/libzstd.so.1 e não podem ser carregados neste aplicativo.</string>
+    <string name="panvk_driver_hint">O Mesa PanVK 26.3 incluído (Mesa upstream + kbase) é oferecido para GPUs Mali que o pacote FristOneRR não cobre, incluindo os modelos CSF mais recentes. GPUs Mali listadas pelo FristOneRR (ex.: Mali-G57) usam o pacote FristOneRR 4.0.1 incluído. Pacotes criados com Termux, como 2.0-rc1, precisam de libz.so.1/libzstd.so.1 e não podem ser carregados neste aplicativo.</string>
     <string name="panvk_driver_unloadable">O driver PanVK %1$s não pode ser carregado nesta compilação (faltando: %2$s). Selecione outro driver PanVK. Iniciando sem PanVK.</string>
     <string name="panvk_driver_auto_switched">O driver PanVK %1$s não pode ser carregado (faltando: %2$s). Usando %3$s em vez disso.</string>
     <string name="panvk_driver_library_missing">O driver PanVK %1$s não tem biblioteca Vulkan; reinstale um pacote de driver completo.</string>
@@ -1175,6 +1182,9 @@
     <string name="box64_wine11_auto_upgrade">O Wine %1$s precisa do Box64 %2$s para alinhamento correto de memória; usando-o em vez de %3$s nesta sessão.</string>
     <string name="wine11_virgl_fallback">O Wine 11 precisa do renderizador OpenGL VirGL nesta versão (Gladio não implementa glXCreatePbuffer). Usando VirGL para esta sessão; selecione VirGL como driver OpenGL nas configurações do contêiner para mantê-lo.</string>
     <string name="box64_wine11_fallback">O Box64 %1$s causa falha no Wine %2$s ao iniciar nesta versão — executando o Box64 %3$s em seu lugar para permitir a inicialização do jogo.</string>
+    <string name="dxvk_system_unsupported_fallback">O DXVK %1$s não é suportado pelo driver Vulkan do sistema desta GPU. Alternando para o DXVK %2$s.</string>
+    <string name="enabled_async">Ativar Async</string>
+    <string name="enabled_async_cache">Ativar Cache Async</string>
     <string name="fetch">Obter</string>
     <string name="searching_game_info_online">Buscando informações do jogo online…</string>
     <string name="game_info_not_found_online">Nenhuma informação do jogo encontrada online</string>
@@ -1356,4 +1366,15 @@
     <string name="wizard_theme_title">Tema</string>
     <string name="box64_env_var_no_help">Ainda não há ajuda disponível para esta opção.</string>
     <string name="theme_mode">Modo de tema</string>
+    <string name="homepage_quick_actions">Ações rápidas</string>
+    <string name="continue_playing">Continuar jogando</string>
+    <string name="recently_played">Jogado recentemente</string>
+    <string name="last_played">Última vez jogado: %1$s</string>
+    <string name="total_playtime">Tempo de jogo: %1$s</string>
+    <string name="wizard_stores_title">Configuração das lojas de jogos</string>
+    <string name="wizard_stores_message">Entre agora nas suas contas das lojas de jogos para poder baixar seus jogos diretamente da biblioteca de cada loja após a configuração. É o mesmo que o menu Lojas de jogos e pode ser alterado depois; você também pode pular esta etapa.</string>
+    <string name="wizard_need_notifications_permission">Conceda a permissão de notificações!</string>
+    <string name="last_used_containers">Contêineres usados recentemente</string>
+    <string name="last_used">Usado pela última vez: %1$s</string>
+    <string name="shortcuts_count">%1$d atalhos</string>
 </resources>

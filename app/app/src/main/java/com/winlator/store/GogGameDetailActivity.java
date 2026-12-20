@@ -1,5 +1,6 @@
 package com.winlator.store;
 
+import com.winlator.ControllerActivity;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -46,7 +47,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   RESULT_CANCELED  — nothing changed
  *   RESULT_REFRESH   — install state changed (uninstall, exe set); caller should refresh card
  */
-public class GogGameDetailActivity extends Activity {
+public class GogGameDetailActivity extends ControllerActivity {
 
     public static final int RESULT_REFRESH = 100;
 
@@ -378,7 +379,7 @@ public class GogGameDetailActivity extends Activity {
     // ── Uninstall ─────────────────────────────────────────────────────────────
 
     private void confirmUninstall() {
-        new AlertDialog.Builder(this)
+        new com.winlator.widget.ControllerAlertDialogBuilder(this)
             .setTitle(getString(R.string.store_uninstall_title, title))
             .setMessage(getString(R.string.store_uninstall_message))
             .setPositiveButton(getString(R.string.store_uninstall), (d, w) -> doUninstall())
@@ -468,7 +469,7 @@ public class GogGameDetailActivity extends Activity {
             labels[i] = (parent != null) ? parent.getName() + "/" + f.getName() : f.getName();
         }
         uiHandler.post(() ->
-            new AlertDialog.Builder(this)
+            new com.winlator.widget.ControllerAlertDialogBuilder(this)
                 .setTitle(getString(R.string.store_select_exe))
                 .setItems(labels, (d, which) ->
                     new Thread(() -> onSelected.accept(candidates.get(which))).start())

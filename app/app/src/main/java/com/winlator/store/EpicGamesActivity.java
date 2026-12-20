@@ -8,6 +8,7 @@
  */
 package com.winlator.store;
 
+import com.winlator.ControllerActivity;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -62,7 +63,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   epic_cache          — JSON array of library cache
  *   epic_view_mode      — "list" / "grid" / "poster"
  */
-public class EpicGamesActivity extends Activity {
+public class EpicGamesActivity extends ControllerActivity {
 
     private static final String TAG           = "BH_EPIC";
     private static final String PREFS_NAME    = "bh_epic_prefs";
@@ -989,7 +990,7 @@ public class EpicGamesActivity extends Activity {
         freeTV.setTextSize(14f);
         content.addView(freeTV);
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = new com.winlator.widget.ControllerAlertDialogBuilder(this)
                 .setTitle(getString(R.string.store_install_title, game.title))
                 .setView(content)
                 .setPositiveButton(getString(R.string.store_install), null)
@@ -1116,7 +1117,7 @@ public class EpicGamesActivity extends Activity {
             container.addView(setExeBtn, lp);
         }
 
-        AlertDialog.Builder b = new AlertDialog.Builder(this)
+        AlertDialog.Builder b = new com.winlator.widget.ControllerAlertDialogBuilder(this)
                 .setTitle(game.title)
                 .setView(container)
                 .setPositiveButton(getString(R.string.store_close), null);
@@ -1153,7 +1154,7 @@ public class EpicGamesActivity extends Activity {
                     : f.getName();
         }
         uiHandler.post(() ->
-            new AlertDialog.Builder(this)
+            new com.winlator.widget.ControllerAlertDialogBuilder(this)
                 .setTitle(getString(R.string.store_select_exe))
                 .setItems(labels, (d, which) ->
                     new Thread(() -> onSelected.accept(candidates.get(which))).start())

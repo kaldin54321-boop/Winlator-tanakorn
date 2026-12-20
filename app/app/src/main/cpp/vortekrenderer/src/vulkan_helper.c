@@ -15,6 +15,28 @@ static VkBool32 debugReportCallback(VkDebugReportFlagsEXT flags, VkDebugReportOb
 }
 #endif
 
+static bool physicalDeviceHasExtension(VulkanWrapper* wrapper, VkPhysicalDevice physicalDevice, const char* extensionName) {
+    uint32_t propertyCount = 0;
+    if (!wrapper->vkEnumerateDeviceExtensionProperties ||
+        wrapper->vkEnumerateDeviceExtensionProperties(physicalDevice, NULL, &propertyCount, NULL) != VK_SUCCESS ||
+        propertyCount == 0) return false;
+
+    VkExtensionProperties* properties = calloc(propertyCount, sizeof(VkExtensionProperties));
+    if (!properties) return false;
+
+    bool found = false;
+    if (wrapper->vkEnumerateDeviceExtensionProperties(physicalDevice, NULL, &propertyCount, properties) == VK_SUCCESS) {
+        for (uint32_t i = 0; i < propertyCount; i++) {
+            if (strcmp(properties[i].extensionName, extensionName) == 0) {
+                found = true;
+                break;
+            }
+        }
+    }
+    free(properties);
+    return found;
+}
+
 static bool isExternalMemoryHandleTypeSupported(VulkanWrapper* wrapper, VkPhysicalDevice physicalDevice, VkExternalMemoryHandleTypeFlagBits handleType) {
     VkPhysicalDeviceExternalBufferInfo bufferInfo = {0};
     bufferInfo.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_BUFFER_INFO;
@@ -78,6 +100,15 @@ static void setupExposedDeviceExtensions(VkContext* context) {
         ArrayList_free(context->exposedDeviceExtensions, true);
         context->exposedDeviceExtensions = ArrayList_fromStrings(globalExposedDeviceExtensions, ARRAY_SIZE(globalExposedDeviceExtensions));
     }
+    // DXVK 1.10.3/2.x hard-require VK_EXT_transform_feedback + the
+    // transformFeedback/geometryStreams feature bits for D3D10/11. When the
+    // host driver cannot provide them (e.g. stock Qualcomm Adreno 6xx Vulkan
+    // 1.1 drivers), advertise an emulated extension to DXVK so D3D11 device
+    // creation succeeds; the host device is created without the extension
+    // and transform-feedback command handlers become no-ops.
+    context->emulateTransformFeedback = context->engineID == VK_ENGINE_ID_DXVK
+        && (!context->hostTransformFeedbackExtension || !context->hostTransformFeedback || !context->hostGeometryStreams);
+
     if (context->driverID == VK_DRIVER_ID_MESA_PANVK && !context->fristonerrWrapper) {
         // Parity with FristOneRR-Wrapper 3.0, which is the only wrapper the
         // FristOneRR PanVK driver is validated against. The wrapper exposes
@@ -178,7 +209,28 @@ void initVulkanInstance(VkContext* context, VkInstance instance, const VkApplica
         context->engineVersion = applicationInfo->engineVersion;
     }
 
+    // Probe the underlying driver's real VK_EXT_transform_feedback support.
+    // Stock Adreno 6xx/other Vulkan 1.1 drivers lack it, which makes DXVK
+    // reject every D3D10/11 feature level (FL10_0/10_1/11_0) and makes Unity
+    // fail with "Failed to initialize graphics". Vortek emulates the
+    // extension for DXVK in that case (see setupExposedDeviceExtensions).
+    context->hostTransformFeedbackExtension = physicalDeviceHasExtension(context->wrapper, physicalDevices[0], VK_EXT_TRANSFORM_FEEDBACK_EXTENSION_NAME);
+    if (context->hostTransformFeedbackExtension) {
+        VkPhysicalDeviceTransformFeedbackFeaturesEXT transformFeedbackFeatures = {0};
+        transformFeedbackFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TRANSFORM_FEEDBACK_FEATURES_EXT;
+        VkPhysicalDeviceFeatures2 features2 = {0};
+        features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+        features2.pNext = &transformFeedbackFeatures;
+        context->wrapper->vkGetPhysicalDeviceFeatures2(physicalDevices[0], &features2);
+        context->hostTransformFeedback = transformFeedbackFeatures.transformFeedback != VK_FALSE;
+        context->hostGeometryStreams = transformFeedbackFeatures.geometryStreams != VK_FALSE;
+    }
+
     setupExposedDeviceExtensions(context);
+
+    println("vortek: transform feedback ext=%d feature=%d geometryStreams=%d emulate=%d",
+        context->hostTransformFeedbackExtension, context->hostTransformFeedback,
+        context->hostGeometryStreams, context->emulateTransformFeedback);
 
 #if ENABLE_VALIDATION_LAYER
     VkDebugReportCallbackCreateInfoEXT debugCreateInfo = {0};
@@ -379,13 +431,29 @@ void checkDeviceMemoryProperties(VkContext* context, VkPhysicalDeviceMemoryPrope
     }
 }
 
-void disableUnsupportedDeviceFeatures(VulkanWrapper* wrapper, VkPhysicalDevice physicalDevice, VkDeviceCreateInfo* createInfo) {
-    VkPhysicalDeviceTransformFeedbackFeaturesEXT* transformFeedbackFeatures = findNextVkStructure(createInfo->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TRANSFORM_FEEDBACK_FEATURES_EXT);
+void disableUnsupportedDeviceFeatures(VkContext* context, VkPhysicalDevice physicalDevice, VkDeviceCreateInfo* createInfo) {
+    VulkanWrapper* wrapper = context->wrapper;
+
+    VkPhysicalDeviceTransformFeedbackFeaturesEXT* transformFeedbackFeatures = findNextVkStructure((void*)createInfo->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TRANSFORM_FEEDBACK_FEATURES_EXT);
     if (transformFeedbackFeatures) {
-        VkPhysicalDeviceFeatures2 features = {0};
-        features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
-        features.pNext = transformFeedbackFeatures;
-        wrapper->vkGetPhysicalDeviceFeatures2(physicalDevice, &features);
+        if (!context->hostTransformFeedbackExtension) {
+            // Emulated for DXVK on drivers without VK_EXT_transform_feedback:
+            // the extension is stripped from the host extension list below and
+            // the feature struct must not reach the host vkCreateDevice.
+            createInfo->pNext = removeNextVkStructure((void*)createInfo->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TRANSFORM_FEEDBACK_FEATURES_EXT);
+        }
+        else {
+            // Vortek exposes the emulated bits as enabled to DXVK so device
+            // creation succeeds; only forward feature bits the host owns.
+            VkPhysicalDeviceTransformFeedbackFeaturesEXT hostFeatures = {0};
+            hostFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TRANSFORM_FEEDBACK_FEATURES_EXT;
+            VkPhysicalDeviceFeatures2 features = {0};
+            features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+            features.pNext = &hostFeatures;
+            wrapper->vkGetPhysicalDeviceFeatures2(physicalDevice, &features);
+            transformFeedbackFeatures->transformFeedback = (transformFeedbackFeatures->transformFeedback && hostFeatures.transformFeedback) ? VK_TRUE : VK_FALSE;
+            transformFeedbackFeatures->geometryStreams = (transformFeedbackFeatures->geometryStreams && hostFeatures.geometryStreams) ? VK_TRUE : VK_FALSE;
+        }
     }
 
     VkPhysicalDeviceFeatures* enabledFeatures = (VkPhysicalDeviceFeatures*)createInfo->pEnabledFeatures;
@@ -457,6 +525,12 @@ VkExtensionProperties* getExposedDeviceExtensionProperties(VkContext* context, V
 
     injectExtensions2(context, &dstProperties, propertyCount,
                       globalImplementedDeviceExtensions, ARRAY_SIZE(globalImplementedDeviceExtensions), NULL, 0);
+
+    if (context->emulateTransformFeedback) {
+        const char* emulatedExtensions[] = {VK_EXT_TRANSFORM_FEEDBACK_EXTENSION_NAME};
+        injectExtensions2(context, &dstProperties, propertyCount,
+                          emulatedExtensions, ARRAY_SIZE(emulatedExtensions), NULL, 0);
+    }
     return dstProperties;
 }
 
@@ -527,7 +601,7 @@ void checkDeviceProperties(VkContext* context, VkPhysicalDeviceProperties* prope
     if (mapPlacedProperties) mapPlacedProperties->minPlacedMemoryMapAlignment = getpagesize();
 }
 
-void checkDeviceFeatures(VkPhysicalDeviceFeatures* features, void* pNext) {
+void checkDeviceFeatures(VkContext* context, VkPhysicalDeviceFeatures* features, void* pNext) {
     features->textureCompressionBC = VK_TRUE;
     features->depthClamp = VK_TRUE;
     features->depthBiasClamp = VK_TRUE;
@@ -555,6 +629,16 @@ void checkDeviceFeatures(VkPhysicalDeviceFeatures* features, void* pNext) {
         mapMemoryPlacedFeatures->memoryMapPlaced = VK_TRUE;
         mapMemoryPlacedFeatures->memoryMapRangePlaced = VK_FALSE;
         mapMemoryPlacedFeatures->memoryUnmapReserve = VK_TRUE;
+    }
+
+    // DXVK requires both transformFeedback and geometryStreams for D3D10/11
+    // feature levels. Report them as available when Vortek emulates the
+    // extension; disableUnsupportedDeviceFeatures masks the bits back to the
+    // host's real capabilities when the host device is created.
+    VkPhysicalDeviceTransformFeedbackFeaturesEXT* transformFeedbackFeatures = findNextVkStructure(pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TRANSFORM_FEEDBACK_FEATURES_EXT);
+    if (transformFeedbackFeatures && context && context->emulateTransformFeedback) {
+        transformFeedbackFeatures->transformFeedback = VK_TRUE;
+        transformFeedbackFeatures->geometryStreams = VK_TRUE;
     }
 }
 

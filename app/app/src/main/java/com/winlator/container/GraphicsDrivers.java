@@ -105,6 +105,9 @@ public abstract class GraphicsDrivers {
     }
 
     public static String getDefaultDriver(Context context) {
-        return GPUHelper.getAdrenoModelId(context) > 0 ? GraphicsDrivers.TURNIP+","+GraphicsDrivers.DEFAULT_OPENGL_DRIVER : GraphicsDrivers.VORTEK+","+GraphicsDrivers.DEFAULT_OPENGL_DRIVER;
+        // Vulkan default by chipset: Turnip on Adreno 6xx/7xx/8xx with
+        // Turnip support, Vortek everywhere else (incl. Adreno 5xx and
+        // the unsupported 613/710/720/732/810 models).
+        return GPUHelper.isTurnipSupported(context) ? TURNIP+","+DEFAULT_OPENGL_DRIVER : VORTEK+","+DEFAULT_OPENGL_DRIVER;
     }
 }

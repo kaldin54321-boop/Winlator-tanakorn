@@ -233,7 +233,7 @@ public class WinHandler {
         });
     }
 
-    public String getExecutablePath(final int processId) {
+    public synchronized String getExecutablePath(final int processId) {
         AtomicReference<String> pathRef = new AtomicReference<>("");
         requestCallback = pathRef::set;
         addAction(() -> {
@@ -293,6 +293,7 @@ public class WinHandler {
 
     public void stop() {
         running = false;
+        gamepadHandler.stopRumble();
 
         if (socket != null) {
             socket.close();

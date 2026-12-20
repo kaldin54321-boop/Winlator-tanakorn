@@ -88,7 +88,8 @@ object TaskManagerContent {
     @JvmStatic
     fun initView(view: ComposeView, state: TaskManagerUiState, actions: TaskManagerActions) {
         view.setContent {
-            WinlatorTheme {
+            // XServer task-manager dialog: no Christmas decoration.
+            WinlatorTheme(christmasDecoration = false) {
                 TaskManagerScreen(state, actions)
             }
         }

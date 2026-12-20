@@ -31,7 +31,7 @@ public class WineAppsDialog extends ContentDialog {
             dismiss();
         });
         findViewById(R.id.BTWineWordpad).setOnClickListener((v) -> {
-            activity.getWinHandler().exec("wordpad.exe", "");
+            activity.getWinHandler().exec("write.exe", "");
             dismiss();
         });
     }

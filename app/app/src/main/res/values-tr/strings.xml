@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Winlator@Frost</string>
+    <string name="use_xr">"OpenXR entegrasyonunu kullan"</string>
+    <string name="primary_controller">"Birincil denetleyici"</string>
+    <string name="left_controller">"Sol denetleyici"</string>
+    <string name="right_controller">"Sağ denetleyici"</string>
+    <string name="controller_mapping">"Denetleyici düğme eşlemesi"</string>
+    <string name="christmas_greeting_message">"Mutlu Noeller ve Mutlu Yeni Yıl 2027🎄! Harika bir tatil sezonu, bizimle rahat günler geçirmenizi ve bu öykünücüdeki tüm oyunlarda sürükleyici FPS artışının tadını bir Noel hediyesi olarak çıkarmanızı dileriz."</string>
     <string name="run">Çalıştır</string>
     <string name="edit">Düzenle</string>
     <string name="remove">Kaldır</string>
@@ -36,6 +42,7 @@
     <string name="binding_down">Aşağı Ataması</string>
     <string name="binding_left">Sol Ataması</string>
     <string name="overlay_opacity">Katman Saydamlığı</string>
+    <string name="control_style">Kontrol stili</string>
     <string name="opacity">Saydamlık</string>
     <string name="profile">Profil</string>
     <string name="select_profile">Profil Seçin</string>
@@ -459,13 +466,13 @@
     <string name="wizard_welcome_title">Winlator@Frost\'a Hoş Geldiniz</string>
     <string name="wizard_welcome_message">Winlator@Frost\'a Hoş Geldiniz! En ünlü ve gelişmiş resmi Winlator modu, denemenizi bekleyen heyecan verici özellikleriyle sizleri bekliyor! Hızlı bir kurulumla başlayalım</string>
     <string name="wizard_permissions_title">İzinler</string>
-    <string name="wizard_permissions_message">Winlator@Frost sistem kurulumu için dosya erişim iznine ihtiyaç duyar.</string>
+    <string name="wizard_permissions_message">Winlator@Frost, sistem dosyalarını (rootfs) yüklemek için dosya erişimine ihtiyaç duyar. Ana Dosya erişimi ve Bildirim izinleri zorunludur. Bildirimler, bir oyun oturumu çalışırken XServer görüntü etkinliği tarafından da kullanılır, bu nedenle devam etmek için izin verilmelidir. Tüm Dosyalara erişim izni isteğe bağlıdır ve yalnızca dosyaları daha kolay yönetmek için kullanılır.</string>
     <string name="wizard_files_access">Dosya erişimi (gerekli)</string>
     <string name="wizard_files_access_description">Sistem dosyalarının yüklenmesine izin verir.</string>
     <string name="wizard_all_files_access">Tüm Dosyalara Erişim (isteğe bağlı)</string>
     <string name="wizard_all_files_access_description">Depolamada dosya yönetimini sağlar.</string>
-    <string name="wizard_notifications_access">Bildirimler (önerilir)</string>
-    <string name="wizard_notifications_access_description">Social Hub\'daki yeni haberler, videolar ve forum gönderileri için bildirimlere izin verir.</string>
+    <string name="wizard_notifications_access">Bildirimler (zorunlu)</string>
+    <string name="wizard_notifications_access_description">Yeni Social Hub haberleri, videoları ve forum gönderileri için bildirimlere ve bir oyun oturumu çalışırken XServer görüntü etkinliğinin bildirimlerine izin verir. Kuruluma devam etmek için zorunludur. İzin ver\'e dokunduğunuzda bir izin açılır penceresi görüntülenmezse, bunun yerine sistem bildirim ayarlarına yönlendirilirsiniz.</string>
     <string name="wizard_grant">İzin Ver</string>
     <string name="wizard_granted">İzin Verildi</string>
     <string name="wizard_not_granted">İzin Verilmedi</string>
@@ -552,7 +559,7 @@
     <string name="about_paypal">PayPal</string>
     <string name="about_kofi">Ko-Fi</string>
     <string name="about_buymeacoffee">Buy me a coffee</string>
-    <string name="about_credits_special_thanks">Bu Winlator modunun içinde birçok faydalı şeyi uygulamama yardımcı olan dijital yapay zekalarım &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; ve &lt;a href="https://gemini.google.com"&gt;Gemini 3.8 Flash&lt;/a&gt;\'a özel teşekkürler</string>
+    <string name="about_credits_special_thanks">Bu Winlator modunun içinde birçok faydalı şeyi uygulamama yardımcı olan dijital yapay zekalarım &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; ve &lt;a href="https://gemini.google.com"&gt;Gemini 4 Neon&lt;/a&gt;\'a özel teşekkürler</string>
     <string name="about_credits_glibc">GLIBC Yamaları:</string>
     <string name="about_credits_dgvoodoo">dgVoodoo</string>
     <string name="about_credits_vegas">Vegas:</string>
@@ -1107,7 +1114,7 @@
         <item quantity="one">%1$d yanıt</item>
         <item quantity="other">%1$d yanıt</item>
     </plurals>
-    <string name="panvk_driver_hint">Paketle gelen Mesa PanVK 26.3 (upstream Mesa + kbase), FristOneRR paketinin kapsamadığı Mali GPU\'lar için sunulur; yeni CSF modelleri dahil. FristOneRR\'nin listelediği Mali GPU\'lar (örn. Mali-G57) paketle gelen FristOneRR 3.7 paketini kullanır. 2.0-rc1 gibi Termux ile derlenen paketler libz.so.1/libzstd.so.1 gerektirir ve bu uygulamada yüklenemez.</string>
+    <string name="panvk_driver_hint">Paketle gelen Mesa PanVK 26.3 (upstream Mesa + kbase), FristOneRR paketinin kapsamadığı Mali GPU\'lar için sunulur; yeni CSF modelleri dahil. FristOneRR\'nin listelediği Mali GPU\'lar (örn. Mali-G57) paketle gelen FristOneRR 4.0.1 paketini kullanır. 2.0-rc1 gibi Termux ile derlenen paketler libz.so.1/libzstd.so.1 gerektirir ve bu uygulamada yüklenemez.</string>
     <string name="panvk_driver_unloadable">PanVK sürücüsü %1$s bu derlemede yüklenemiyor (eksik: %2$s). Farklı bir PanVK sürücüsü seçin. PanVK olmadan başlatılıyor.</string>
     <string name="panvk_driver_auto_switched">PanVK sürücüsü %1$s yüklenemiyor (eksik: %2$s). Bunun yerine %3$s kullanılıyor.</string>
     <string name="panvk_driver_library_missing">PanVK sürücüsü %1$s için Vulkan kitaplığı yok; eksiksiz bir sürücü paketi yeniden yükleyin.</string>
@@ -1171,6 +1178,9 @@
     <string name="box64_wine11_auto_upgrade">Wine %1$s doğru bellek hizalaması için Box64 %2$s gerektirir; bu oturum için %3$s yerine kullanılıyor.</string>
     <string name="wine11_virgl_fallback">Wine 11 bu sürümde VirGL OpenGL oluşturucusuna ihtiyaç duyar (Gladio glXCreatePbuffer\'ı uygulamaz). Bu oturum için VirGL kullanılıyor; korumak için konteyner ayarlarında OpenGL sürücüsü olarak VirGL\'i seçin.</string>
     <string name="box64_wine11_fallback">Box64 %1$s bu sürümde başlangıçta Wine %2$s uygulamasını çökertiyor — oyunun açılabilmesi için bunun yerine Box64 %3$s çalıştırılıyor.</string>
+    <string name="dxvk_system_unsupported_fallback">DXVK %1$s, bu GPU\'nun sistem Vulkan sürücüsünde desteklenmiyor. DXVK %2$s kullanılacak.</string>
+    <string name="enabled_async">Async\'i etkinleştir</string>
+    <string name="enabled_async_cache">Async önbelleğini etkinleştir</string>
     <string name="fetch">Getir</string>
     <string name="searching_game_info_online">Çevrimiçi oyun bilgisi aranıyor…</string>
     <string name="game_info_not_found_online">Çevrimiçi oyun bilgisi bulunamadı</string>
@@ -1356,4 +1366,15 @@
     <string name="file_location">Dosya Konumu</string>
     <string name="native_resolution">Yerel</string>
     <string name="async_pipeline_creation">Eşzamansız pipeline oluşturma</string>
+    <string name="homepage_quick_actions">Hızlı eylemler</string>
+    <string name="continue_playing">Oynamaya devam et</string>
+    <string name="recently_played">Son oynananlar</string>
+    <string name="last_played">Son oynama: %1$s</string>
+    <string name="total_playtime">Toplam oynama süresi: %1$s</string>
+    <string name="wizard_stores_title">Oyun Mağazaları Kurulumu</string>
+    <string name="wizard_stores_message">Oyunlarınızı kurulumdan sonra her mağazanın kitaplığından doğrudan indirebilmek için oyun mağazası hesaplarınızda şimdi oturum açın. Bu, Oyun Mağazaları menüsündekiyle aynıdır ve daha sonra değiştirilebilir; bu adımı atlayabilirsiniz de.</string>
+    <string name="wizard_need_notifications_permission">Bildirim iznini verin!</string>
+    <string name="last_used_containers">Son kullanılan kapsayıcılar</string>
+    <string name="last_used">Son kullanım: %1$s</string>
+    <string name="shortcuts_count">%1$d kısayol</string>
 </resources>

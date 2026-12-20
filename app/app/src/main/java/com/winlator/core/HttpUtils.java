@@ -37,7 +37,11 @@ public abstract class HttpUtils {
         Executors.newSingleThreadExecutor().execute(() -> downloadAsync(url, onDownloadComplete));
     }
 
-    private static void downloadAsync(String url, File destination, AtomicBoolean interruptRef, Callback<Integer> onPublishProgress, Callback<Boolean> onDownloadComplete) {
+    private interface BytesProgressCallback {
+        void onProgress(long downloadedBytes, long totalBytes);
+    }
+
+    private static void downloadAsync(String url, File destination, AtomicBoolean interruptRef, BytesProgressCallback onPublishProgress, Callback<Boolean> onDownloadComplete) {
         try {
             interruptRef.set(false);
             HttpURLConnection connection = (HttpURLConnection)(new URL(url)).openConnection();
@@ -46,20 +50,24 @@ public abstract class HttpUtils {
                 return;
             }
 
-            int contentLength = connection.getContentLength();
+            long contentLength = connection.getContentLengthLong();
             try (InputStream inStream = new BufferedInputStream(connection.getInputStream(), StreamUtils.BUFFER_SIZE);
                  OutputStream outStream = new FileOutputStream(destination)) {
 
                 byte[] buffer = new byte[1024];
-                int totalSize = 0;
+                long totalSize = 0;
+                long lastPublishMs = 0;
                 int bytesRead;
                 while ((bytesRead = inStream.read(buffer)) != -1 && !interruptRef.get()) {
                     totalSize += bytesRead;
-                    if (onPublishProgress != null) {
-                        int progress = (int)(((float)totalSize / contentLength) * 100);
-                        onPublishProgress.call(progress);
-                    }
                     outStream.write(buffer, 0, bytesRead);
+                    // Throttle UI publishes: the inner buffer is only 1KB, so
+                    // reporting every read would flood the main thread.
+                    long now = System.currentTimeMillis();
+                    if (onPublishProgress != null && now - lastPublishMs >= 100) {
+                        lastPublishMs = now;
+                        onPublishProgress.onProgress(totalSize, contentLength);
+                    }
                 }
 
             }
@@ -76,9 +84,9 @@ public abstract class HttpUtils {
         final AtomicBoolean interruptRef = new AtomicBoolean();
         dialog.show(() -> interruptRef.set(true));
         Executors.newSingleThreadExecutor().execute(() -> {
-            downloadAsync(url, destination, interruptRef, (progress) -> {
+            downloadAsync(url, destination, interruptRef, (downloadedBytes, totalBytes) -> {
                 activity.runOnUiThread(() -> {
-                    dialog.setProgress(progress);
+                    dialog.setProgressBytes(downloadedBytes, totalBytes);
                 });
             }, (success) -> {
                 if (!success && destination.isFile()) destination.delete();

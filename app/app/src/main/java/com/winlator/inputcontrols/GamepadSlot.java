@@ -1,5 +1,7 @@
 package com.winlator.inputcontrols;
 
+import android.content.Context;
+
 public interface GamepadSlot {
     String getName();
 
@@ -9,5 +11,5 @@ public interface GamepadSlot {
 
     GamepadState getGamepadState();
 
-    GamepadVibration getGamepadVibration();
+    GamepadVibration getGamepadVibration(Context context);
 }

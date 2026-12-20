@@ -1,5 +1,6 @@
 package com.winlator.store;
 
+import com.winlator.ControllerActivity;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -49,7 +50,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Exe picker shown on install complete if multiple .exe files found.
  * Installed state stored in bh_amazon_prefs: amazon_exe_{productId}.
  */
-public class AmazonGamesActivity extends Activity {
+public class AmazonGamesActivity extends ControllerActivity {
 
     private static final String TAG          = "BH_AMAZON";
     private static final String PREFS_NAME   = "bh_amazon_prefs";
@@ -969,7 +970,7 @@ public class AmazonGamesActivity extends Activity {
         freeTV.setTextSize(14f);
         content.addView(freeTV);
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = new com.winlator.widget.ControllerAlertDialogBuilder(this)
                 .setTitle(getString(R.string.store_install_title, game.title))
                 .setView(content)
                 .setPositiveButton(getString(R.string.store_install), null)
@@ -1105,7 +1106,7 @@ public class AmazonGamesActivity extends Activity {
             container.addView(setExeBtn, lp);
         }
 
-        AlertDialog.Builder b = new AlertDialog.Builder(this)
+        AlertDialog.Builder b = new com.winlator.widget.ControllerAlertDialogBuilder(this)
                 .setTitle(game.title)
                 .setView(container)
                 .setPositiveButton(getString(R.string.store_close), null);
@@ -1142,7 +1143,7 @@ public class AmazonGamesActivity extends Activity {
                     : f.getName();
         }
         uiHandler.post(() ->
-            new AlertDialog.Builder(this)
+            new com.winlator.widget.ControllerAlertDialogBuilder(this)
                 .setTitle(getString(R.string.store_select_exe))
                 .setItems(labels, (d, which) ->
                     new Thread(() -> onSelected.accept(candidates.get(which))).start())

@@ -15,6 +15,7 @@ import android.view.SurfaceControl;
 import androidx.core.graphics.ColorUtils;
 
 import com.winlator.R;
+import com.winlator.XrActivity;
 import com.winlator.core.AppUtils;
 import com.winlator.core.Bitmask;
 import com.winlator.core.Callback;
@@ -26,11 +27,13 @@ import com.winlator.renderer.material.CursorMaterial;
 import com.winlator.renderer.material.ScreenMaterial;
 import com.winlator.renderer.material.WindowMaterial;
 import com.winlator.widget.XServerView;
+import com.winlator.xserver.Atom;
 import com.winlator.xserver.Cursor;
 import com.winlator.xserver.Decoration;
 import com.winlator.xserver.Drawable;
 import com.winlator.xserver.ChildDrawable;
 import com.winlator.xserver.Pointer;
+import com.winlator.xserver.Property;
 import com.winlator.xserver.ScreenInfo;
 import com.winlator.xserver.Window;
 import com.winlator.xserver.WindowAttributes;
@@ -106,6 +109,30 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
     private int scanoutBufferIndex = 0;
     private ScreenMaterial scanoutMaterial;
 
+    // ---- Host taskbar (desktop sessions) composited into the guest
+    // framebuffer so the guest cursor renders over it. The UI thread hands
+    // off bar bitmaps through pendingTaskbarBitmap (ownership transfer:
+    // the GL thread copies the pixels, then recycles the bitmap).
+    private volatile Bitmap pendingTaskbarBitmap;
+    private Drawable taskbarDrawable;
+    private int taskbarBarHeightPx;
+    private int taskbarGuestHeight;
+
+    // ---- Host Start menu (rendered in guest space above the taskbar so the
+    // guest cursor stays visible and can hover/click menu entries).
+    private final Object startPanelLock = new Object();
+    private Bitmap pendingStartPanelBitmap;
+    private boolean startPanelPending;
+    private int pendingStartPanelX;
+    private int pendingStartPanelY;
+    private int pendingStartPanelWidthPx;
+    private int pendingStartPanelHeightPx;
+    private Drawable startPanelDrawable;
+    private int startPanelX;
+    private int startPanelY;
+    private int startPanelWidthPx;
+    private int startPanelHeightPx;
+
     public GLRenderer(XServerView xServerView, XServer xServer) {
         this.xServerView = xServerView;
         this.xServer = xServer;
@@ -161,11 +188,22 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
 
     @Override
     public void onSurfaceChanged(GL10 gl, int width, int height) {
+        // OpenXR: when a VR session is active, initialize it and render at
+        // the headset's eye resolution instead of the surface size. The
+        // regular (non-VR) path below is completely unchanged.
+        boolean xrEnabled = XrActivity.isEnabled(null) && XrActivity.getInstance() != null;
+        if (xrEnabled) {
+            XrActivity activity = XrActivity.getInstance();
+            activity.init();
+            width = activity.getWidth();
+            height = activity.getHeight();
+            GLES20.glViewport(0, 0, width, height);
+        }
         surfaceWidth = (short)width;
         surfaceHeight = (short)height;
         viewTransformation.update(width, height, xServer.screenInfo.width, xServer.screenInfo.height);
         viewportNeedsUpdate = true;
-        refreshScanoutGeometry();
+        if (!xrEnabled) refreshScanoutGeometry();
     }
 
     @Override
@@ -175,6 +213,16 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
             toggleFullscreen = false;
             viewportNeedsUpdate = true;
             refreshScanoutGeometry();
+        }
+
+        // OpenXR owns the frame while a VR session is active: bypass both
+        // Native Rendering scanout and the effects composer (which renders
+        // into its own framebuffers) and composite straight into the XR
+        // framebuffer via drawFrame(). Normal path is untouched when XR
+        // is not enabled/supported.
+        if (XrActivity.isEnabled(null) && XrActivity.getInstance() != null) {
+            drawFrame();
+            return;
         }
 
         // Native Rendering owns the screen while its layer is up: present the
@@ -189,6 +237,11 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
     }
 
     protected void drawFrame() {
+        boolean xrFrame = false;
+        if (XrActivity.isEnabled(null) && XrActivity.getInstance() != null) {
+            xrFrame = XrActivity.getInstance().beginFrame(XrActivity.getImmersive(), XrActivity.getSBS());
+        }
+
         if (viewportNeedsUpdate) {
             if (fullscreen) {
                 GLES20.glViewport(0, 0, surfaceWidth, surfaceHeight);
@@ -215,8 +268,19 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
 
         XForm.makeTransform(tmpXForm2, -pointerX, -pointerY, magnifierZoom, magnifierZoom, 0);
 
-        renderWindows();
+        renderWindows(false);
+        renderTaskbar();
+        // Guest popup menus/tooltips (right-click options near the bottom)
+        // must stay above the host bar so they remain visible and clickable.
+        renderWindows(true);
+        renderStartPanel();
         if (cursorVisible && !isNativeActive()) renderCursor();
+
+        if (xrFrame) {
+            XrActivity.getInstance().endFrame();
+            XrActivity.updateControllers();
+            xServerView.requestRender();
+        }
     }
 
     @Override
@@ -263,6 +327,20 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
                 lastScanoutCursor = null;
                 updateScanoutCursor();
             }
+            xServerView.requestRender();
+        }
+    }
+
+    @Override
+    public void onModifyWindowProperty(Window window, Property property) {
+        if (property == null) return;
+        String name = Atom.getName(property.name);
+        // Window title/group/decoration/type changes affect which layer
+        // (normal window vs. transient menu/popup) the window renders in.
+        if ("WM_NAME".equals(name) || "_NET_WM_NAME".equals(name) || "WM_CLASS".equals(name)
+                || "WM_HINTS".equals(name) || "_MOTIF_WM_HINTS".equals(name)
+                || "_NET_WM_WINDOW_TYPE".equals(name)) {
+            xServerView.queueEvent(this::updateScene);
             xServerView.requestRender();
         }
     }
@@ -706,13 +784,14 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
         }
     }
 
-    private void renderWindows() {
+    private void renderWindows(boolean popupLayer) {
         windowMaterial.use();
         windowMaterial.setUniformVec2(windowMaterial.uniforms.viewSize, xServer.screenInfo.width, xServer.screenInfo.height);
         quadVertices.bind(windowMaterial.programId);
 
         try (XLock lock = xServer.lock(XServer.Lockable.DRAWABLE_MANAGER)) {
             for (RenderableWindow window : renderableWindows) {
+                if (window.popup != popupLayer) continue;
                 if (!window.content.isOffscreenStorage()) {
                     renderWindowDrawable(window.content, window.rootX, window.rootY, window.transparent, window.fullscreenTransformation);
                 }
@@ -720,6 +799,192 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
         }
 
         quadVertices.disable();
+    }
+
+    /**
+     * Hands a freshly rendered taskbar bitmap (surface pixels, ownership
+     * transferred to the GL thread) to the compositor. Called on the UI thread.
+     */
+    public void setTaskbarBitmap(Bitmap bitmap, int barHeightPx, int barGuestHeight) {
+        pendingTaskbarBitmap = bitmap;
+        taskbarBarHeightPx = barHeightPx;
+        taskbarGuestHeight = barGuestHeight;
+    }
+
+    /** Drops the host taskbar (session end); the next frame draws none. */
+    public void clearTaskbar() {
+        pendingTaskbarBitmap = null;
+        taskbarDrawable = null;
+        taskbarBarHeightPx = 0;
+        taskbarGuestHeight = 0;
+    }
+
+    /**
+     * Hands a freshly rendered Start-menu panel bitmap to the compositor.
+     * The rectangle (x, y, width, height) is in viewport-local surface pixels;
+     * a null bitmap clears the panel.
+     */
+    public void setStartPanelBitmap(Bitmap bitmap, int x, int y, int width, int height) {
+        synchronized (startPanelLock) {
+            if (pendingStartPanelBitmap != null && pendingStartPanelBitmap != bitmap) {
+                pendingStartPanelBitmap.recycle();
+            }
+            pendingStartPanelBitmap = bitmap;
+            pendingStartPanelX = x;
+            pendingStartPanelY = y;
+            pendingStartPanelWidthPx = width;
+            pendingStartPanelHeightPx = height;
+            startPanelPending = true;
+        }
+    }
+
+    public void clearStartPanel() {
+        synchronized (startPanelLock) {
+            if (pendingStartPanelBitmap != null) {
+                pendingStartPanelBitmap.recycle();
+                pendingStartPanelBitmap = null;
+            }
+            pendingStartPanelX = 0;
+            pendingStartPanelY = 0;
+            pendingStartPanelWidthPx = 0;
+            pendingStartPanelHeightPx = 0;
+            startPanelPending = true;
+        }
+    }
+
+    private void renderStartPanel() {
+        boolean hasPending = false;
+        Bitmap pending = null;
+        synchronized (startPanelLock) {
+            if (startPanelPending) {
+                hasPending = true;
+                startPanelPending = false;
+                pending = pendingStartPanelBitmap;
+                pendingStartPanelBitmap = null;
+                startPanelX = pendingStartPanelX;
+                startPanelY = pendingStartPanelY;
+                startPanelWidthPx = pendingStartPanelWidthPx;
+                startPanelHeightPx = pendingStartPanelHeightPx;
+            }
+        }
+        if (hasPending) {
+            if (pending != null) {
+                try {
+                    startPanelDrawable = Drawable.fromBitmap(pending);
+                }
+                catch (Exception ignored) {
+                    startPanelDrawable = null;
+                }
+                finally {
+                    pending.recycle();
+                }
+            }
+            else {
+                startPanelDrawable = null;
+            }
+        }
+        Drawable drawable = startPanelDrawable;
+        if (drawable == null || startPanelWidthPx <= 0 || startPanelHeightPx <= 0) return;
+        float aspect = viewTransformation.aspect;
+        if (aspect <= 0) return;
+        float guestWidth = xServer.screenInfo.width;
+        float guestHeight = xServer.screenInfo.height;
+        float gx, gy, gw, gh;
+        if (fullscreen) {
+            float sw = Math.max(1, surfaceWidth);
+            float sh = Math.max(1, surfaceHeight);
+            gx = startPanelX * guestWidth / sw;
+            gy = startPanelY * guestHeight / sh;
+            gw = startPanelWidthPx * guestWidth / sw;
+            gh = startPanelHeightPx * guestHeight / sh;
+        }
+        else {
+            gx = startPanelX / aspect;
+            gy = startPanelY / aspect;
+            gw = startPanelWidthPx / aspect;
+            gh = startPanelHeightPx / aspect;
+        }
+        if (gw <= 0 || gh <= 0) return;
+
+        synchronized (drawable.renderLock) {
+            Texture texture = drawable.getTexture();
+            texture.updateFromDrawable();
+            if (!texture.isAllocated()) return;
+
+            XForm.set(tmpXForm1, gx, gy, gw, gh);
+            XForm.multiply(tmpXForm1, tmpXForm1, tmpXForm2);
+
+            windowMaterial.use();
+            windowMaterial.setUniformVec2(windowMaterial.uniforms.viewSize, guestWidth, guestHeight);
+            quadVertices.bind(windowMaterial.programId);
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture.getTextureId());
+            windowMaterial.setUniformInt(windowMaterial.uniforms.texture, 0);
+            windowMaterial.setUniformFloat(windowMaterial.uniforms.noAlpha, 0.0f);
+            windowMaterial.setUniformFloatArray(windowMaterial.uniforms.xform, tmpXForm1);
+            windowMaterial.setUniformBool(windowMaterial.uniforms.flipY, texture.isFlipY());
+            windowMaterial.setUniformBool(windowMaterial.uniforms.softStretch, false);
+            windowMaterial.setUniformVec2(windowMaterial.uniforms.texelSize,
+                1.0f / drawable.width, 1.0f / drawable.height);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, quadVertices.count());
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+            quadVertices.disable();
+        }
+    }
+
+    // Drawn as a guest-space quad pinned to the bottom of the guest
+    // viewport, after the windows and before the cursor. The bitmap was
+    // rendered at surface resolution; the quad height converts it back to
+    // guest pixels so the on-screen bar height stays BAR_HEIGHT_DP.
+    private void renderTaskbar() {
+        Bitmap pending = pendingTaskbarBitmap;
+        if (pending != null) {
+            pendingTaskbarBitmap = null;
+            try {
+                taskbarDrawable = Drawable.fromBitmap(pending);
+            }
+            catch (Exception ignored) {
+                taskbarDrawable = null;
+            }
+            finally {
+                pending.recycle();
+            }
+        }
+        Drawable drawable = taskbarDrawable;
+        if (drawable == null || taskbarBarHeightPx <= 0) return;
+
+        float aspect = viewTransformation.aspect;
+        if (aspect <= 0) return;
+        float guestWidth = xServer.screenInfo.width;
+        float guestHeight = xServer.screenInfo.height;
+        float barGuestHeight = taskbarGuestHeight > 0
+            ? taskbarGuestHeight : taskbarBarHeightPx / aspect;
+        if (barGuestHeight <= 0 || barGuestHeight >= guestHeight) return;
+
+        synchronized (drawable.renderLock) {
+            Texture texture = drawable.getTexture();
+            texture.updateFromDrawable();
+            if (!texture.isAllocated()) return;
+
+            XForm.set(tmpXForm1, 0, guestHeight - barGuestHeight, guestWidth, barGuestHeight);
+            XForm.multiply(tmpXForm1, tmpXForm1, tmpXForm2);
+
+            windowMaterial.use();
+            windowMaterial.setUniformVec2(windowMaterial.uniforms.viewSize, guestWidth, guestHeight);
+            quadVertices.bind(windowMaterial.programId);
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture.getTextureId());
+            windowMaterial.setUniformInt(windowMaterial.uniforms.texture, 0);
+            windowMaterial.setUniformFloat(windowMaterial.uniforms.noAlpha, 0.0f);
+            windowMaterial.setUniformFloatArray(windowMaterial.uniforms.xform, tmpXForm1);
+            windowMaterial.setUniformBool(windowMaterial.uniforms.flipY, texture.isFlipY());
+            windowMaterial.setUniformBool(windowMaterial.uniforms.softStretch, false);
+            windowMaterial.setUniformVec2(windowMaterial.uniforms.texelSize,
+                1.0f / drawable.width, 1.0f / drawable.height);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, quadVertices.count());
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+            quadVertices.disable();
+        }
     }
 
     private void renderCursor() {
@@ -790,7 +1055,8 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
                 }
                 else window.setFullscreenTransformation(null);
 
-                renderableWindows.add(new RenderableWindow(window.getContent(), x, y, transparent, fullscreenTransformation));
+                renderableWindows.add(new RenderableWindow(window.getContent(), x, y, transparent,
+                    fullscreenTransformation, window.isPopupWindow()));
             }
             else {
                 // No stretching active: drop any transform left over from a
@@ -801,7 +1067,8 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
                 // entry remaps every click through the dead stretch rect,
                 // producing "ghost clicks" after Soft Stretch is disabled.
                 window.setFullscreenTransformation(null);
-                renderableWindows.add(new RenderableWindow(window.getContent(), x, y, transparent, null));
+                renderableWindows.add(new RenderableWindow(window.getContent(), x, y, transparent,
+                    null, window.isPopupWindow()));
             }
         }
 

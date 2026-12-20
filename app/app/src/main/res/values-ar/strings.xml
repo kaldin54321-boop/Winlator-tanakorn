@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Winlator@Frost</string>
+    <string name="use_xr">"استخدام تكامل OpenXR"</string>
+    <string name="primary_controller">"وحدة التحكم الرئيسية"</string>
+    <string name="left_controller">"وحدة التحكم اليسرى"</string>
+    <string name="right_controller">"وحدة التحكم اليمنى"</string>
+    <string name="controller_mapping">"تعيين أزرار وحدة التحكم"</string>
+    <string name="christmas_greeting_message">"عيد ميلاد مجيد وعام جديد سعيد 2027🎄! نتمنى لكم موسم أعياد رائعاً وأياماً مريحة برفقتنا، وأن تستمتعوا بتعزيز FPS الغامر في جميع الألعاب في هذا المحاكي بوصفه هدية عيد الميلاد."</string>
     <string name="run">تشغيل</string>
     <string name="edit">تحرير</string>
     <string name="remove">إزالة</string>
@@ -36,6 +42,7 @@
     <string name="binding_down">ربط للأسفل</string>
     <string name="binding_left">ربط لليسار</string>
     <string name="overlay_opacity">شفافية الطبقة</string>
+    <string name="control_style">نمط التحكم</string>
     <string name="opacity">الشفافية</string>
     <string name="profile">الملف الشخصي</string>
     <string name="select_profile">حدد الملف الشخصي</string>
@@ -459,13 +466,13 @@
     <string name="wizard_welcome_title">مرحبًا بك في Winlator@Frost</string>
     <string name="wizard_welcome_message">مرحبًا بك في Winlator@Frost! تعديل Winlator الرسمي الأكثر شهرة وتقدمًا مع ميزاته المثيرة التي تنتظرك لتجربتها! لنبدأ مع إعداد سريع</string>
     <string name="wizard_permissions_title">الأذونات</string>
-    <string name="wizard_permissions_message">يحتاج Winlator@Frost إلى إذن الوصول للملفات لتثبيت النظام.</string>
+    <string name="wizard_permissions_message">يحتاج Winlator@Frost إلى الوصول إلى الملفات لتثبيت ملفات النظام (rootfs). إذنا الوصول الرئيسي إلى الملفات والإشعارات مطلوبان. تُستخدم الإشعارات أيضًا بواسطة نشاط عرض XServer أثناء تشغيل جلسة اللعبة، لذلك يجب السماح بها للمتابعة. إذن الوصول إلى جميع الملفات اختياري ويُستخدم فقط لإدارة الملفات بسهولة أكبر.</string>
     <string name="wizard_files_access">الوصول للملفات (مطلوب)</string>
     <string name="wizard_files_access_description">يسمح بتثبيت ملفات النظام (rootfs).</string>
     <string name="wizard_all_files_access">الوصول لجميع الملفات (اختياري)</string>
     <string name="wizard_all_files_access_description">يسمح ببرمجة وإدارة الملفات في التخزين.</string>
-    <string name="wizard_notifications_access">الإشعارات (موصى به)</string>
-    <string name="wizard_notifications_access_description">يسمح بإشعارات أخبار وفيديوهات ومنشورات المنتدى الجديدة في Social Hub.</string>
+    <string name="wizard_notifications_access">الإشعارات (مطلوب)</string>
+    <string name="wizard_notifications_access_description">يسمح بالإشعارات عن أخبار Social Hub ومقاطع الفيديو ومنشورات المنتدى الجديدة، وبإشعارات نشاط عرض XServer أثناء تشغيل جلسة اللعبة. مطلوب لمتابعة الإعداد. إذا لم تظهر أي نافذة إذن عند النقر على منح، فسيتم نقلك إلى إعدادات إشعارات النظام بدلاً من ذلك.</string>
     <string name="wizard_grant">منح</string>
     <string name="wizard_granted">تم المنح</string>
     <string name="wizard_not_granted">غير ممنوح</string>
@@ -552,7 +559,7 @@
     <string name="about_paypal">PayPal</string>
     <string name="about_kofi">Ko-Fi</string>
     <string name="about_buymeacoffee">Buy me a coffee</string>
-    <string name="about_credits_special_thanks">شكر خاص لذكائي الاصطناعي الرقمي، &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; و &lt;a href="https://gemini.google.com"&gt;Gemini 3.8 Flash&lt;/a&gt; لمساعدتي في تنفيذ العديد من الأشياء المفيدة داخل تعديل Winlator هذا</string>
+    <string name="about_credits_special_thanks">شكر خاص لذكائي الاصطناعي الرقمي، &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; و &lt;a href="https://gemini.google.com"&gt;Gemini 4 Neon&lt;/a&gt; لمساعدتي في تنفيذ العديد من الأشياء المفيدة داخل تعديل Winlator هذا</string>
     <string name="about_credits_glibc">تعديلات GLIBC بواسطة</string>
     <string name="about_credits_dgvoodoo">dgVoodoo</string>
     <string name="about_credits_vegas">Vegas بواسطة</string>
@@ -1143,7 +1150,7 @@
         <item quantity="many">%1$d ردا</item>
         <item quantity="other">%1$d رد</item>
     </plurals>
-    <string name="panvk_driver_hint">Mesa PanVK 26.3 المضمّن (Mesa upstream + kbase) مخصّص لأجهزة Mali GPU التي لا تغطيها حزمة FristOneRR، بما في ذلك طرازات CSF الأحدث. تستخدم أجهزة Mali GPU المدرجة لدى FristOneRR (مثل Mali-G57) حزمة FristOneRR 3.7 المضمّنة. حزم Termux مثل 2.0-rc1 تحتاج إلى libz.so.1/libzstd.so.1 ولا يمكن تحميلها في هذا التطبيق.</string>
+    <string name="panvk_driver_hint">Mesa PanVK 26.3 المضمّن (Mesa upstream + kbase) مخصّص لأجهزة Mali GPU التي لا تغطيها حزمة FristOneRR، بما في ذلك طرازات CSF الأحدث. تستخدم أجهزة Mali GPU المدرجة لدى FristOneRR (مثل Mali-G57) حزمة FristOneRR 4.0.1 المضمّنة. حزم Termux مثل 2.0-rc1 تحتاج إلى libz.so.1/libzstd.so.1 ولا يمكن تحميلها في هذا التطبيق.</string>
     <string name="panvk_driver_unloadable">تعذّر تحميل برنامج تشغيل PanVK ‏%1$s على هذا الإصدار (المفقود: %2$s). اختر برنامج تشغيل PanVK آخر. سيتم البدء بدون PanVK.</string>
     <string name="panvk_driver_auto_switched">تعذّر تحميل برنامج تشغيل PanVK ‏%1$s (المفقود: %2$s). سيتم استخدام %3$s بدلاً منه.</string>
     <string name="panvk_driver_library_missing">برنامج تشغيل PanVK ‏%1$s لا يحتوي على مكتبة Vulkan؛ أعد تثبيت حزمة تشغيل كاملة.</string>
@@ -1207,6 +1214,9 @@
     <string name="box64_wine11_auto_upgrade">يتطلب Wine %1$s استخدام Box64 %2$s للمحاذاة الصحيحة للذاكرة؛ يتم استخدامه بدلاً من %3$s لهذه الجلسة.</string>
     <string name="wine11_virgl_fallback">يتطلب Wine 11 برمجية عرض VirGL OpenGL في هذا البناء (Gladio لا يدعم glXCreatePbuffer). يتم استخدام VirGL لهذه الجلسة؛ حدد VirGL كمحرك OpenGL في إعدادات الحاوية للإبقاء عليه.</string>
     <string name="box64_wine11_fallback">يتسبب Box64 %1$s في تعطل Wine %2$s عند بدء التشغيل في هذا البناء — يتم تشغيل Box64 %3$s بدلاً منه لتتمكن اللعبة من البدء.</string>
+    <string name="dxvk_system_unsupported_fallback">DXVK %1$s غير مدعوم في برنامج تشغيل Vulkan لنظام GPU على هذا الجهاز. يتم الرجوع إلى DXVK %2$s.</string>
+    <string name="enabled_async">تفعيل Async</string>
+    <string name="enabled_async_cache">تفعيل ذاكرة Async المؤقتة</string>
     <string name="fetch">جلب</string>
     <string name="searching_game_info_online">جاري البحث عن معلومات اللعبة عبر الإنترنت…</string>
     <string name="game_info_not_found_online">لم يتم العثور على معلومات اللعبة عبر الإنترنت</string>
@@ -1392,4 +1402,15 @@
     <string name="file_location">موقع الملف</string>
     <string name="native_resolution">أصلي</string>
     <string name="async_pipeline_creation">إنشاء خط أنابيب غير متزامن</string>
+    <string name="homepage_quick_actions">إجراءات سريعة</string>
+    <string name="continue_playing">متابعة اللعب</string>
+    <string name="recently_played">تم اللعب مؤخرًا</string>
+    <string name="last_played">آخر لعب: %1$s</string>
+    <string name="total_playtime">وقت اللعب: %1$s</string>
+    <string name="wizard_stores_title">إعداد متاجر الألعاب</string>
+    <string name="wizard_stores_message">سجّل الدخول الآن إلى حسابات متاجر الألعاب الخاصة بك لتتمكن من تنزيل ألعابك مباشرة من مكتبة كل متجر بعد الإعداد. هذا هو نفس إعداد قائمة متاجر الألعاب ويمكن تغييره لاحقًا؛ يمكنك أيضًا تخطي هذه الخطوة.</string>
+    <string name="wizard_need_notifications_permission">يرجى منح إذن الإشعارات!</string>
+    <string name="last_used_containers">الحاويات المستخدمة مؤخرًا</string>
+    <string name="last_used">آخر استخدام: %1$s</string>
+    <string name="shortcuts_count">الاختصارات: %1$d</string>
 </resources>

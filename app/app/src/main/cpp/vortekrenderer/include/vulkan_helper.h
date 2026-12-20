@@ -34,12 +34,12 @@ extern void injectExtensions(VkContext* context, char*** extensions, uint32_t* e
 extern void injectExtensions2(VkContext* context, VkExtensionProperties** extensions, uint32_t* extensionCount, const char* const* extraExtensions, uint32_t extraExtensionCount, const char* const* skipExtensions, uint32_t skipExtensionCount);
 extern void checkDeviceMemoryProperties(VkContext* context, VkPhysicalDeviceMemoryProperties* memoryProperties, void* pNext);
 extern void* vortekLibVulkan;
-extern void disableUnsupportedDeviceFeatures(VulkanWrapper* wrapper, VkPhysicalDevice physicalDevice, VkDeviceCreateInfo* createInfo);
+extern void disableUnsupportedDeviceFeatures(VkContext* context, VkPhysicalDevice physicalDevice, VkDeviceCreateInfo* createInfo);
 extern VkExtensionProperties* getExposedDeviceExtensionProperties(VkContext* context, VkPhysicalDevice physicalDevice, uint32_t* propertyCount);
 extern void checkFormatProperties(VulkanWrapper* wrapper, VkPhysicalDevice physicalDevice, VkFormat format, VkFormatProperties* formatProperties);
 extern void checkImageFormatProperties(VkFormat format, VkImageType type, VkImageTiling tiling, VkImageUsageFlags usage, VkImageCreateFlags flags, VkImageFormatProperties* imageFormatProperties, VkResult* result);
 extern void checkDeviceProperties(VkContext* context, VkPhysicalDeviceProperties* properties, void* pNext);
-extern void checkDeviceFeatures(VkPhysicalDeviceFeatures* features, void* pNext);
+extern void checkDeviceFeatures(VkContext* context, VkPhysicalDeviceFeatures* features, void* pNext);
 extern void destroyVkObject(VulkanWrapper* wrapper, VkObjectType type, VkDevice device, void* handle);
 
 #define VK_ENGINE_ID_UNKNOWN 0

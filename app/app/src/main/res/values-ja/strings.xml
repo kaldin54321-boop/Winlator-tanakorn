@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Winlator@Frost</string>
+    <string name="use_xr">"OpenXR統合を使用"</string>
+    <string name="primary_controller">"プライマリコントローラ"</string>
+    <string name="left_controller">"左コントローラ"</string>
+    <string name="right_controller">"右コントローラ"</string>
+    <string name="controller_mapping">"コントローラのボタン割り当て"</string>
+    <string name="christmas_greeting_message">"メリークリスマス、そして2027年の新年🎄おめでとうございます！素敵なホリデーシーズンをお過ごしください。このエミュレータでのリラックスした日々と、すべてのゲームでの没入型FPSブーストをクリスマスプレゼントとしてお楽しみください。"</string>
     <string name="run">実行</string>
     <string name="edit">編集</string>
     <string name="remove">削除</string>
@@ -36,6 +42,7 @@
     <string name="binding_down">下バインド</string>
     <string name="binding_left">左バインド</string>
     <string name="overlay_opacity">オーバーレイ透明度</string>
+    <string name="control_style">コントロールスタイル</string>
     <string name="opacity">不透明度</string>
     <string name="profile">プロファイル</string>
     <string name="select_profile">プロファイルを選択</string>
@@ -459,13 +466,13 @@
     <string name="wizard_welcome_title">Winlator@Frostへようこそ</string>
     <string name="wizard_welcome_message">Winlator@Frostへようこそ！最も有名で高度なWinlator公式MODで、エキサイティングな機能があなたを待っています！まずは簡単なセットアップから始めましょう</string>
     <string name="wizard_permissions_title">権限</string>
-    <string name="wizard_permissions_message">システムのインストールのためにファイルアクセス権限が必要です。</string>
+    <string name="wizard_permissions_message">Winlator@Frost はシステムファイル（rootfs）をインストールするためにファイルへのアクセスが必要です。メインのファイルアクセス権限と通知の権限は必須です。通知はゲームセッション実行中の XServer ディスプレイ アクティビティでも使用されるため、続行するには許可する必要があります。すべてのファイルへのアクセス権限はオプションで、ファイルをより簡単に管理するためにのみ使用されます。</string>
     <string name="wizard_files_access">ファイルアクセス（必須）</string>
     <string name="wizard_files_access_description">システムファイル（rootfs）の設置を許可します。</string>
     <string name="wizard_all_files_access">すべてのファイルへのアクセス（任意）</string>
     <string name="wizard_all_files_access_description">端末上のファイルの自由な管理を許可します。</string>
-    <string name="wizard_notifications_access">通知（推奨）</string>
-    <string name="wizard_notifications_access_description">Social Hub の新しいニュース、動画、フォーラム投稿の通知を許可します。</string>
+    <string name="wizard_notifications_access">通知（必須）</string>
+    <string name="wizard_notifications_access_description">Social Hub の新しいニュース、動画、フォーラム投稿の通知と、ゲームセッション実行中の XServer ディスプレイ アクティビティの通知を許可します。セットアップを続けるために必須です。「許可」をタップしても権限のポップアップが表示されない場合は、代わりにシステムの通知設定に移動します。</string>
     <string name="wizard_grant">許可する</string>
     <string name="wizard_granted">許可済み</string>
     <string name="wizard_not_granted">未許可</string>
@@ -552,7 +559,7 @@
     <string name="about_paypal">PayPal</string>
     <string name="about_kofi">Ko-Fi</string>
     <string name="about_buymeacoffee">Buy me a coffee</string>
-    <string name="about_credits_special_thanks">このWinlatorモッド内の多くの便利な機能の実装を手伝ってくれた私のデジタルAI、&lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; と &lt;a href="https://gemini.google.com"&gt;Gemini 3.8 Flash&lt;/a&gt; に心から感謝します</string>
+    <string name="about_credits_special_thanks">このWinlatorモッド内の多くの便利な機能の実装を手伝ってくれた私のデジタルAI、&lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; と &lt;a href="https://gemini.google.com"&gt;Gemini 4 Neon&lt;/a&gt; に心から感謝します</string>
     <string name="about_credits_glibc">GLIBCパッチ制作</string>
     <string name="about_credits_dgvoodoo">dgVoodoo</string>
     <string name="about_credits_vegas">Vegas制作</string>
@@ -1107,7 +1114,7 @@
         <item quantity="one">%1$d件の返信</item>
         <item quantity="other">%1$d件の返信</item>
     </plurals>
-    <string name="panvk_driver_hint">同梱の Mesa PanVK 26.3（upstream Mesa + kbase）は、FristOneRR パッケージが対応しない Mali GPU（新しい CSF モデルを含む）向けです。FristOneRR が対応を挙げている Mali GPU（例: Mali-G57）は同梱の FristOneRR 3.7 パッケージを使用します。2.0-rc1 など Termux でビルドしたパッケージは libz.so.1/libzstd.so.1 を必要とし、このアプリでは読み込めません。</string>
+    <string name="panvk_driver_hint">同梱の Mesa PanVK 26.3（upstream Mesa + kbase）は、FristOneRR パッケージが対応しない Mali GPU（新しい CSF モデルを含む）向けです。FristOneRR が対応を挙げている Mali GPU（例: Mali-G57）は同梱の FristOneRR 4.0.1 パッケージを使用します。2.0-rc1 など Termux でビルドしたパッケージは libz.so.1/libzstd.so.1 を必要とし、このアプリでは読み込めません。</string>
     <string name="panvk_driver_unloadable">PanVK ドライバー %1$s はこのビルドでは読み込めません（不足: %2$s）。別の PanVK ドライバーを選択してください。PanVK なしで起動します。</string>
     <string name="panvk_driver_auto_switched">PanVK ドライバー %1$s を読み込めません（不足: %2$s）。代わりに %3$s を使用します。</string>
     <string name="panvk_driver_library_missing">PanVK ドライバー %1$s に Vulkan ライブラリがありません。完全なドライバーパッケージを再インストールしてください。</string>
@@ -1171,6 +1178,9 @@
     <string name="box64_wine11_auto_upgrade">Wine %1$s は正しいメモリアライメントのために Box64 %2$s が必要です。このセッションでは %3$s の代わりに使用します。</string>
     <string name="wine11_virgl_fallback">Wine 11 にはこのビルドで VirGL OpenGL レンダラーが必要です (Gladio は glXCreatePbuffer を実装していません)。このセッションでは VirGL を使用します。コンテナ設定で OpenGL ドライバーとして VirGL を選択して維持してください。</string>
     <string name="box64_wine11_fallback">Box64 %1$s はこのビルドの起動時に Wine %2$s をクラッシュさせます — ゲームが起動できるように代わりに Box64 %3$s を実行しています。</string>
+    <string name="dxvk_system_unsupported_fallback">DXVK %1$s は、この GPU のシステム Vulkan ドライバーではサポートされていません。DXVK %2$s にフォールバックします。</string>
+    <string name="enabled_async">Async を有効化</string>
+    <string name="enabled_async_cache">Async キャッシュを有効化</string>
     <string name="fetch">取得</string>
     <string name="searching_game_info_online">オンラインでゲーム情報を検索中…</string>
     <string name="game_info_not_found_online">オンラインでゲーム情報が見つかりませんでした</string>
@@ -1356,4 +1366,15 @@
     <string name="file_location">ファイルの場所</string>
     <string name="native_resolution">ネイティブ</string>
     <string name="async_pipeline_creation">非同期パイプライン作成</string>
+    <string name="homepage_quick_actions">クイックアクション</string>
+    <string name="continue_playing">続きをプレイ</string>
+    <string name="recently_played">最近プレイしたゲーム</string>
+    <string name="last_played">最後にプレイ: %1$s</string>
+    <string name="total_playtime">プレイ時間: %1$s</string>
+    <string name="wizard_stores_title">ゲームストアの設定</string>
+    <string name="wizard_stores_message">今すぐゲームストアのアカウントにサインインしておくと、設定後に各ストアのライブラリから直接ゲームをダウンロードできます。これはゲームストアメニューと同じで、後から変更することもできます。この手順をスキップすることもできます。</string>
+    <string name="wizard_need_notifications_permission">通知の権限を許可してください！</string>
+    <string name="last_used_containers">最近使用したコンテナ</string>
+    <string name="last_used">最終使用: %1$s</string>
+    <string name="shortcuts_count">%1$d 件のショートカット</string>
 </resources>

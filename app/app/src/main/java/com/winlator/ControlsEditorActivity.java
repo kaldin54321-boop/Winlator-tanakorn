@@ -34,6 +34,7 @@ public class ControlsEditorActivity extends AppCompatActivity implements View.On
         super.onCreate(bundle);
         AppUtils.hideSystemUI(this);
         setContentView(R.layout.controls_editor_activity);
+        // No Christmas decoration here either: the editor canvas stays clean.
 
         inputControlsView = new InputControlsView(this);
         inputControlsView.setEditMode(true);

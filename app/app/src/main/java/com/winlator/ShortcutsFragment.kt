@@ -102,7 +102,9 @@ import com.winlator.core.KeyValueSet
 import com.winlator.core.StringUtils
 import com.winlator.core.UnitUtils
 import com.winlator.core.WineUtils
+import com.winlator.socialhub.SocialHubFragment
 import com.winlator.socialhub.gameconfig.GameConfigShareDialog
+import com.winlator.ui.MainUiState
 import com.winlator.ui.theme.WinlatorTheme
 import com.winlator.win32.MSLink
 import java.io.File
@@ -224,6 +226,14 @@ class ShortcutsFragment : Fragment() {
     }
 
     override fun onOptionsItemSelected(menuItem: MenuItem): Boolean {
+        if (menuItem.itemId == R.id.menu_item_online_game_configs) {
+            // Direct shortcut to the Social Hub online Game Configs tab
+            // (top bar of the Shortcuts screen only).
+            val mainActivity = activity as? MainActivity ?: return true
+            mainActivity.showFragment(SocialHubFragment.forTab(SocialHubFragment.TAB_GAME_CONFIGS))
+            MainUiState.setSelectedMenu(R.id.menu_item_social_hub)
+            return true
+        }
         if (menuItem.itemId == R.id.menu_item_view_style) {
             val next = if (viewStyleState.value == ViewStyle.GRID) ViewStyle.LIST else ViewStyle.GRID
             viewStyleState.value = next
@@ -316,10 +326,14 @@ class ShortcutsFragment : Fragment() {
             actionBar?.setHomeAsUpIndicator(R.drawable.icon_action_bar_back)
             actionBar?.setTitle(shortcut.name)
         }
+        else if (XrActivity.isEnabled(activity)) {
+            XrActivity.openIntent(activity, shortcut.container.id, shortcut.file.path)
+        }
         else {
             val intent = Intent(activity, XServerDisplayActivity::class.java)
             intent.putExtra("container_id", shortcut.container.id)
             intent.putExtra("shortcut_path", shortcut.file.path)
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             activity.startActivity(intent)
         }
     }
@@ -888,7 +902,8 @@ private fun ShortcutGridItem(
                 .fillMaxWidth()
                 .aspectRatio(ratio)
                 .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable(onClick = onRun),
         ) {
             if (cover != null) {
                 Image(
@@ -906,19 +921,10 @@ private fun ShortcutGridItem(
                 )
             }
 
-            OverlayIconButton(
-                icon = Icons.Filled.MoreVert,
-                onClick = { },
-                onMenu = onAction,
+            OverlayOverflowButton(
+                onAction = onAction,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(8.dp),
-            )
-            OverlayIconButton(
-                icon = if (shortcut.file.isDirectory) Icons.Filled.FolderOpen else Icons.Filled.PlayArrow,
-                onClick = onRun,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
                     .padding(8.dp),
             )
         }
@@ -1062,13 +1068,14 @@ private fun ShortcutIcon(shortcut: Shortcut, padding: androidx.compose.ui.unit.D
     }
 }
 
+/** Grid-mode overflow (⋮) button: a single ⋮ icon inside the circular
+ *  overlay surface that opens the shared shortcut-actions dropdown. */
 @Composable
-private fun OverlayIconButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit,
+private fun OverlayOverflowButton(
+    onAction: (ShortcutAction) -> Unit,
     modifier: Modifier = Modifier,
-    onMenu: ((ShortcutAction) -> Unit)? = null,
 ) {
+    var expanded by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
         Surface(
             shape = CircleShape,
@@ -1076,11 +1083,15 @@ private fun OverlayIconButton(
             contentColor = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(34.dp),
         ) {
-            IconButton(onClick = onClick) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            IconButton(onClick = { expanded = true }) {
+                Icon(Icons.Filled.MoreVert, contentDescription = null, modifier = Modifier.size(18.dp))
             }
         }
-        if (onMenu != null) ShortcutActionMenu(onAction = onMenu)
+        ShortcutActionDropdownMenu(
+            expanded = expanded,
+            onDismiss = { expanded = false },
+            onAction = onAction,
+        )
     }
 }
 
@@ -1095,27 +1106,40 @@ private fun ShortcutActionMenu(onAction: (ShortcutAction) -> Unit) {
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            val entries = listOf(
-                Triple(ShortcutAction.Settings, R.string.settings, Icons.Filled.Edit),
-                Triple(ShortcutAction.FileLocation, R.string.file_location, Icons.Filled.FolderOpen),
-                Triple(ShortcutAction.ShareConfig, R.string.community_config_share, Icons.Filled.Share),
-                Triple(ShortcutAction.Copy, R.string.copy, Icons.Filled.ContentCopy),
-                Triple(ShortcutAction.Cut, R.string.cut, Icons.Filled.ContentCopy),
-                Triple(ShortcutAction.Remove, R.string.remove, Icons.Filled.Delete),
-                Triple(ShortcutAction.AddToHome, R.string.add_to_home_screen, Icons.Filled.Home),
-                Triple(ShortcutAction.ExportFrontend, R.string.export_to_frontend, Icons.Filled.Download),
+        ShortcutActionDropdownMenu(
+            expanded = expanded,
+            onDismiss = { expanded = false },
+            onAction = onAction,
+        )
+    }
+}
+
+@Composable
+private fun ShortcutActionDropdownMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onAction: (ShortcutAction) -> Unit,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        val entries = listOf(
+            Triple(ShortcutAction.Settings, R.string.settings, Icons.Filled.Edit),
+            Triple(ShortcutAction.FileLocation, R.string.file_location, Icons.Filled.FolderOpen),
+            Triple(ShortcutAction.ShareConfig, R.string.community_config_share, Icons.Filled.Share),
+            Triple(ShortcutAction.Copy, R.string.copy, Icons.Filled.ContentCopy),
+            Triple(ShortcutAction.Cut, R.string.cut, Icons.Filled.ContentCopy),
+            Triple(ShortcutAction.Remove, R.string.remove, Icons.Filled.Delete),
+            Triple(ShortcutAction.AddToHome, R.string.add_to_home_screen, Icons.Filled.Home),
+            Triple(ShortcutAction.ExportFrontend, R.string.export_to_frontend, Icons.Filled.Download),
+        )
+        entries.forEach { (action, label, icon) ->
+            DropdownMenuItem(
+                text = { Text(stringResource(label)) },
+                leadingIcon = { Icon(icon, contentDescription = null) },
+                onClick = {
+                    onDismiss()
+                    onAction(action)
+                },
             )
-            entries.forEach { (action, label, icon) ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    leadingIcon = { Icon(icon, contentDescription = null) },
-                    onClick = {
-                        expanded = false
-                        onAction(action)
-                    },
-                )
-            }
         }
     }
 }

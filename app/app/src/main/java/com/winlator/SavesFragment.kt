@@ -179,7 +179,7 @@ class SavesFragment : Fragment() {
         for (container in containers) adapter.add(container.name)
         spinner.adapter = adapter
 
-        AlertDialog.Builder(requireContext())
+        com.winlator.widget.ControllerAlertDialogBuilder(requireContext())
             .setTitle(R.string.import_save)
             .setView(dialogView)
             .setPositiveButton(android.R.string.ok) { _, _ ->
@@ -204,7 +204,7 @@ class SavesFragment : Fragment() {
         for (container in containers) adapter.add(container.name)
         spinner.adapter = adapter
 
-        AlertDialog.Builder(requireContext())
+        com.winlator.widget.ControllerAlertDialogBuilder(requireContext())
             .setTitle(R.string.save_transfer)
             .setView(dialogView)
             .setPositiveButton(android.R.string.ok) { _, _ ->

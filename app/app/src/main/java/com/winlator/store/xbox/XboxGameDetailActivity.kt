@@ -1,5 +1,6 @@
 package com.winlator.store.xbox
 
+import com.winlator.ControllerActivity
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
@@ -29,7 +30,7 @@ import java.io.File
  * Add to Games (a shortcut in a container of the user's choice), Update / verify and Uninstall.
  * Playing goes through the shortcut: each launch prepares a licensed launch view inside the Wine session.
  */
-class XboxGameDetailActivity : Activity() {
+class XboxGameDetailActivity : ControllerActivity() {
     private lateinit var game: XboxGame
     private var installed: XboxInstallState.Installed? = null
     private var downloading = false
@@ -317,7 +318,7 @@ class XboxGameDetailActivity : Activity() {
                     if (list.size == 1) {
                         startDownload(list.single().contentId)
                     } else {
-                        AlertDialog.Builder(this)
+                        com.winlator.widget.ControllerAlertDialogBuilder(this)
                             .setTitle(R.string.xbox_package_choice)
                             .setItems(list.map { it.label }.toTypedArray()) { _, which ->
                                 startDownload(list[which].contentId)
@@ -377,7 +378,7 @@ class XboxGameDetailActivity : Activity() {
     }
 
     private fun confirmUninstall() {
-        AlertDialog.Builder(this)
+        com.winlator.widget.ControllerAlertDialogBuilder(this)
             .setTitle(getString(R.string.xbox_uninstall_title, game.title))
             .setMessage(R.string.xbox_uninstall_message)
             .setPositiveButton(R.string.store_uninstall) { _, _ ->

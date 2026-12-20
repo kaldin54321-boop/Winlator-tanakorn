@@ -23,6 +23,7 @@ public class ControlsProfile implements Comparable<ControlsProfile>, GamepadSlot
     private float cursorSpeed = 1.0f;
     private boolean disableMouseInput = false;
     private boolean hideMouseCursor;
+    private boolean vibration = false;
     private final ArrayList<ControlElement> elements = new ArrayList<>();
     private final ArrayList<ExternalController> controllers = new ArrayList<>();
     private final List<ControlElement> immutableElements = Collections.unmodifiableList(elements);
@@ -73,6 +74,14 @@ public class ControlsProfile implements Comparable<ControlsProfile>, GamepadSlot
         this.disableMouseInput = disableMouseInput;
     }
 
+    public boolean isVibration() {
+        return vibration;
+    }
+
+    public void setVibration(boolean vibration) {
+        this.vibration = vibration;
+    }
+
     public boolean isHideMouseCursor() {
         return hideMouseCursor;
     }
@@ -96,8 +105,8 @@ public class ControlsProfile implements Comparable<ControlsProfile>, GamepadSlot
     }
 
     @Override
-    public GamepadVibration getGamepadVibration() {
-        if (gamepadVibration == null) gamepadVibration = new GamepadVibration(context);
+    public GamepadVibration getGamepadVibration(Context context) {
+        if (gamepadVibration == null) gamepadVibration = new GamepadVibration(context != null ? context : this.context);
         return gamepadVibration;
     }
 
@@ -164,6 +173,7 @@ public class ControlsProfile implements Comparable<ControlsProfile>, GamepadSlot
             data.put("cursorSpeed", Float.valueOf(cursorSpeed));
             if (disableMouseInput) data.put("disableMouseInput", disableMouseInput);
             if (hideMouseCursor) data.put("hideMouseCursor", true);
+            if (vibration) data.put("vibration", true);
 
             JSONArray elementsJSONArray = new JSONArray();
             if (!elementsLoaded && getProfileFile(context, id).isFile()) {

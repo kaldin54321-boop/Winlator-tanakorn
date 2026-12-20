@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Winlator@Frost</string>
+    <string name="use_xr">"Sử dụng tích hợp OpenXR"</string>
+    <string name="primary_controller">"Tay cầm chính"</string>
+    <string name="left_controller">"Tay cầm trái"</string>
+    <string name="right_controller">"Tay cầm phải"</string>
+    <string name="controller_mapping">"Ánh xạ nút tay cầm"</string>
+    <string name="christmas_greeting_message">"Giáng sinh vui vẻ và Chúc mừng năm mới 2027🎄! Chúng tôi chúc bạn có một mùa lễ hội tuyệt vời, những ngày thư giãn cùng chúng tôi và tận hưởng mức tăng FPS nhập vai trong mọi trò chơi trên trình giả lập này như một món quà Giáng sinh."</string>
     <string name="run">Chạy</string>
     <string name="edit">Sửa</string>
     <string name="remove">Xóa</string>
@@ -36,6 +42,7 @@
     <string name="binding_down">Gán hướng Xuống</string>
     <string name="binding_left">Gán hướng Trái</string>
     <string name="overlay_opacity">Độ mờ lớp phủ</string>
+    <string name="control_style">Kiểu điều khiển</string>
     <string name="opacity">Độ mờ</string>
     <string name="profile">Hồ sơ</string>
     <string name="select_profile">Chọn hồ sơ</string>
@@ -459,13 +466,13 @@
     <string name="wizard_welcome_title">Chào mừng đến với Winlator@Frost</string>
     <string name="wizard_welcome_message">Chào mừng đến với Winlator@Frost! Bản mod chính thức Winlator nổi tiếng và tiên tiến nhất với các tính năng thú vị đang chờ bạn trải nghiệm! Hãy bắt đầu với một thiết lập nhanh</string>
     <string name="wizard_permissions_title">Quyền truy cập</string>
-    <string name="wizard_permissions_message">Winlator@Frost cần quyền tệp để cài đặt hệ thống.</string>
+    <string name="wizard_permissions_message">Winlator@Frost cần quyền truy cập tệp để cài đặt các tệp hệ thống (rootfs). Quyền truy cập tệp chính và quyền Thông báo là bắt buộc. Thông báo cũng được hoạt động hiển thị XServer sử dụng khi một phiên trò chơi đang chạy, vì vậy phải được phép để tiếp tục. Quyền truy cập Tất cả tệp là tùy chọn và chỉ được dùng để quản lý tệp dễ dàng hơn.</string>
     <string name="wizard_files_access">Quyền truy cập tệp (Bắt buộc)</string>
     <string name="wizard_files_access_description">Cho phép cài đặt các tệp hệ thống (rootfs).</string>
     <string name="wizard_all_files_access">Quyền truy cập tất cả tệp (Tùy chọn)</string>
     <string name="wizard_all_files_access_description">Cho phép quản lý tệp trên bộ nhớ thiết bị.</string>
-    <string name="wizard_notifications_access">Thông báo (khuyến nghị)</string>
-    <string name="wizard_notifications_access_description">Cho phép thông báo về tin tức, video và bài đăng diễn đàn mới trong Social Hub.</string>
+    <string name="wizard_notifications_access">Thông báo (bắt buộc)</string>
+    <string name="wizard_notifications_access_description">Cho phép thông báo về tin tức, video và bài đăng diễn đàn mới của Social Hub, cũng như của hoạt động hiển thị XServer khi một phiên trò chơi đang chạy. Bắt buộc để tiếp tục thiết lập. Nếu không có cửa sổ popup quyền nào xuất hiện khi bạn nhấn Cho phép, bạn sẽ được chuyển đến cài đặt thông báo của hệ thống.</string>
     <string name="wizard_grant">Cấp quyền</string>
     <string name="wizard_granted">Đã cấp quyền</string>
     <string name="wizard_not_granted">Chưa cấp quyền</string>
@@ -552,7 +559,7 @@
     <string name="about_paypal">PayPal</string>
     <string name="about_kofi">Ko-Fi</string>
     <string name="about_buymeacoffee">Buy me a coffee</string>
-    <string name="about_credits_special_thanks">Đặc biệt cảm ơn các AI kỹ thuật số của tôi, &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; và &lt;a href="https://gemini.google.com"&gt;Gemini 3.8 Flash&lt;/a&gt; đã giúp tôi triển khai nhiều thứ hữu ích bên trong bản mod winlator này</string>
+    <string name="about_credits_special_thanks">Đặc biệt cảm ơn các AI kỹ thuật số của tôi, &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; và &lt;a href="https://gemini.google.com"&gt;Gemini 4 Neon&lt;/a&gt; đã giúp tôi triển khai nhiều thứ hữu ích bên trong bản mod winlator này</string>
     <string name="about_credits_glibc">Bản vá GLIBC bởi</string>
     <string name="about_credits_dgvoodoo">dgVoodoo</string>
     <string name="about_credits_vegas">Vegas bởi</string>
@@ -1107,7 +1114,7 @@
         <item quantity="one">%1$d trả lời</item>
         <item quantity="other">%1$d trả lời</item>
     </plurals>
-    <string name="panvk_driver_hint">Mesa PanVK 26.3 đi kèm (Mesa upstream + kbase) dành cho các GPU Mali mà gói FristOneRR không hỗ trợ, bao gồm các dòng CSF mới hơn. Các GPU Mali được FristOneRR liệt kê (ví dụ Mali-G57) dùng gói FristOneRR 3.7 đi kèm. Các gói được tạo bằng Termux như 2.0-rc1 cần libz.so.1/libzstd.so.1 và không thể tải trong ứng dụng này.</string>
+    <string name="panvk_driver_hint">Mesa PanVK 26.3 đi kèm (Mesa upstream + kbase) dành cho các GPU Mali mà gói FristOneRR không hỗ trợ, bao gồm các dòng CSF mới hơn. Các GPU Mali được FristOneRR liệt kê (ví dụ Mali-G57) dùng gói FristOneRR 4.0.1 đi kèm. Các gói được tạo bằng Termux như 2.0-rc1 cần libz.so.1/libzstd.so.1 và không thể tải trong ứng dụng này.</string>
     <string name="panvk_driver_unloadable">Không thể tải trình điều khiển PanVK %1$s trên bản dựng này (thiếu: %2$s). Hãy chọn trình điều khiển PanVK khác. Đang khởi động không có PanVK.</string>
     <string name="panvk_driver_auto_switched">Không thể tải trình điều khiển PanVK %1$s (thiếu: %2$s). Đang dùng %3$s thay thế.</string>
     <string name="panvk_driver_library_missing">Trình điều khiển PanVK %1$s không có thư viện Vulkan; hãy cài lại gói trình điều khiển đầy đủ.</string>
@@ -1171,6 +1178,9 @@
     <string name="box64_wine11_auto_upgrade">Wine %1$s cần Box64 %2$s để căn chỉnh bộ nhớ chính xác; sử dụng phiên bản này thay cho %3$s trong phiên này.</string>
     <string name="wine11_virgl_fallback">Wine 11 cần bộ dựng hình VirGL OpenGL trên bản dựng này (Gladio không hỗ trợ glXCreatePbuffer). Đang dùng VirGL cho phiên này; chọn VirGL làm trình điều khiển OpenGL trong cài đặt container để duy trì.</string>
     <string name="box64_wine11_fallback">Box64 %1$s bị lỗi khi khởi chạy Wine %2$s trên bản dựng này — đang chạy Box64 %3$s thay thế để trò chơi có thể khởi động.</string>
+    <string name="dxvk_system_unsupported_fallback">DXVK %1$s không được driver Vulkan hệ thống của GPU này hỗ trợ. Đang chuyển về DXVK %2$s.</string>
+    <string name="enabled_async">Bật Async</string>
+    <string name="enabled_async_cache">Bật bộ nhớ đệm Async</string>
     <string name="fetch">Lấy dữ liệu</string>
     <string name="searching_game_info_online">Đang tìm thông tin trò chơi trực tuyến…</string>
     <string name="game_info_not_found_online">Không tìm thấy thông tin trò chơi trực tuyến</string>
@@ -1356,4 +1366,15 @@
     <string name="file_location">Vị trí tệp</string>
     <string name="native_resolution">Gốc</string>
     <string name="async_pipeline_creation">Tạo pipeline không đồng bộ</string>
+    <string name="homepage_quick_actions">Hành động nhanh</string>
+    <string name="continue_playing">Chơi tiếp</string>
+    <string name="recently_played">Đã chơi gần đây</string>
+    <string name="last_played">Lần chơi gần nhất: %1$s</string>
+    <string name="total_playtime">Thời gian đã chơi: %1$s</string>
+    <string name="wizard_stores_title">Thiết lập cửa hàng trò chơi</string>
+    <string name="wizard_stores_message">Hãy đăng nhập vào tài khoản cửa hàng trò chơi của bạn ngay bây giờ để sau khi thiết lập, bạn có thể tải trò chơi trực tiếp từ thư viện của từng cửa hàng. Đây giống như menu Cửa hàng trò chơi và có thể thay đổi sau; bạn cũng có thể bỏ qua bước này.</string>
+    <string name="wizard_need_notifications_permission">Hãy cấp quyền Thông báo!</string>
+    <string name="last_used_containers">Vùng chứa đã dùng gần đây</string>
+    <string name="last_used">Lần dùng gần nhất: %1$s</string>
+    <string name="shortcuts_count">%1$d lối tắt</string>
 </resources>

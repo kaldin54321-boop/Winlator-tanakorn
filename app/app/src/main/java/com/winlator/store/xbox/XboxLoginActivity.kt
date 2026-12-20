@@ -1,5 +1,6 @@
 package com.winlator.store.xbox
 
+import com.winlator.ControllerActivity
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.Color
@@ -26,7 +27,7 @@ import java.util.concurrent.TimeUnit
  * frame, and cookies are cleared when an attempt starts. This activity runs in its own process
  * (":xboxlogin") so its WebView data never touches the other stores' web logins.
  */
-class XboxLoginActivity : Activity() {
+class XboxLoginActivity : ControllerActivity() {
     private lateinit var host: LinearLayout
     private lateinit var status: TextView
     private var view: WebView? = null

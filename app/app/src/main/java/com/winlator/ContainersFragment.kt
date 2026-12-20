@@ -141,10 +141,15 @@ class ContainersFragment : Fragment() {
     }
 
     private fun runContainer(container: Container) {
-        startActivity(
-            Intent(requireContext(), XServerDisplayActivity::class.java)
-                .putExtra("container_id", container.id),
-        )
+        val activity = requireActivity()
+        if (XrActivity.isEnabled(activity)) {
+            XrActivity.openIntent(activity, container.id, null)
+        } else {
+            startActivity(
+                Intent(requireContext(), XServerDisplayActivity::class.java)
+                    .putExtra("container_id", container.id),
+            )
+        }
     }
 
     private fun duplicateContainer(container: Container) {

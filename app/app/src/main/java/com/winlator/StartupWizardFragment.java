@@ -48,12 +48,16 @@ public class StartupWizardFragment extends Fragment {
     private static final int STEP_BOX64 = 4;
     private static final int STEP_CONTAINER = 5;
     private static final int STEP_INPUT_CONTROLS = 6;
-    private static final int STEP_FINISHED = 7;
-    private static final int STEP_COUNT = 8;
+    private static final int STEP_STORES = 7;
+    private static final int STEP_FINISHED = 8;
+    private static final int STEP_COUNT = 9;
+    private static final String PREF_WIZARD_STEP_MIGRATED_V9 = "startup_wizard_step_migrated_v9";
 
     private static final int MAIN_STORAGE_PERMISSION_REQUEST_CODE = 101;
     private static final int ALL_FILES_ACCESS_REQUEST_CODE = 102;
     private static final int NOTIFICATION_PERMISSION_REQUEST_CODE = 103;
+    private static final int NOTIFICATION_SETTINGS_REQUEST_CODE = 104;
+    private static final String PREF_NOTIFICATION_PERMISSION_ASKED = "notification_permission_asked";
 
     private int currentStep = STEP_WELCOME;
     private final HashMap<Integer, View> pageViews = new HashMap<>();
@@ -61,9 +65,13 @@ public class StartupWizardFragment extends Fragment {
     private boolean rootFSInstalling = false;
     private boolean rootFSInstalled = false;
     private boolean rootFSFailed = false;
+    // Once the container has been created, its page is sealed: Back from the
+    // input-controls page returns to Box64 instead of re-entering creation.
+    private boolean containerCreated = false;
 
     private ContainerDetailFragment containerDetailFragment;
     private InputControlsFragment inputControlsFragment;
+    private StoresFragment storesFragment;
     private ViewGroup flWizardContent;
 
     public static boolean shouldShowWizard(Context context) {
@@ -91,8 +99,16 @@ public class StartupWizardFragment extends Fragment {
         }
         else {
             currentStep = preferences.getInt(PREF_WIZARD_STEP, STEP_WELCOME);
+            if (!preferences.getBoolean(PREF_WIZARD_STEP_MIGRATED_V9, false)) {
+                // Users who exited on the old finish page (step 7 of 8) resume
+                // on the new finish page (8 of 9), not on the inserted stores page.
+                preferences.edit().putBoolean(PREF_WIZARD_STEP_MIGRATED_V9, true).apply();
+                if (currentStep == STEP_STORES) currentStep = STEP_FINISHED;
+            }
             if (currentStep < STEP_WELCOME || currentStep >= STEP_COUNT) currentStep = STEP_WELCOME;
         }
+        // Resuming past the container page means it was completed earlier.
+        if (currentStep > STEP_CONTAINER) containerCreated = true;
     }
 
     @Override
@@ -111,7 +127,7 @@ public class StartupWizardFragment extends Fragment {
         if (composeHeader != null) WizardPages.bindHeader(composeHeader);
         ComposeView composeFooter = view.findViewById(R.id.ComposeWizardFooter);
         if (composeFooter != null) {
-            WizardPages.bindFooter(composeFooter, this::goToPrevious, this::finishWizard, this::goToNext);
+            WizardPages.bindFooter(composeFooter, this::goToPrevious, this::goToSkip, this::goToNext);
         }
         recoverChildFragments();
         showStep(currentStep);
@@ -138,19 +154,28 @@ public class StartupWizardFragment extends Fragment {
                 showStep(STEP_WELCOME);
                 return true;
             case STEP_THEME:
-                showStep(STEP_PERMISSIONS);
+                // Theme is the furthest back once the rootfs is installed.
+                if (!rootFSInstalled) showStep(STEP_PERMISSIONS);
                 return true;
             case STEP_ROOTFS:
                 if (!rootFSInstalling) showStep(STEP_THEME);
+                return true;
+            case STEP_BOX64:
+                // Skip the (already completed) rootfs installation page.
+                showStep(rootFSInstalled ? STEP_THEME : STEP_ROOTFS);
                 return true;
             case STEP_CONTAINER:
                 showStep(STEP_BOX64);
                 return true;
             case STEP_INPUT_CONTROLS:
-                showStep(STEP_CONTAINER);
+                // Skip the (already completed) container creation page.
+                showStep(containerCreated ? STEP_BOX64 : STEP_CONTAINER);
+                return true;
+            case STEP_STORES:
+                showStep(STEP_INPUT_CONTROLS);
                 return true;
             case STEP_FINISHED:
-                showStep(STEP_INPUT_CONTROLS);
+                showStep(STEP_STORES);
                 return true;
             default:
                 return true;
@@ -173,13 +198,17 @@ public class StartupWizardFragment extends Fragment {
         }
         else if (requestCode == NOTIFICATION_PERMISSION_REQUEST_CODE) {
             refreshCurrentPage();
+            if (!hasNotificationPermission()) {
+                AppUtils.showToast(getContext(), R.string.wizard_need_notifications_permission, Toast.LENGTH_LONG);
+            }
         }
     }
 
     @Override
     public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == ALL_FILES_ACCESS_REQUEST_CODE) refreshCurrentPage();
+        if (requestCode == ALL_FILES_ACCESS_REQUEST_CODE
+            || requestCode == NOTIFICATION_SETTINGS_REQUEST_CODE) refreshCurrentPage();
     }
 
     private void goToNext() {
@@ -192,19 +221,28 @@ public class StartupWizardFragment extends Fragment {
                     AppUtils.showToast(getContext(), R.string.wizard_need_files_permission, Toast.LENGTH_LONG);
                     break;
                 }
+                if (!hasNotificationPermission()) {
+                    AppUtils.showToast(getContext(), R.string.wizard_need_notifications_permission, Toast.LENGTH_LONG);
+                    break;
+                }
                 showStep(STEP_THEME);
                 break;
             case STEP_THEME:
-                showStep(STEP_ROOTFS);
+                // Skip the (already completed) rootfs installation page.
+                showStep(rootFSInstalled ? STEP_BOX64 : STEP_ROOTFS);
                 break;
             case STEP_BOX64:
                 saveBox64Settings();
-                showStep(STEP_CONTAINER);
+                // Skip the (already completed) container creation page.
+                showStep(containerCreated ? STEP_INPUT_CONTROLS : STEP_CONTAINER);
                 break;
             case STEP_CONTAINER:
                 submitContainerPage();
                 break;
             case STEP_INPUT_CONTROLS:
+                showStep(STEP_STORES);
+                break;
+            case STEP_STORES:
                 showStep(STEP_FINISHED);
                 break;
             case STEP_FINISHED:
@@ -221,23 +259,46 @@ public class StartupWizardFragment extends Fragment {
                 showStep(STEP_WELCOME);
                 break;
             case STEP_THEME:
-                showStep(STEP_PERMISSIONS);
+                // Theme is the furthest back once the rootfs is installed.
+                if (!rootFSInstalled) showStep(STEP_PERMISSIONS);
                 break;
             case STEP_ROOTFS:
                 if (!rootFSInstalling) showStep(STEP_THEME);
+                break;
+            case STEP_BOX64:
+                // Skip the (already completed) rootfs installation page.
+                showStep(rootFSInstalled ? STEP_THEME : STEP_ROOTFS);
                 break;
             case STEP_CONTAINER:
                 showStep(STEP_BOX64);
                 break;
             case STEP_INPUT_CONTROLS:
-                showStep(STEP_CONTAINER);
+                // Skip the (already completed) container creation page.
+                showStep(containerCreated ? STEP_BOX64 : STEP_CONTAINER);
+                break;
+            case STEP_STORES:
+                showStep(STEP_INPUT_CONTROLS);
                 break;
             case STEP_FINISHED:
-                showStep(STEP_INPUT_CONTROLS);
+                showStep(STEP_STORES);
                 break;
             default:
                 break;
         }
+    }
+
+    /**
+     * Footer Skip action. On the stores page the copy explicitly offers to
+     * skip that step, so it advances to the finish page instead of ending the
+     * whole setup; the earlier configurable pages keep the original behaviour
+     * of skipping the remainder of the wizard.
+     */
+    private void goToSkip() {
+        if (currentStep == STEP_STORES) {
+            showStep(STEP_FINISHED);
+            return;
+        }
+        finishWizard();
     }
 
     private void finishWizard() {
@@ -301,6 +362,10 @@ public class StartupWizardFragment extends Fragment {
                 page = inflater.inflate(R.layout.startup_wizard_page_input_controls, flWizardContent, false);
                 initInputControlsPage(page);
                 break;
+            case STEP_STORES:
+                page = inflater.inflate(R.layout.startup_wizard_page_stores, flWizardContent, false);
+                initStoresPage(page);
+                break;
             case STEP_FINISHED:
             default:
                 page = inflater.inflate(R.layout.startup_wizard_page_finished, flWizardContent, false);
@@ -314,6 +379,8 @@ public class StartupWizardFragment extends Fragment {
     private void updateTitles() {
         if (getContext() == null) return;
         WizardUiState.setStepText(getString(R.string.wizard_step, currentStep + 1, STEP_COUNT));
+        WizardUiState.setCurrentStep(currentStep);
+        WizardUiState.setStepCount(STEP_COUNT);
         int titleResId;
         switch (currentStep) {
             case STEP_WELCOME: titleResId = R.string.wizard_welcome_title; break;
@@ -323,6 +390,7 @@ public class StartupWizardFragment extends Fragment {
             case STEP_BOX64: titleResId = R.string.wizard_box64_title; break;
             case STEP_CONTAINER: titleResId = R.string.wizard_container_title; break;
             case STEP_INPUT_CONTROLS: titleResId = R.string.wizard_input_controls_title; break;
+            case STEP_STORES: titleResId = R.string.wizard_stores_title; break;
             case STEP_FINISHED:
             default: titleResId = R.string.wizard_finished_title; break;
         }
@@ -339,8 +407,15 @@ public class StartupWizardFragment extends Fragment {
                 WizardUiState.setNextText(getString(R.string.wizard_next));
                 break;
             case STEP_PERMISSIONS:
-            case STEP_THEME:
                 WizardUiState.setShowPrevious(true);
+                WizardUiState.setShowSkip(false);
+                WizardUiState.setShowNext(true);
+                WizardUiState.setNextText(getString(R.string.wizard_next));
+                break;
+            case STEP_THEME:
+                // Furthest back once the rootfs is installed: no Previous
+                // button (and system Back does nothing) on this page then.
+                WizardUiState.setShowPrevious(!rootFSInstalled);
                 WizardUiState.setShowSkip(false);
                 WizardUiState.setShowNext(true);
                 WizardUiState.setNextText(getString(R.string.wizard_next));
@@ -351,13 +426,15 @@ public class StartupWizardFragment extends Fragment {
                 WizardUiState.setShowNext(false);
                 break;
             case STEP_BOX64:
-                WizardUiState.setShowPrevious(false);
+                // Previous returns to Theme, skipping the completed rootfs page.
+                WizardUiState.setShowPrevious(true);
                 WizardUiState.setShowSkip(true);
                 WizardUiState.setShowNext(true);
                 WizardUiState.setNextText(getString(R.string.wizard_next));
                 break;
             case STEP_CONTAINER:
             case STEP_INPUT_CONTROLS:
+            case STEP_STORES:
                 WizardUiState.setShowPrevious(true);
                 WizardUiState.setShowSkip(true);
                 WizardUiState.setShowNext(true);
@@ -428,18 +505,47 @@ public class StartupWizardFragment extends Fragment {
         return manager != null && manager.areNotificationsEnabled();
     }
 
+    /**
+     * Requests the notifications permission, falling back to the system
+     * notification settings whenever no permission popup can be shown —
+     * permanently denied ("don't ask again"), or already granted at runtime
+     * level but switched off at app level. The latter is the common case on
+     * Android 13+ for this app (targetSdk below 33 auto-grants the runtime
+     * permission, so {@code requestPermissions} returns instantly without a
+     * popup and some devices appeared to do nothing when tapping Grant).
+     */
     private void requestNotificationPermission() {
-        com.winlator.socialhub.SocialHubNotificationChecker.ensureChannels(requireContext());
-        if (Build.VERSION.SDK_INT >= 33) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_PERMISSION_REQUEST_CODE);
-            return;
+        Context context = getContext();
+        if (context == null) return;
+        com.winlator.socialhub.SocialHubNotificationChecker.ensureChannels(context);
+
+        if (Build.VERSION.SDK_INT >= 33
+            && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            boolean askedBefore = preferences.getBoolean(PREF_NOTIFICATION_PERMISSION_ASKED, false);
+            if (!askedBefore || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                preferences.edit().putBoolean(PREF_NOTIFICATION_PERMISSION_ASKED, true).apply();
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_PERMISSION_REQUEST_CODE);
+                return;
+            }
+            // Permanently denied: the system will not show the popup again.
         }
+        openNotificationSettings();
+    }
+
+    private void openNotificationSettings() {
         try {
             Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
             intent.putExtra(Settings.EXTRA_APP_PACKAGE, requireContext().getPackageName());
-            startActivity(intent);
+            startActivityForResult(intent, NOTIFICATION_SETTINGS_REQUEST_CODE);
         }
-        catch (Exception ignored) {}
+        catch (Exception e) {
+            try {
+                Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.parse("package:" + requireContext().getPackageName()));
+                startActivityForResult(intent, NOTIFICATION_SETTINGS_REQUEST_CODE);
+            }
+            catch (Exception ignored) {}
+        }
     }
 
     private void initPermissionsPage(View page) {
@@ -454,9 +560,14 @@ public class StartupWizardFragment extends Fragment {
     }
 
     private void refreshPermissionStatus() {
-        WizardUiState.setPermMainGranted(hasMainStoragePermission());
+        boolean mainGranted = hasMainStoragePermission();
+        boolean notificationsGranted = hasNotificationPermission();
+        WizardUiState.setPermMainGranted(mainGranted);
         WizardUiState.setPermAllFilesGranted(hasAllFilesAccess());
-        WizardUiState.setPermNotificationsGranted(hasNotificationPermission());
+        WizardUiState.setPermNotificationsGranted(notificationsGranted);
+        // Files access and Notifications are both required to continue from
+        // this page (All Files access stays optional).
+        WizardUiState.setNextEnabled(mainGranted && notificationsGranted);
     }
 
     private void requestMainStoragePermission() {
@@ -685,6 +796,7 @@ public class StartupWizardFragment extends Fragment {
     private ContainerDetailFragment.OnContainerCreatedListener containerCreatedListener = (container) -> {
         if (!isAdded()) return;
         WizardUiState.setNextEnabled(true);
+        if (container != null) containerCreated = true;
         if (container != null && currentStep == STEP_CONTAINER) showStep(STEP_INPUT_CONTROLS);
     };
 
@@ -697,6 +809,8 @@ public class StartupWizardFragment extends Fragment {
         }
         Fragment existingInputControls = getChildFragmentManager().findFragmentById(R.id.FLInputControlsHost);
         if (existingInputControls instanceof InputControlsFragment) inputControlsFragment = (InputControlsFragment)existingInputControls;
+        Fragment existingStores = getChildFragmentManager().findFragmentById(R.id.FLStoresHost);
+        if (existingStores instanceof StoresFragment) storesFragment = (StoresFragment)existingStores;
     }
 
     private void initContainerPage(View page) {
@@ -723,6 +837,20 @@ public class StartupWizardFragment extends Fragment {
             inputControlsFragment = new InputControlsFragment(0);
             getChildFragmentManager().beginTransaction()
                 .replace(R.id.FLInputControlsHost, inputControlsFragment)
+                .commit();
+        }
+    }
+
+    // Game stores page (same store hub as the Game Stores menu, embedded as a
+    // child fragment; each card opens that store's own activity, which handles
+    // sign-in when logged out and the downloadable library once signed in, so
+    // accounts set up here are ready to use without visiting the main menu)
+
+    private void initStoresPage(View page) {
+        if (storesFragment == null) {
+            storesFragment = new StoresFragment();
+            getChildFragmentManager().beginTransaction()
+                .replace(R.id.FLStoresHost, storesFragment)
                 .commit();
         }
     }

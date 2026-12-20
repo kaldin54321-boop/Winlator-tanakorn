@@ -1,5 +1,6 @@
 package com.winlator.store
 
+import com.winlator.ControllerActivity
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
@@ -28,7 +29,7 @@ import com.winlator.R
  *     → if Steam Guard required → dialog shown → user submits code
  *     → onSuccess → SteamRepository.loginWithToken() → SteamGamesActivity
  */
-class SteamLoginActivity : Activity(), SteamAuthManager.AuthListener {
+class SteamLoginActivity : ControllerActivity(), SteamAuthManager.AuthListener {
 
     private lateinit var etUsername: EditText
     private lateinit var etPassword: EditText
@@ -259,7 +260,7 @@ class SteamLoginActivity : Activity(), SteamAuthManager.AuthListener {
             hint = if (isNumeric) getString(R.string.steam_code_num) else getString(R.string.steam_code_char)
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
-        AlertDialog.Builder(this)
+        com.winlator.widget.ControllerAlertDialogBuilder(this)
             .setTitle(title)
             .setMessage(message)
             .setView(input)

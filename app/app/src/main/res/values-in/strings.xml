@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Winlator@Frost</string>
+    <string name="use_xr">"Gunakan integrasi OpenXR"</string>
+    <string name="primary_controller">"Pengontrol utama"</string>
+    <string name="left_controller">"Pengontrol kiri"</string>
+    <string name="right_controller">"Pengontrol kanan"</string>
+    <string name="controller_mapping">"Pemetaan tombol pengontrol"</string>
+    <string name="christmas_greeting_message">"Selamat Natal dan Tahun Baru 2027🎄! Kami berharap Anda menjalani musim liburan yang luar biasa, hari-hari yang santai bersama kami, dan menikmati peningkatan FPS yang imersif di semua game di emulator ini sebagai Hadiah Natal."</string>
     <string name="run">Jalankan</string>
     <string name="edit">Ubah</string>
     <string name="remove">Hapus</string>
@@ -36,6 +42,7 @@
     <string name="binding_down">Penetapan Bawah</string>
     <string name="binding_left">Penetapan Kiri</string>
     <string name="overlay_opacity">Opasitas Hamparan</string>
+    <string name="control_style">Gaya kontrol</string>
     <string name="opacity">Opasitas</string>
     <string name="profile">Profil</string>
     <string name="select_profile">Pilih Profil</string>
@@ -459,13 +466,13 @@
     <string name="wizard_welcome_title">Selamat Datang di Winlator@Frost</string>
     <string name="wizard_welcome_message">Selamat datang di Winlator@Frost! Mod resmi Winlator paling terkenal dan canggih dengan fitur-fitur menarik yang menanti untuk Anda coba! Mari kita mulai dengan pengaturan cepat</string>
     <string name="wizard_permissions_title">Izin</string>
-    <string name="wizard_permissions_message">Winlator@Frost membutuhkan izin berkas untuk memasang sistem.</string>
+    <string name="wizard_permissions_message">Winlator@Frost memerlukan akses file untuk menginstal file sistem (rootfs). Izin akses file utama dan notifikasi wajib diberikan. Notifikasi juga digunakan oleh aktivitas tampilan XServer saat sesi game berjalan, jadi harus diizinkan untuk melanjutkan. Izin akses semua file bersifat opsional dan hanya digunakan untuk mengelola file dengan lebih mudah.</string>
     <string name="wizard_files_access">Izin Berkas (wajib)</string>
     <string name="wizard_files_access_description">Memungkinkan pemasangan berkas sistem (rootfs).</string>
     <string name="wizard_all_files_access">Izin Semua Berkas (opsional)</string>
     <string name="wizard_all_files_access_description">Memungkinkan pengelolaan berkas di penyimpanan.</string>
-    <string name="wizard_notifications_access">Notifikasi (disarankan)</string>
-    <string name="wizard_notifications_access_description">Mengizinkan notifikasi untuk berita, video, dan pos forum baru di Social Hub.</string>
+    <string name="wizard_notifications_access">Notifikasi (wajib)</string>
+    <string name="wizard_notifications_access_description">Mengizinkan notifikasi untuk berita, video, dan postingan forum Social Hub baru, serta untuk aktivitas tampilan XServer saat sesi game berjalan. Wajib untuk melanjutkan penyiapan. Jika popup izin tidak muncul saat Anda menekan Izinkan, Anda akan diarahkan ke pengaturan notifikasi sistem.</string>
     <string name="wizard_grant">Izinkan</string>
     <string name="wizard_granted">Diizinkan</string>
     <string name="wizard_not_granted">Ditolak</string>
@@ -552,7 +559,7 @@
     <string name="about_paypal">PayPal</string>
     <string name="about_kofi">Ko-Fi</string>
     <string name="about_buymeacoffee">Buy me a coffee</string>
-    <string name="about_credits_special_thanks">Terima kasih khusus kepada AI digital saya, &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; dan &lt;a href="https://gemini.google.com"&gt;Gemini 3.8 Flash&lt;/a&gt; karena telah membantu saya mengimplementasikan banyak hal berguna di dalam mod winlator ini</string>
+    <string name="about_credits_special_thanks">Terima kasih khusus kepada AI digital saya, &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; dan &lt;a href="https://gemini.google.com"&gt;Gemini 4 Neon&lt;/a&gt; karena telah membantu saya mengimplementasikan banyak hal berguna di dalam mod winlator ini</string>
     <string name="about_credits_glibc">Tambalan GLIBC oleh</string>
     <string name="about_credits_dgvoodoo">dgVoodoo</string>
     <string name="about_credits_vegas">Vegas oleh</string>
@@ -1107,7 +1114,7 @@
         <item quantity="one">%1$d balasan</item>
         <item quantity="other">%1$d balasan</item>
     </plurals>
-    <string name="panvk_driver_hint">Mesa PanVK 26.3 bawaan (Mesa upstream + kbase) ditujukan untuk GPU Mali yang tidak didukung paket FristOneRR, termasuk model CSF terbaru. GPU Mali yang didukung FristOneRR (misalnya Mali-G57) memakai paket FristOneRR 3.7 bawaan. Paket buatan Termux seperti 2.0-rc1 memerlukan libz.so.1/libzstd.so.1 dan tidak dapat dimuat di aplikasi ini.</string>
+    <string name="panvk_driver_hint">Mesa PanVK 26.3 bawaan (Mesa upstream + kbase) ditujukan untuk GPU Mali yang tidak didukung paket FristOneRR, termasuk model CSF terbaru. GPU Mali yang didukung FristOneRR (misalnya Mali-G57) memakai paket FristOneRR 4.0.1 bawaan. Paket buatan Termux seperti 2.0-rc1 memerlukan libz.so.1/libzstd.so.1 dan tidak dapat dimuat di aplikasi ini.</string>
     <string name="panvk_driver_unloadable">Driver PanVK %1$s tidak dapat dimuat pada build ini (hilang: %2$s). Pilih driver PanVK lain. Memulai tanpa PanVK.</string>
     <string name="panvk_driver_auto_switched">Driver PanVK %1$s tidak dapat dimuat (hilang: %2$s). Menggunakan %3$s sebagai gantinya.</string>
     <string name="panvk_driver_library_missing">Driver PanVK %1$s tidak memiliki pustaka Vulkan; pasang ulang paket driver yang lengkap.</string>
@@ -1171,6 +1178,9 @@
     <string name="box64_wine11_auto_upgrade">Wine %1$s memerlukan Box64 %2$s untuk perataan memori yang benar; menggunakannya alih-alih %3$s untuk sesi ini.</string>
     <string name="wine11_virgl_fallback">Wine 11 membutuhkan renderer OpenGL VirGL pada build ini (Gladio tidak mengimplementasikan glXCreatePbuffer). Menggunakan VirGL untuk sesi ini; pilih VirGL sebagai driver OpenGL di pengaturan kontainer untuk menyimpannya.</string>
     <string name="box64_wine11_fallback">Box64 %1$s mengalami crash pada Wine %2$s saat startup pada build ini — menjalankan Box64 %3$s sebagai gantinya agar game dapat berjalan.</string>
+    <string name="dxvk_system_unsupported_fallback">DXVK %1$s tidak didukung pada driver Vulkan sistem GPU ini. Beralih ke DXVK %2$s.</string>
+    <string name="enabled_async">Aktifkan Async</string>
+    <string name="enabled_async_cache">Aktifkan Cache Async</string>
     <string name="fetch">Ambil</string>
     <string name="searching_game_info_online">Mencari info game secara online…</string>
     <string name="game_info_not_found_online">Informasi game tidak ditemukan secara online</string>
@@ -1356,4 +1366,15 @@
     <string name="file_location">Lokasi File</string>
     <string name="native_resolution">Asli</string>
     <string name="async_pipeline_creation">Pembuatan pipeline asinkron</string>
+    <string name="homepage_quick_actions">Aksi cepat</string>
+    <string name="continue_playing">Lanjutkan bermain</string>
+    <string name="recently_played">Terakhir dimainkan</string>
+    <string name="last_played">Terakhir dimainkan: %1$s</string>
+    <string name="total_playtime">Total bermain: %1$s</string>
+    <string name="wizard_stores_title">Penyiapan Toko Game</string>
+    <string name="wizard_stores_message">Masuk ke akun toko game Anda sekarang agar Anda dapat mengunduh game langsung dari pustaka masing-masing toko setelah penyiapan. Ini sama dengan menu Toko Game dan dapat diubah nanti; Anda juga dapat melewati langkah ini.</string>
+    <string name="wizard_need_notifications_permission">Berikan izin Notifikasi!</string>
+    <string name="last_used_containers">Kontainer yang terakhir digunakan</string>
+    <string name="last_used">Terakhir digunakan: %1$s</string>
+    <string name="shortcuts_count">%1$d pintasan</string>
 </resources>

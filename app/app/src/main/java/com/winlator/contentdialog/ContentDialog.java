@@ -25,6 +25,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.view.KeyEvent;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -46,6 +47,7 @@ import androidx.core.view.ViewCompat;
 
 import com.winlator.R;
 import com.winlator.core.Callback;
+import com.winlator.core.ControllerNavigation;
 import com.winlator.ui.DialogComposeOwners;
 import com.winlator.ui.ModernLegacyButtons;
 import com.winlator.ui.theme.AppThemeState;
@@ -179,7 +181,18 @@ public class ContentDialog extends Dialog {
     public void show() {
         bindComposeOwners();
         super.show();
+        if (ControllerNavigation.isEnabledFor(getContext())) {
+            ControllerNavigation.attach(getWindow());
+        }
         fitWindowToDisplay();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
+        if (ControllerNavigation.isEnabledFor(getContext())) {
+            return ControllerNavigation.dispatch(event, getWindow(), super::dispatchKeyEvent);
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     /**
@@ -393,6 +406,13 @@ public class ContentDialog extends Dialog {
     private static void fixEntriesSpinners(View view, Context context) {
         float density = context.getResources().getDisplayMetrics().density;
         if (view instanceof Spinner) {
+            // Every spinner in a content dialog is now the modern Compose
+            // dropdown (same single accent tick + scroll-to-selected list as
+            // the main screens); the legacy spinner stays hidden inside the
+            // host as the data holder so existing dialog code is unchanged.
+            if (com.winlator.ui.ModernSpinnerHostView.replaceSpinner((Spinner)view)) {
+                return;
+            }
             fixEntriesSpinner((Spinner)view, context);
             ((Spinner)view).setBackground(createComboBackground(density));
             ((Spinner)view).setPopupBackgroundDrawable(createPopupBackground(density));
@@ -414,12 +434,25 @@ public class ContentDialog extends Dialog {
         }
         if (view instanceof CheckBox) {
             CheckBox checkBox = (CheckBox)view;
-            checkBox.setButtonDrawable(createCheckboxButtonDrawable(density));
             // Restore the generous row spacing of the original checkbox style
-            // (the 18dp Material button alone makes rows too compact).
+            // (the 18dp Material button alone makes rows too compact), and
+            // keep proper clearance between the box and its label text. The
+            // gap is baked into the button drawable itself: AppCompat resets
+            // compound-drawable padding when the button drawable is replaced,
+            // which left the label touching the box despite the padding calls.
+            checkBox.setButtonDrawable(new GapButtonDrawable(createCheckboxButtonDrawable(density), (int)(12 * density)));
             checkBox.setMinHeight((int)(48 * density));
             checkBox.setPadding(checkBox.getPaddingLeft(), (int)(6 * density),
                 checkBox.getPaddingRight(), (int)(6 * density));
+            checkBox.setCompoundDrawablePadding(0);
+            // Label color from the live snapshot (onSurface): theme-attr
+            // resolution for the checkbox label could pick the wrong mode's
+            // tone, leaving white text invisible on the light dialog card
+            // in light theme. The snapshot always matches the card surface.
+            checkBox.setTextColor(AppThemeState.getCurrentOnSurfaceArgb());
+        }
+        else if (view instanceof android.widget.RadioButton) {
+            ((android.widget.RadioButton)view).setTextColor(AppThemeState.getCurrentOnSurfaceArgb());
         }
         if (view instanceof Button && !(view instanceof CompoundButton)) {
             ModernLegacyButtons.style((Button)view, true);
@@ -527,6 +560,54 @@ public class ContentDialog extends Dialog {
         selector.addState(new int[]{android.R.attr.state_checked}, checked);
         selector.addState(new int[]{}, unchecked);
         return selector;
+    }
+
+    /**
+     * Button drawable that reports a wider intrinsic width than its glyph:
+     * CompoundButton places the label after the drawable's intrinsic width,
+     * so the extra transparent space becomes a guaranteed box-to-text gap
+     * regardless of how compound-drawable padding is handled.
+     */
+    private static class GapButtonDrawable extends Drawable {
+        private final Drawable delegate;
+        private final int gapPx;
+
+        GapButtonDrawable(Drawable delegate, int gapPx) {
+            this.delegate = delegate;
+            this.gapPx = gapPx;
+            delegate.setCallback(new Callback() {
+                @Override public void invalidateDrawable(Drawable who) { invalidateSelf(); }
+                @Override public void scheduleDrawable(Drawable who, Runnable what, long when) { scheduleSelf(what, when); }
+                @Override public void unscheduleDrawable(Drawable who, Runnable what) { unscheduleSelf(what); }
+            });
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            android.graphics.Rect bounds = getBounds();
+            int glyphRight = Math.max(bounds.left, bounds.right - gapPx);
+            delegate.setBounds(bounds.left, bounds.top, glyphRight, bounds.bottom);
+            delegate.draw(canvas);
+        }
+
+        @Override public void setAlpha(int alpha) { delegate.setAlpha(alpha); }
+        @Override public void setColorFilter(android.graphics.ColorFilter colorFilter) { delegate.setColorFilter(colorFilter); }
+        @Override public int getOpacity() { return delegate.getOpacity(); }
+        @Override public boolean isStateful() { return delegate.isStateful(); }
+
+        @Override
+        protected boolean onStateChange(int[] state) {
+            boolean changed = delegate.setState(state);
+            if (changed) invalidateSelf();
+            return changed;
+        }
+
+        @Override public int getIntrinsicWidth() {
+            int width = delegate.getIntrinsicWidth();
+            return width < 0 ? width : width + gapPx;
+        }
+
+        @Override public int getIntrinsicHeight() { return delegate.getIntrinsicHeight(); }
     }
 
     private static class CheckMarkDrawable extends Drawable {

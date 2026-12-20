@@ -12,12 +12,52 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <androidx.appcompat.widget.Toolbar
+        <LinearLayout
+            android:id="@+id/ToolbarBar"
             android:layout_width="match_parent"
             android:layout_height="?actionBarSize"
-            android:id="@+id/Toolbar"
-            app:layout_scrollFlags="enterAlways|scroll"
-            app:title="@string/app_name" />
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/ToolbarHomeButton"
+                android:layout_width="48dp"
+                android:layout_height="match_parent"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/home"
+                android:padding="12dp"
+                android:src="@drawable/icon_home"
+                android:tint="?attr/colorControlNormal"
+                android:visibility="gone" />
+
+            <androidx.appcompat.widget.Toolbar
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="match_parent"
+                android:id="@+id/Toolbar"
+                app:layout_scrollFlags="enterAlways|scroll"
+                app:title="@string/app_name" />
+        </LinearLayout>
+
+        <!-- Controller button hints, shown only while a gamepad/handheld
+             controller is connected (see ControllerNavigation). -->
+        <HorizontalScrollView
+            android:id="@+id/HSVControllerHints"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:background="#E61A1A1E"
+            android:fillViewport="true"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/LLControllerHints"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="2dp"
+                android:paddingEnd="8dp" />
+        </HorizontalScrollView>
 
         <FrameLayout
             android:id="@+id/FLFragmentContainer"

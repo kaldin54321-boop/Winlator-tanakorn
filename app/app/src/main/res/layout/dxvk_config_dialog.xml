@@ -26,6 +26,22 @@
                 android:layout_height="wrap_content" />
         </LinearLayout>
 
+        <CheckBox
+            android:id="@+id/CBAsync"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/enabled_async"
+            android:visibility="gone" />
+
+        <CheckBox
+            android:id="@+id/CBAsyncCache"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/enabled_async_cache"
+            android:visibility="gone" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

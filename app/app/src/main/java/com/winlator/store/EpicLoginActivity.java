@@ -1,5 +1,6 @@
 package com.winlator.store;
 
+import com.winlator.ControllerActivity;
 import android.app.Activity;
 import android.os.Bundle;
 import android.util.Log;
@@ -23,7 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   4. Background thread: POST to token endpoint with Legendary client credentials
  *   5. Save to EpicCredentialStore, finish()
  */
-public class EpicLoginActivity extends Activity {
+public class EpicLoginActivity extends ControllerActivity {
 
     private static final String TAG = "BH_EPIC";
 

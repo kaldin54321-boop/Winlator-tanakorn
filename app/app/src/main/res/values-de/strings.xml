@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Winlator@Frost</string>
+    <string name="use_xr">"OpenXR-Integration verwenden"</string>
+    <string name="primary_controller">"Primärer Controller"</string>
+    <string name="left_controller">"Linker Controller"</string>
+    <string name="right_controller">"Rechter Controller"</string>
+    <string name="controller_mapping">"Controller-Zuordnung"</string>
+    <string name="christmas_greeting_message">"Frohe Weihnachten und ein frohes neues Jahr 2027🎄! Wir wünschen euch eine wundervolle Weihnachtszeit, hoffentlich entspannte Tage mit uns und viel Spaß mit dem immersiven FPS-Boost in allen Spielen in diesem Emulator als Weihnachtsgeschenk."</string>
     <string name="run">Ausführen</string>
     <string name="edit">Bearbeiten</string>
     <string name="remove">Entfernen</string>
@@ -36,6 +42,7 @@
     <string name="binding_down">Belegung Unten</string>
     <string name="binding_left">Belegung Links</string>
     <string name="overlay_opacity">Overlay-Deckkraft</string>
+    <string name="control_style">Steuerungsstil</string>
     <string name="opacity">Deckkraft</string>
     <string name="profile">Profil</string>
     <string name="select_profile">Profil auswählen</string>
@@ -459,13 +466,13 @@
     <string name="wizard_welcome_title">Willkommen bei Winlator@Frost</string>
     <string name="wizard_welcome_message">Willkommen bei Winlator@Frost! Die bekannteste und fortschrittlichste offizielle Winlator-Mod mit aufregenden Funktionen, die darauf warten, von Ihnen ausprobiert zu werden! Beginnen wir mit einer schnellen Einrichtung</string>
     <string name="wizard_permissions_title">Berechtigungen</string>
-    <string name="wizard_permissions_message">Winlator@Frost benötigt Dateizugriff zum Installieren des Systems.</string>
+    <string name="wizard_permissions_message">Winlator@Frost benötigt Dateizugriff, um die Systemdateien (rootfs) zu installieren. Die Hauptberechtigung für den Dateizugriff und die Benachrichtigungsberechtigung sind erforderlich. Benachrichtigungen werden auch von der XServer-Anzeigeaktivität verwendet, während eine Spielsitzung läuft, und müssen daher erlaubt werden, um fortzufahren. Die Berechtigung für den Zugriff auf alle Dateien ist optional und wird nur verwendet, um Dateien einfacher zu verwalten.</string>
     <string name="wizard_files_access">Dateizugriff (erforderlich)</string>
     <string name="wizard_files_access_description">Ermöglicht die Installation der Systemdateien.</string>
     <string name="wizard_all_files_access">Zugriff auf alle Dateien (optional)</string>
     <string name="wizard_all_files_access_description">Ermöglicht die Dateiverwaltung im Speicher.</string>
-    <string name="wizard_notifications_access">Benachrichtigungen (empfohlen)</string>
-    <string name="wizard_notifications_access_description">Erlaubt Benachrichtigungen für neue Nachrichten, Videos und Forumsbeiträge im Social Hub.</string>
+    <string name="wizard_notifications_access">Benachrichtigungen (erforderlich)</string>
+    <string name="wizard_notifications_access_description">Erlaubt Benachrichtigungen für neue Social Hub-Nachrichten, Videos und Forenbeiträge sowie für die XServer-Anzeigeaktivität während einer Spielsitzung. Erforderlich, um die Einrichtung fortzusetzen. Wenn beim Tippen auf Gewähren kein Berechtigungsdialog erscheint, werden Sie stattdessen zu den System-Benachrichtigungseinstellungen weitergeleitet.</string>
     <string name="wizard_grant">Gewähren</string>
     <string name="wizard_granted">Gewährt</string>
     <string name="wizard_not_granted">Nicht gewährt</string>
@@ -552,7 +559,7 @@
     <string name="about_paypal">PayPal</string>
     <string name="about_kofi">Ko-Fi</string>
     <string name="about_buymeacoffee">Buy me a coffee</string>
-    <string name="about_credits_special_thanks">Besonderer Dank geht an meine digitale KI, &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; und &lt;a href="https://gemini.google.com"&gt;Gemini 3.8 Flash&lt;/a&gt;, die mir bei der Implementierung vieler nützlicher Dinge in diesem Winlator-Mod geholfen haben</string>
+    <string name="about_credits_special_thanks">Besonderer Dank geht an meine digitale KI, &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; und &lt;a href="https://gemini.google.com"&gt;Gemini 4 Neon&lt;/a&gt;, die mir bei der Implementierung vieler nützlicher Dinge in diesem Winlator-Mod geholfen haben</string>
     <string name="about_credits_glibc">GLIBC-Patches von</string>
     <string name="about_credits_dgvoodoo">dgVoodoo</string>
     <string name="about_credits_vegas">Vegas von</string>
@@ -1107,7 +1114,7 @@
         <item quantity="one">%1$d Antwort</item>
         <item quantity="other">%1$d Antworten</item>
     </plurals>
-    <string name="panvk_driver_hint">Das mitgelieferte Mesa PanVK 26.3 (Upstream-Mesa + kbase) ist für Mali-GPUs gedacht, die das FristOneRR-Paket nicht abdeckt, einschließlich der neueren CSF-Modelle. Von FristOneRR gelistete Mali-GPUs (z. B. Mali-G57) verwenden das mitgelieferte FristOneRR-3.7-Paket. Mit Termux erstellte Pakete wie 2.0-rc1 benötigen libz.so.1/libzstd.so.1 und können in dieser App nicht geladen werden.</string>
+    <string name="panvk_driver_hint">Das mitgelieferte Mesa PanVK 26.3 (Upstream-Mesa + kbase) ist für Mali-GPUs gedacht, die das FristOneRR-Paket nicht abdeckt, einschließlich der neueren CSF-Modelle. Von FristOneRR gelistete Mali-GPUs (z. B. Mali-G57) verwenden das mitgelieferte FristOneRR-4.0.1-Paket. Mit Termux erstellte Pakete wie 2.0-rc1 benötigen libz.so.1/libzstd.so.1 und können in dieser App nicht geladen werden.</string>
     <string name="panvk_driver_unloadable">PanVK-Treiber %1$s kann in diesem Build nicht geladen werden (fehlend: %2$s). Wähle einen anderen PanVK-Treiber. Start ohne PanVK.</string>
     <string name="panvk_driver_auto_switched">PanVK-Treiber %1$s kann nicht geladen werden (fehlend: %2$s). Stattdessen wird %3$s verwendet.</string>
     <string name="panvk_driver_library_missing">PanVK-Treiber %1$s hat keine Vulkan-Bibliothek; installiere ein vollständiges Treiberpaket neu.</string>
@@ -1171,6 +1178,9 @@
     <string name="box64_wine11_auto_upgrade">Wine %1$s benötigt Box64 %2$s für die korrekte Speicherausrichtung; es wird für diese Sitzung anstelle von %3$s verwendet.</string>
     <string name="wine11_virgl_fallback">Wine 11 benötigt den VirGL-OpenGL-Renderer in diesem Build (Gladio implementiert glXCreatePbuffer nicht). VirGL wird für diese Sitzung verwendet; wählen Sie VirGL als OpenGL-Treiber in den Container-Einstellungen, um ihn beizubehalten.</string>
     <string name="box64_wine11_fallback">Box64 %1$s stürzt bei Wine %2$s beim Start in diesem Build ab — führt stattdessen Box64 %3$s aus, damit das Spiel starten kann.</string>
+    <string name="dxvk_system_unsupported_fallback">DXVK %1$s wird vom System-Vulkan-Treiber dieser GPU nicht unterstützt. Es wird DXVK %2$s verwendet.</string>
+    <string name="enabled_async">Async aktivieren</string>
+    <string name="enabled_async_cache">Async-Cache aktivieren</string>
     <string name="fetch">Abrufen</string>
     <string name="searching_game_info_online">Spielinformationen online suchen…</string>
     <string name="game_info_not_found_online">Keine Spielinformationen online gefunden</string>
@@ -1356,4 +1366,15 @@
     <string name="file_location">Dateispeicherort</string>
     <string name="native_resolution">Nativ</string>
     <string name="async_pipeline_creation">Asynchrone Pipeline-Erstellung</string>
+    <string name="homepage_quick_actions">Schnelle Aktionen</string>
+    <string name="continue_playing">Weiter spielen</string>
+    <string name="recently_played">Zuletzt gespielt</string>
+    <string name="last_played">Zuletzt gespielt: %1$s</string>
+    <string name="total_playtime">Gesamtspielzeit: %1$s</string>
+    <string name="wizard_stores_title">Spiele-Shops einrichten</string>
+    <string name="wizard_stores_message">Melden Sie sich jetzt in Ihren Konten der Spiele-Shops an, damit Sie Ihre Spiele nach der Einrichtung direkt aus der Bibliothek jedes Shops herunterladen können. Dies ist dasselbe wie im Menü Spiele-Shops und kann später geändert werden; Sie können diesen Schritt auch überspringen.</string>
+    <string name="wizard_need_notifications_permission">Bitte erteilen Sie die Benachrichtigungsberechtigung!</string>
+    <string name="last_used_containers">Zuletzt verwendete Container</string>
+    <string name="last_used">Zuletzt verwendet: %1$s</string>
+    <string name="shortcuts_count">%1$d Verknüpfungen</string>
 </resources>

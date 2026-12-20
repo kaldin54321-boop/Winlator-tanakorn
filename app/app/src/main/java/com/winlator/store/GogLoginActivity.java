@@ -1,5 +1,6 @@
 package com.winlator.store;
 
+import com.winlator.ControllerActivity;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.net.Uri;
@@ -31,7 +32,7 @@ import java.net.URL;
  *   4. Background thread: fetch userData.json → username
  *   5. Save all to "bh_gog_prefs" SharedPreferences, finish()
  */
-public class GogLoginActivity extends Activity {
+public class GogLoginActivity extends ControllerActivity {
 
     private static final String TAG = "BH_GOG";
     static final String AUTH_URL =

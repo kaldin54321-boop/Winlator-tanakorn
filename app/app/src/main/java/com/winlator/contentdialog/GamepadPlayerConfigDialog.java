@@ -39,7 +39,7 @@ public class GamepadPlayerConfigDialog extends ContentDialog {
         loadSourceSpinner(mode, sSource, selectedValue);
 
         final CheckBox cbEnableVibration = findViewById(R.id.CBEnableVibration);
-        cbEnableVibration.setChecked(config.getBoolean("vibration"));
+        cbEnableVibration.setChecked(config.getBoolean("vibration", true));
 
         setOnConfirmCallback(() -> {
             KeyValueSet newConfig = new KeyValueSet();

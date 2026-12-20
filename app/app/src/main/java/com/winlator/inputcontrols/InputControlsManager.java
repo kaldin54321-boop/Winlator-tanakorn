@@ -85,6 +85,10 @@ public class InputControlsManager {
 
                 if (targetFile != null) {
                     FileUtils.copy(context, assetPath, targetFile);
+                } else {
+                    // Brand-new default profile (e.g. Virtual keyboard
+                    // Controller): seed it on upgrade instead of skipping it.
+                    FileUtils.copy(context, assetPath, new File(profilesDir, assetFile));
                 }
             }
         }
@@ -219,6 +223,7 @@ public class InputControlsManager {
             float cursorSpeed = Float.NaN;
             boolean disableMouseInput = false;
             boolean hideMouseCursor = false;
+            boolean vibration = false;
 
             reader.beginObject();
             while (reader.hasNext()) {
@@ -239,6 +244,9 @@ public class InputControlsManager {
                 else if (name.equals("hideMouseCursor")) {
                     hideMouseCursor = reader.nextBoolean();
                 }
+                else if (name.equals("vibration")) {
+                    vibration = reader.nextBoolean();
+                }
                 else {
                     reader.skipValue();
                 }
@@ -249,6 +257,7 @@ public class InputControlsManager {
             profile.setCursorSpeed(cursorSpeed);
             profile.setDisableMouseInput(disableMouseInput);
             profile.setHideMouseCursor(hideMouseCursor);
+            profile.setVibration(vibration);
             return profile;
         }
         catch (IOException e) {

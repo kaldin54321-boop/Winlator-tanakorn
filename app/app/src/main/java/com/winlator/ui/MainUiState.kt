@@ -20,6 +20,7 @@ object MainUiState {
     val selectedMenuId = MutableStateFlow(R.id.menu_item_containers)
     val wizardActive = MutableStateFlow(false)
     val drawerOpenRequest = MutableStateFlow(0)
+    val drawerFocusRequest = MutableStateFlow(0)
     val showAboutDialog = MutableStateFlow(false)
     val storage = MutableStateFlow(StorageSnapshot())
 
@@ -29,13 +30,24 @@ object MainUiState {
     }
 
     @JvmStatic
+    fun getSelectedMenu(): Int = selectedMenuId.value
+
+    @JvmStatic
     fun setWizardActive(active: Boolean) {
         wizardActive.value = active
     }
 
     @JvmStatic
+    fun isWizardActive(): Boolean = wizardActive.value
+
+    @JvmStatic
     fun requestOpenDrawer() {
         drawerOpenRequest.value = drawerOpenRequest.value + 1
+    }
+
+    @JvmStatic
+    fun requestDrawerFocus() {
+        drawerFocusRequest.value = drawerFocusRequest.value + 1
     }
 
     @JvmStatic

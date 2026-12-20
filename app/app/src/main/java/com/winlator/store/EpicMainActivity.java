@@ -1,5 +1,6 @@
 package com.winlator.store;
 
+import com.winlator.ControllerActivity;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -20,7 +21,7 @@ import com.winlator.R;
  * Shows login card or signed-in card based on EpicCredentialStore login state.
  * Launched from the side menu (ID=12 / 0xc).
  */
-public class EpicMainActivity extends Activity {
+public class EpicMainActivity extends ControllerActivity {
 
     private LinearLayout loginCard;
     private LinearLayout loggedInCard;

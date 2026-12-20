@@ -222,6 +222,27 @@ public abstract class GPUHelper {
         return (short)(matcher.find() ? Integer.parseInt(matcher.group(1)) : 0);
     }
 
+    /**
+     * Turnip (freedreno) needs Adreno 6xx/7xx/8xx silicon. The 5xx
+     * generations (model id 0 here, the regex only matches 6xx-8xx) and
+     * the 613/710/720/732/810 models lack the required architecture
+     * support, so those must default to Vortek instead of Turnip.
+     */
+    public static boolean isTurnipSupported(Context context) {
+        int modelId = getAdrenoModelId(context);
+        if (modelId < 600 || modelId > 899) return false;
+        switch (modelId) {
+            case 613:
+            case 710:
+            case 720:
+            case 732:
+            case 810:
+                return false;
+            default:
+                return true;
+        }
+    }
+
     public static int vkMakeVersion(String value) {
         final Pattern pattern = Pattern.compile("([0-9]+)\\.([0-9]+)\\.?([0-9]+)?");
         Matcher matcher = pattern.matcher(value);

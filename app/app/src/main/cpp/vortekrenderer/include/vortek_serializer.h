@@ -7,6 +7,127 @@
 extern bool vortekSerializerCastVkObject;
 #endif
 
+// ---- Maintenance 5/6 extension structs (needed by DXVK 3.x) ----
+static inline int vt_sizeof_VkPhysicalDeviceMaintenance5FeaturesKHR(VkPhysicalDeviceMaintenance5FeaturesKHR* val) {
+    return 8;
+}
+
+static inline void vt_serialize_VkPhysicalDeviceMaintenance5FeaturesKHR(VkPhysicalDeviceMaintenance5FeaturesKHR* val, char* outputBuffer) {
+    int bufferOffset = 0;
+    *(VkStructureType*)(outputBuffer + bufferOffset) = val->sType;
+    bufferOffset += 4;
+    *(VkBool32*)(outputBuffer + bufferOffset) = val->maintenance5;
+    bufferOffset += 4;
+}
+
+static inline void vt_unserialize_VkPhysicalDeviceMaintenance5FeaturesKHR(VkPhysicalDeviceMaintenance5FeaturesKHR* val, char* inputBuffer, MemoryPool* memoryPool) {
+    int bufferOffset = 0;
+    val->sType = *(VkStructureType*)(inputBuffer + bufferOffset);
+    bufferOffset += 4;
+#ifdef VT_SERVER
+    val->pNext = NULL;
+#endif
+    val->maintenance5 = *(VkBool32*)(inputBuffer + bufferOffset);
+    bufferOffset += 4;
+}
+
+static inline int vt_sizeof_VkPhysicalDeviceMaintenance6FeaturesKHR(VkPhysicalDeviceMaintenance6FeaturesKHR* val) {
+    return 8;
+}
+
+static inline void vt_serialize_VkPhysicalDeviceMaintenance6FeaturesKHR(VkPhysicalDeviceMaintenance6FeaturesKHR* val, char* outputBuffer) {
+    int bufferOffset = 0;
+    *(VkStructureType*)(outputBuffer + bufferOffset) = val->sType;
+    bufferOffset += 4;
+    *(VkBool32*)(outputBuffer + bufferOffset) = val->maintenance6;
+    bufferOffset += 4;
+}
+
+static inline void vt_unserialize_VkPhysicalDeviceMaintenance6FeaturesKHR(VkPhysicalDeviceMaintenance6FeaturesKHR* val, char* inputBuffer, MemoryPool* memoryPool) {
+    int bufferOffset = 0;
+    val->sType = *(VkStructureType*)(inputBuffer + bufferOffset);
+    bufferOffset += 4;
+#ifdef VT_SERVER
+    val->pNext = NULL;
+#endif
+    val->maintenance6 = *(VkBool32*)(inputBuffer + bufferOffset);
+    bufferOffset += 4;
+}
+
+static inline int vt_sizeof_VkPhysicalDeviceMaintenance5PropertiesKHR(VkPhysicalDeviceMaintenance5PropertiesKHR* val) {
+    return 28;
+}
+
+static inline void vt_serialize_VkPhysicalDeviceMaintenance5PropertiesKHR(VkPhysicalDeviceMaintenance5PropertiesKHR* val, char* outputBuffer) {
+    int bufferOffset = 0;
+    *(VkStructureType*)(outputBuffer + bufferOffset) = val->sType;
+    bufferOffset += 4;
+    *(VkBool32*)(outputBuffer + bufferOffset) = val->earlyFragmentMultisampleCoverageAfterSampleCounting;
+    bufferOffset += 4;
+    *(VkBool32*)(outputBuffer + bufferOffset) = val->earlyFragmentSampleMaskTestBeforeSampleCounting;
+    bufferOffset += 4;
+    *(VkBool32*)(outputBuffer + bufferOffset) = val->depthStencilSwizzleOneSupport;
+    bufferOffset += 4;
+    *(VkBool32*)(outputBuffer + bufferOffset) = val->polygonModePointSize;
+    bufferOffset += 4;
+    *(VkBool32*)(outputBuffer + bufferOffset) = val->nonStrictSinglePixelWideLinesUseParallelogram;
+    bufferOffset += 4;
+    *(VkBool32*)(outputBuffer + bufferOffset) = val->nonStrictWideLinesUseParallelogram;
+    bufferOffset += 4;
+}
+
+static inline void vt_unserialize_VkPhysicalDeviceMaintenance5PropertiesKHR(VkPhysicalDeviceMaintenance5PropertiesKHR* val, char* inputBuffer, MemoryPool* memoryPool) {
+    int bufferOffset = 0;
+    val->sType = *(VkStructureType*)(inputBuffer + bufferOffset);
+    bufferOffset += 4;
+#ifdef VT_SERVER
+    val->pNext = NULL;
+#endif
+    val->earlyFragmentMultisampleCoverageAfterSampleCounting = *(VkBool32*)(inputBuffer + bufferOffset);
+    bufferOffset += 4;
+    val->earlyFragmentSampleMaskTestBeforeSampleCounting = *(VkBool32*)(inputBuffer + bufferOffset);
+    bufferOffset += 4;
+    val->depthStencilSwizzleOneSupport = *(VkBool32*)(inputBuffer + bufferOffset);
+    bufferOffset += 4;
+    val->polygonModePointSize = *(VkBool32*)(inputBuffer + bufferOffset);
+    bufferOffset += 4;
+    val->nonStrictSinglePixelWideLinesUseParallelogram = *(VkBool32*)(inputBuffer + bufferOffset);
+    bufferOffset += 4;
+    val->nonStrictWideLinesUseParallelogram = *(VkBool32*)(inputBuffer + bufferOffset);
+    bufferOffset += 4;
+}
+
+static inline int vt_sizeof_VkPhysicalDeviceMaintenance6PropertiesKHR(VkPhysicalDeviceMaintenance6PropertiesKHR* val) {
+    return 16;
+}
+
+static inline void vt_serialize_VkPhysicalDeviceMaintenance6PropertiesKHR(VkPhysicalDeviceMaintenance6PropertiesKHR* val, char* outputBuffer) {
+    int bufferOffset = 0;
+    *(VkStructureType*)(outputBuffer + bufferOffset) = val->sType;
+    bufferOffset += 4;
+    *(VkBool32*)(outputBuffer + bufferOffset) = val->blockTexelViewCompatibleMultipleLayers;
+    bufferOffset += 4;
+    *(uint32_t*)(outputBuffer + bufferOffset) = val->maxCombinedImageSamplerDescriptorCount;
+    bufferOffset += 4;
+    *(VkBool32*)(outputBuffer + bufferOffset) = val->fragmentShadingRateClampCombinerInputs;
+    bufferOffset += 4;
+}
+
+static inline void vt_unserialize_VkPhysicalDeviceMaintenance6PropertiesKHR(VkPhysicalDeviceMaintenance6PropertiesKHR* val, char* inputBuffer, MemoryPool* memoryPool) {
+    int bufferOffset = 0;
+    val->sType = *(VkStructureType*)(inputBuffer + bufferOffset);
+    bufferOffset += 4;
+#ifdef VT_SERVER
+    val->pNext = NULL;
+#endif
+    val->blockTexelViewCompatibleMultipleLayers = *(VkBool32*)(inputBuffer + bufferOffset);
+    bufferOffset += 4;
+    val->maxCombinedImageSamplerDescriptorCount = *(uint32_t*)(inputBuffer + bufferOffset);
+    bufferOffset += 4;
+    val->fragmentShadingRateClampCombinerInputs = *(VkBool32*)(inputBuffer + bufferOffset);
+    bufferOffset += 4;
+}
+
 static inline int vt_sizeof_VkHandle(void* val) {
     return 8;
 }
@@ -11316,6 +11437,16 @@ static inline int vt_sizeof_VkPhysicalDeviceFeatures2(VkPhysicalDeviceFeatures2*
                 bufferSize += vt_sizeof_VkPhysicalDeviceMaintenance4Features((VkPhysicalDeviceMaintenance4Features*)pNext);
                 break;
             }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR: {
+                bufferSize += 4;
+                bufferSize += vt_sizeof_VkPhysicalDeviceMaintenance5FeaturesKHR((VkPhysicalDeviceMaintenance5FeaturesKHR*)pNext);
+                break;
+            }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_FEATURES_KHR: {
+                bufferSize += 4;
+                bufferSize += vt_sizeof_VkPhysicalDeviceMaintenance6FeaturesKHR((VkPhysicalDeviceMaintenance6FeaturesKHR*)pNext);
+                break;
+            }
             case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETERS_FEATURES: {
                 bufferSize += 4;
                 bufferSize += vt_sizeof_VkPhysicalDeviceShaderDrawParametersFeatures((VkPhysicalDeviceShaderDrawParametersFeatures*)pNext);
@@ -11638,6 +11769,22 @@ static inline void vt_serialize_VkPhysicalDeviceFeatures2(VkPhysicalDeviceFeatur
                     *(int*)(outputBuffer + bufferOffset) = itemSize;
                     bufferOffset += 4;
                     vt_serialize_VkPhysicalDeviceMaintenance4Features((VkPhysicalDeviceMaintenance4Features*)pNext, outputBuffer + bufferOffset);
+                    bufferOffset += itemSize;
+                    break;
+                }
+                case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR: {
+                    int itemSize = vt_sizeof_VkPhysicalDeviceMaintenance5FeaturesKHR((VkPhysicalDeviceMaintenance5FeaturesKHR*)pNext);
+                    *(int*)(outputBuffer + bufferOffset) = itemSize;
+                    bufferOffset += 4;
+                    vt_serialize_VkPhysicalDeviceMaintenance5FeaturesKHR((VkPhysicalDeviceMaintenance5FeaturesKHR*)pNext, outputBuffer + bufferOffset);
+                    bufferOffset += itemSize;
+                    break;
+                }
+                case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_FEATURES_KHR: {
+                    int itemSize = vt_sizeof_VkPhysicalDeviceMaintenance6FeaturesKHR((VkPhysicalDeviceMaintenance6FeaturesKHR*)pNext);
+                    *(int*)(outputBuffer + bufferOffset) = itemSize;
+                    bufferOffset += 4;
+                    vt_serialize_VkPhysicalDeviceMaintenance6FeaturesKHR((VkPhysicalDeviceMaintenance6FeaturesKHR*)pNext, outputBuffer + bufferOffset);
                     bufferOffset += itemSize;
                     break;
                 }
@@ -12170,6 +12317,38 @@ static inline void vt_unserialize_VkPhysicalDeviceFeatures2(VkPhysicalDeviceFeat
                     VkPhysicalDeviceMaintenance4Features* item = !pNextIsNULL ? findNextVkStructure(val->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_4_FEATURES) : NULL;
                     if (!item) item = mp_alloc(memoryPool, sizeof(VkPhysicalDeviceMaintenance4Features));
                     vt_unserialize_VkPhysicalDeviceMaintenance4Features(item, inputBuffer + bufferOffset, memoryPool);
+                    bufferOffset += itemSize;
+
+                    if (pNextIsNULL) {
+                        item->pNext = pNext;
+                        pNext = item;
+                    }
+                }
+                break;
+            }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR: {
+                int itemSize = *(int*)(inputBuffer + bufferOffset);
+                bufferOffset += 4;
+                if (itemSize > 0) {
+                    VkPhysicalDeviceMaintenance5FeaturesKHR* item = !pNextIsNULL ? findNextVkStructure(val->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR) : NULL;
+                    if (!item) item = mp_alloc(memoryPool, sizeof(VkPhysicalDeviceMaintenance5FeaturesKHR));
+                    vt_unserialize_VkPhysicalDeviceMaintenance5FeaturesKHR(item, inputBuffer + bufferOffset, memoryPool);
+                    bufferOffset += itemSize;
+
+                    if (pNextIsNULL) {
+                        item->pNext = pNext;
+                        pNext = item;
+                    }
+                }
+                break;
+            }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_FEATURES_KHR: {
+                int itemSize = *(int*)(inputBuffer + bufferOffset);
+                bufferOffset += 4;
+                if (itemSize > 0) {
+                    VkPhysicalDeviceMaintenance6FeaturesKHR* item = !pNextIsNULL ? findNextVkStructure(val->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_FEATURES_KHR) : NULL;
+                    if (!item) item = mp_alloc(memoryPool, sizeof(VkPhysicalDeviceMaintenance6FeaturesKHR));
+                    vt_unserialize_VkPhysicalDeviceMaintenance6FeaturesKHR(item, inputBuffer + bufferOffset, memoryPool);
                     bufferOffset += itemSize;
 
                     if (pNextIsNULL) {
@@ -12983,6 +13162,16 @@ static inline int vt_sizeof_VkPhysicalDeviceProperties2(VkPhysicalDeviceProperti
                 bufferSize += vt_sizeof_VkPhysicalDeviceMaintenance4Properties((VkPhysicalDeviceMaintenance4Properties*)pNext);
                 break;
             }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_PROPERTIES_KHR: {
+                bufferSize += 4;
+                bufferSize += vt_sizeof_VkPhysicalDeviceMaintenance5PropertiesKHR((VkPhysicalDeviceMaintenance5PropertiesKHR*)pNext);
+                break;
+            }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_PROPERTIES_KHR: {
+                bufferSize += 4;
+                bufferSize += vt_sizeof_VkPhysicalDeviceMaintenance6PropertiesKHR((VkPhysicalDeviceMaintenance6PropertiesKHR*)pNext);
+                break;
+            }
             case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FLOAT_CONTROLS_PROPERTIES: {
                 bufferSize += 4;
                 bufferSize += vt_sizeof_VkPhysicalDeviceFloatControlsProperties((VkPhysicalDeviceFloatControlsProperties*)pNext);
@@ -13209,6 +13398,22 @@ static inline void vt_serialize_VkPhysicalDeviceProperties2(VkPhysicalDeviceProp
                     *(int*)(outputBuffer + bufferOffset) = itemSize;
                     bufferOffset += 4;
                     vt_serialize_VkPhysicalDeviceMaintenance4Properties((VkPhysicalDeviceMaintenance4Properties*)pNext, outputBuffer + bufferOffset);
+                    bufferOffset += itemSize;
+                    break;
+                }
+                case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_PROPERTIES_KHR: {
+                    int itemSize = vt_sizeof_VkPhysicalDeviceMaintenance5PropertiesKHR((VkPhysicalDeviceMaintenance5PropertiesKHR*)pNext);
+                    *(int*)(outputBuffer + bufferOffset) = itemSize;
+                    bufferOffset += 4;
+                    vt_serialize_VkPhysicalDeviceMaintenance5PropertiesKHR((VkPhysicalDeviceMaintenance5PropertiesKHR*)pNext, outputBuffer + bufferOffset);
+                    bufferOffset += itemSize;
+                    break;
+                }
+                case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_PROPERTIES_KHR: {
+                    int itemSize = vt_sizeof_VkPhysicalDeviceMaintenance6PropertiesKHR((VkPhysicalDeviceMaintenance6PropertiesKHR*)pNext);
+                    *(int*)(outputBuffer + bufferOffset) = itemSize;
+                    bufferOffset += 4;
+                    vt_serialize_VkPhysicalDeviceMaintenance6PropertiesKHR((VkPhysicalDeviceMaintenance6PropertiesKHR*)pNext, outputBuffer + bufferOffset);
                     bufferOffset += itemSize;
                     break;
                 }
@@ -13597,6 +13802,38 @@ static inline void vt_unserialize_VkPhysicalDeviceProperties2(VkPhysicalDevicePr
                     VkPhysicalDeviceMaintenance4Properties* item = !pNextIsNULL ? findNextVkStructure(val->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_4_PROPERTIES) : NULL;
                     if (!item) item = mp_alloc(memoryPool, sizeof(VkPhysicalDeviceMaintenance4Properties));
                     vt_unserialize_VkPhysicalDeviceMaintenance4Properties(item, inputBuffer + bufferOffset, memoryPool);
+                    bufferOffset += itemSize;
+
+                    if (pNextIsNULL) {
+                        item->pNext = pNext;
+                        pNext = item;
+                    }
+                }
+                break;
+            }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_PROPERTIES_KHR: {
+                int itemSize = *(int*)(inputBuffer + bufferOffset);
+                bufferOffset += 4;
+                if (itemSize > 0) {
+                    VkPhysicalDeviceMaintenance5PropertiesKHR* item = !pNextIsNULL ? findNextVkStructure(val->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_PROPERTIES_KHR) : NULL;
+                    if (!item) item = mp_alloc(memoryPool, sizeof(VkPhysicalDeviceMaintenance5PropertiesKHR));
+                    vt_unserialize_VkPhysicalDeviceMaintenance5PropertiesKHR(item, inputBuffer + bufferOffset, memoryPool);
+                    bufferOffset += itemSize;
+
+                    if (pNextIsNULL) {
+                        item->pNext = pNext;
+                        pNext = item;
+                    }
+                }
+                break;
+            }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_PROPERTIES_KHR: {
+                int itemSize = *(int*)(inputBuffer + bufferOffset);
+                bufferOffset += 4;
+                if (itemSize > 0) {
+                    VkPhysicalDeviceMaintenance6PropertiesKHR* item = !pNextIsNULL ? findNextVkStructure(val->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_PROPERTIES_KHR) : NULL;
+                    if (!item) item = mp_alloc(memoryPool, sizeof(VkPhysicalDeviceMaintenance6PropertiesKHR));
+                    vt_unserialize_VkPhysicalDeviceMaintenance6PropertiesKHR(item, inputBuffer + bufferOffset, memoryPool);
                     bufferOffset += itemSize;
 
                     if (pNextIsNULL) {
@@ -18896,6 +19133,16 @@ static inline int vt_sizeof_VkDeviceCreateInfo(VkDeviceCreateInfo* val) {
                 bufferSize += vt_sizeof_VkPhysicalDeviceMaintenance4Features((VkPhysicalDeviceMaintenance4Features*)pNext);
                 break;
             }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR: {
+                bufferSize += 4;
+                bufferSize += vt_sizeof_VkPhysicalDeviceMaintenance5FeaturesKHR((VkPhysicalDeviceMaintenance5FeaturesKHR*)pNext);
+                break;
+            }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_FEATURES_KHR: {
+                bufferSize += 4;
+                bufferSize += vt_sizeof_VkPhysicalDeviceMaintenance6FeaturesKHR((VkPhysicalDeviceMaintenance6FeaturesKHR*)pNext);
+                break;
+            }
             case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETERS_FEATURES: {
                 bufferSize += 4;
                 bufferSize += vt_sizeof_VkPhysicalDeviceShaderDrawParametersFeatures((VkPhysicalDeviceShaderDrawParametersFeatures*)pNext);
@@ -19263,6 +19510,22 @@ static inline void vt_serialize_VkDeviceCreateInfo(VkDeviceCreateInfo* val, char
                     *(int*)(outputBuffer + bufferOffset) = itemSize;
                     bufferOffset += 4;
                     vt_serialize_VkPhysicalDeviceMaintenance4Features((VkPhysicalDeviceMaintenance4Features*)pNext, outputBuffer + bufferOffset);
+                    bufferOffset += itemSize;
+                    break;
+                }
+                case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR: {
+                    int itemSize = vt_sizeof_VkPhysicalDeviceMaintenance5FeaturesKHR((VkPhysicalDeviceMaintenance5FeaturesKHR*)pNext);
+                    *(int*)(outputBuffer + bufferOffset) = itemSize;
+                    bufferOffset += 4;
+                    vt_serialize_VkPhysicalDeviceMaintenance5FeaturesKHR((VkPhysicalDeviceMaintenance5FeaturesKHR*)pNext, outputBuffer + bufferOffset);
+                    bufferOffset += itemSize;
+                    break;
+                }
+                case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_FEATURES_KHR: {
+                    int itemSize = vt_sizeof_VkPhysicalDeviceMaintenance6FeaturesKHR((VkPhysicalDeviceMaintenance6FeaturesKHR*)pNext);
+                    *(int*)(outputBuffer + bufferOffset) = itemSize;
+                    bufferOffset += 4;
+                    vt_serialize_VkPhysicalDeviceMaintenance6FeaturesKHR((VkPhysicalDeviceMaintenance6FeaturesKHR*)pNext, outputBuffer + bufferOffset);
                     bufferOffset += itemSize;
                     break;
                 }
@@ -19912,6 +20175,38 @@ static inline void vt_unserialize_VkDeviceCreateInfo(VkDeviceCreateInfo* val, ch
                     VkPhysicalDeviceMaintenance4Features* item = !pNextIsNULL ? findNextVkStructure(val->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_4_FEATURES) : NULL;
                     if (!item) item = mp_alloc(memoryPool, sizeof(VkPhysicalDeviceMaintenance4Features));
                     vt_unserialize_VkPhysicalDeviceMaintenance4Features(item, inputBuffer + bufferOffset, memoryPool);
+                    bufferOffset += itemSize;
+
+                    if (pNextIsNULL) {
+                        item->pNext = pNext;
+                        pNext = item;
+                    }
+                }
+                break;
+            }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR: {
+                int itemSize = *(int*)(inputBuffer + bufferOffset);
+                bufferOffset += 4;
+                if (itemSize > 0) {
+                    VkPhysicalDeviceMaintenance5FeaturesKHR* item = !pNextIsNULL ? findNextVkStructure(val->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR) : NULL;
+                    if (!item) item = mp_alloc(memoryPool, sizeof(VkPhysicalDeviceMaintenance5FeaturesKHR));
+                    vt_unserialize_VkPhysicalDeviceMaintenance5FeaturesKHR(item, inputBuffer + bufferOffset, memoryPool);
+                    bufferOffset += itemSize;
+
+                    if (pNextIsNULL) {
+                        item->pNext = pNext;
+                        pNext = item;
+                    }
+                }
+                break;
+            }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_FEATURES_KHR: {
+                int itemSize = *(int*)(inputBuffer + bufferOffset);
+                bufferOffset += 4;
+                if (itemSize > 0) {
+                    VkPhysicalDeviceMaintenance6FeaturesKHR* item = !pNextIsNULL ? findNextVkStructure(val->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_FEATURES_KHR) : NULL;
+                    if (!item) item = mp_alloc(memoryPool, sizeof(VkPhysicalDeviceMaintenance6FeaturesKHR));
+                    vt_unserialize_VkPhysicalDeviceMaintenance6FeaturesKHR(item, inputBuffer + bufferOffset, memoryPool);
                     bufferOffset += itemSize;
 
                     if (pNextIsNULL) {

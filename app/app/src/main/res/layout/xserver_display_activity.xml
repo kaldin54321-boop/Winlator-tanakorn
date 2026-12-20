@@ -22,4 +22,13 @@
         app:itemTextColor="?attr/colorPrimaryText"
         android:background="?attr/colorSecondarySurface"
         app:menu="@menu/xserver_menu"/>
+
+    <!-- OpenXR keyboard text input (used by XrActivity; 0dp + gone normally). -->
+    <EditText
+        android:id="@+id/XRTextInput"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:inputType="textMultiLine"
+        android:autofillHints="no"
+        android:visibility="gone" />
 </androidx.drawerlayout.widget.DrawerLayout>

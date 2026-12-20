@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Winlator@Frost</string>
+    <string name="use_xr">"Użyj integracji OpenXR"</string>
+    <string name="primary_controller">"Główny kontroler"</string>
+    <string name="left_controller">"Lewy kontroler"</string>
+    <string name="right_controller">"Prawy kontroler"</string>
+    <string name="controller_mapping">"Mapowanie przycisków kontrolera"</string>
+    <string name="christmas_greeting_message">"Wesołych Świąt Bożego Narodzenia i Szczęśliwego Nowego Roku 2027🎄! Życzymy wam wspaniałego sezonu świątecznego, relaksujących dni z nami oraz wciągającego wzrostu FPS we wszystkich grach w tym emulatorze jako prezentu świątecznego."</string>
     <string name="run">Uruchom</string>
     <string name="edit">Edytuj</string>
     <string name="remove">Usuń</string>
@@ -36,6 +42,7 @@
     <string name="binding_down">Przypisanie w dół</string>
     <string name="binding_left">Przypisanie w lewo</string>
     <string name="overlay_opacity">Przezroczystość nakładki</string>
+    <string name="control_style">Styl sterowania</string>
     <string name="opacity">Przezroczystość</string>
     <string name="profile">Profil</string>
     <string name="select_profile">Wybierz profil</string>
@@ -146,6 +153,9 @@
     <string name="kron4ek_wine11_unsupported">To wydanie oferuje tylko kompilacje Wine 11.x, które powodują awarię dołączonego Box64 0.4.4 podczas uruchamiania. Wybierz wydanie Wine 10.x.</string>
     <string name="custom_wine11_boot_warning">Wine %1$s wymaga nowszego Box64 niż dołączony 0.4.4 i ulega awarii przy uruchomieniu. Użyj kompilacji Wine 10.x.</string>
     <string name="box64_wine11_fallback">Box64 %1$s powoduje awarię Wine %2$s podczas uruchamiania w tej kompilacji \u2014 uruchamianie Box64 %3$s, aby gra mogła się włączyć.</string>
+    <string name="dxvk_system_unsupported_fallback">DXVK %1$s nie jest obsługiwany przez systemowy sterownik Vulkan tej karty GPU. Następuje powrót do DXVK %2$s.</string>
+    <string name="enabled_async">Włącz Async</string>
+    <string name="enabled_async_cache">Włącz pamięć podręczną Async</string>
     <string name="custom_wine_broken_install">Wine %1$s wygląda na uszkodzony (brakujące pliki systemowe). Usuń go w Ustawieniach i zainstaluj kompilację ponownie.</string>
     <string name="removing_wine">Usuwanie Wine...</string>
     <string name="preparing_installation">Przygotowywanie instalacji...</string>
@@ -460,13 +470,13 @@
     <string name="wizard_welcome_title">Witaj w Winlator@Frost</string>
     <string name="wizard_welcome_message">Witaj w Winlator@Frost! Najsłynniejszy i najbardziej zaawansowany oficjalny mod Winlator z ekscytującymi funkcjami czekającymi na wypróbowanie! Zacznijmy od szybkiej konfiguracji</string>
     <string name="wizard_permissions_title">Uprawnienia</string>
-    <string name="wizard_permissions_message">Winlator@Frost wymaga dostępu do plików, aby zainstalować pliki systemowe (rootfs). Dostęp do plików jest wymagany. Dostęp do wszystkich plików jest opcjonalny.</string>
+    <string name="wizard_permissions_message">Winlator@Frost potrzebuje dostępu do plików, aby zainstalować pliki systemowe (rootfs). Główne uprawnienie dostępu do plików oraz uprawnienie powiadomień są wymagane. Powiadomienia są również używane przez aktywność wyświetlania XServer podczas sesji gry, więc aby kontynuować, muszą być dozwolone. Uprawnienie dostępu do wszystkich plików jest opcjonalne i służy jedynie do łatwiejszego zarządzania plikami.</string>
     <string name="wizard_files_access">Dostęp do plików (wymagany)</string>
     <string name="wizard_files_access_description">Zezwala aplikacji na instalowanie plików systemowych (rootfs).</string>
     <string name="wizard_all_files_access">Dostęp do wszystkich plików (opcjonalny)</string>
     <string name="wizard_all_files_access_description">Zezwala aplikacji na zarządzanie plikami w dowolnym miejscu urządzenia.</string>
-    <string name="wizard_notifications_access">Powiadomienia (zalecane)</string>
-    <string name="wizard_notifications_access_description">Umożliwia powiadomienia o nowych wiadomościach, filmach i postach na forum w Social Hub.</string>
+    <string name="wizard_notifications_access">Powiadomienia (wymagane)</string>
+    <string name="wizard_notifications_access_description">Zezwala na powiadomienia o nowych wiadomościach, filmach i postach na forum Social Hub oraz na powiadomienia aktywności wyświetlania XServer podczas sesji gry. Wymagane, aby kontynuować konfigurację. Jeśli po dotknięciu Zezwól nie pojawi się okno z prośbą o uprawnienie, zostaniesz przekierowany do ustawień powiadomień systemowych.</string>
     <string name="wizard_grant">Przyznaj</string>
     <string name="wizard_granted">Przyznano</string>
     <string name="wizard_not_granted">Nie przyznano</string>
@@ -553,7 +563,7 @@
     <string name="about_paypal">PayPal</string>
     <string name="about_kofi">Ko-Fi</string>
     <string name="about_buymeacoffee">Buy me a coffee</string>
-    <string name="about_credits_special_thanks">Specjalne podziękowania dla moich cyfrowych AI: &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; oraz &lt;a href="https://gemini.google.com"&gt;Gemini 3.8 Flash&lt;/a&gt; za pomoc w implementacji wielu przydatnych funkcji w modzie Winlator</string>
+    <string name="about_credits_special_thanks">Specjalne podziękowania dla moich cyfrowych AI: &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; oraz &lt;a href="https://gemini.google.com"&gt;Gemini 4 Neon&lt;/a&gt; za pomoc w implementacji wielu przydatnych funkcji w modzie Winlator</string>
     <string name="about_credits_glibc">Łatki GLIBC autorstwa</string>
     <string name="about_credits_dgvoodoo">dgVoodoo</string>
     <string name="about_credits_vegas">Vegas autorstwa</string>
@@ -1126,7 +1136,7 @@
         <item quantity="many">%1$d odpowiedzi</item>
         <item quantity="other">%1$d odpowiedzi</item>
     </plurals>
-    <string name="panvk_driver_hint">Dołączony Mesa PanVK 26.3 (upstream Mesa + kbase) jest przeznaczony dla GPU Mali nieobjętych pakietem FristOneRR, w tym nowszych modeli CSF. GPU Mali wymienione przez FristOneRR (np. Mali-G57) korzystają z dołączonego pakietu FristOneRR 3.7. Pakiety zbudowane w Termuxie, takie jak 2.0-rc1, wymagają libz.so.1/libzstd.so.1 i nie można ich załadować w tej aplikacji.</string>
+    <string name="panvk_driver_hint">Dołączony Mesa PanVK 26.3 (upstream Mesa + kbase) jest przeznaczony dla GPU Mali nieobjętych pakietem FristOneRR, w tym nowszych modeli CSF. GPU Mali wymienione przez FristOneRR (np. Mali-G57) korzystają z dołączonego pakietu FristOneRR 4.0.1. Pakiety zbudowane w Termuxie, takie jak 2.0-rc1, wymagają libz.so.1/libzstd.so.1 i nie można ich załadować w tej aplikacji.</string>
     <string name="panvk_driver_unloadable">Nie można załadować sterownika PanVK %1$s w tej kompilacji (brakuje: %2$s). Wybierz inny sterownik PanVK. Uruchamianie bez PanVK.</string>
     <string name="panvk_driver_auto_switched">Nie można załadować sterownika PanVK %1$s (brakuje: %2$s). Zamiast niego zostanie użyty %3$s.</string>
     <string name="panvk_driver_library_missing">Sterownik PanVK %1$s nie ma biblioteki Vulkan; zainstaluj ponownie kompletny pakiet sterownika.</string>
@@ -1374,4 +1384,15 @@
     <string name="file_location">Lokalizacja pliku</string>
     <string name="native_resolution">Natywna</string>
     <string name="async_pipeline_creation">Asynchroniczne tworzenie potoku</string>
+    <string name="homepage_quick_actions">Szybkie akcje</string>
+    <string name="continue_playing">Kontynuuj grę</string>
+    <string name="recently_played">Ostatnio grane</string>
+    <string name="last_played">Ostatnia rozgrywka: %1$s</string>
+    <string name="total_playtime">Czas gry: %1$s</string>
+    <string name="wizard_stores_title">Konfiguracja sklepów z grami</string>
+    <string name="wizard_stores_message">Zaloguj się teraz do swoich kont sklepów z grami, aby po zakończeniu konfiguracji móc pobierać gry bezpośrednio z biblioteki każdego sklepu. To to samo ustawienie, co w menu Sklepy z grami, i możesz je zmienić później; ten krok możesz też pominąć.</string>
+    <string name="wizard_need_notifications_permission">Przyznaj uprawnienie powiadomień!</string>
+    <string name="last_used_containers">Ostatnio używane kontenery</string>
+    <string name="last_used">Ostatnio używany: %1$s</string>
+    <string name="shortcuts_count">Skrótów: %1$d</string>
 </resources>

@@ -390,19 +390,58 @@ public class PEParser {
                     int yPelsPerMeter = iconData.getInt();
                     int clrUsed = iconData.getInt();
 
-                    if (bitCount == 8 && (compression != 0 || clrUsed != 0)) continue;
+                    // 8-bit icons normally declare clrUsed=256 (or 0); only
+                    // compressed or unusual palette sizes are unsupported by
+                    // MSBitmap.
+                    if (bitCount == 8 && (compression != 0 || (clrUsed != 0 && clrUsed != 256))) continue;
 
                     boolean success = (iconIndex >= 0 ? i == iconIndex : (largeIcon == (bmpWidth >= 32))) && bitCount >= 8;
                     if (success) {
                         iconData.position(bitmapOffset);
                         Bitmap bitmap = MSBitmap.decodeBuffer(bmpWidth, bmpWidth, bitCount, iconData);
-                        if (bitmap != null) return bitmap;
+                        if (bitmap != null) {
+                            applyIconMask(bitmap, iconData, bitmapOffset, bmpWidth, bmpWidth, bitCount);
+                            return bitmap;
+                        }
                     }
                 }
             }
         }
 
         return null;
+    }
+
+    /**
+     * Applies the 1-bit AND mask that follows the color bitmap in a DIB icon
+     * resource (used by palettized/24-bit icons for transparency). The icon
+     * bitmap rows are already stored in top-down Bitmap order by MSBitmap.
+     */
+    private static void applyIconMask(Bitmap bitmap, ByteBuffer iconData,
+                                      int bitmapOffset, int width, int height, int bitCount) {
+        if (bitmap == null || bitCount >= 32 || iconData == null) return;
+        try {
+            int colorTableSize = bitCount <= 8 ? (1 << bitCount) * 4 : 0;
+            int xorRowBytes = ((width * bitCount + 31) / 32) * 4;
+            int maskRowBytes = ((width + 31) / 32) * 4;
+            int maskStart = bitmapOffset + colorTableSize + xorRowBytes * height;
+            if (maskStart < 0 || maskStart + maskRowBytes * height > iconData.capacity()) return;
+
+            int[] pixels = new int[width * height];
+            bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
+            for (int y = 0; y < height; y++) {
+                int row = height - 1 - y;
+                int maskRow = maskStart + y * maskRowBytes;
+                for (int x = 0; x < width; x++) {
+                    int maskByte = Byte.toUnsignedInt(iconData.get(maskRow + (x >> 3)));
+                    if ((maskByte & (0x80 >> (x & 7))) != 0) {
+                        pixels[row * width + x] = 0;
+                    }
+                }
+            }
+            bitmap.setHasAlpha(true);
+            bitmap.setPixels(pixels, 0, width, 0, 0, width, height);
+        }
+        catch (Exception ignored) {}
     }
 
     private Bitmap extractIcon(int iconIndex) {

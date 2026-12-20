@@ -107,7 +107,7 @@ public final class StarLaunchBridge {
                     names[i] = (n != null && !n.isEmpty()) ? n : activity.getString(R.string.store_container_n, i + 1);
                 }
 
-                h.post(() -> new AlertDialog.Builder(activity)
+                h.post(() -> new com.winlator.widget.ControllerAlertDialogBuilder(activity)
                         .setTitle(activity.getString(R.string.store_add_to, gameName))
                         .setItems(names, (dialog, which) ->
                                 writeShortcut(activity, containers.get(which),

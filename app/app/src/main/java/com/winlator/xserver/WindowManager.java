@@ -30,6 +30,9 @@ public class WindowManager extends XResourceManager {
     public final DrawableManager drawableManager;
     private Window focusedWindow;
     private FocusRevertTo focusRevertTo = FocusRevertTo.NONE;
+    // Root Y below which desktop application windows cannot extend while the
+    // host taskbar is visible. -1 means no reservation (shortcut/fullscreen).
+    private volatile int workAreaBottom = -1;
     private final ArrayList<OnWindowModificationListener> onWindowModificationListeners = new ArrayList<>();
 
     public interface OnWindowModificationListener {
@@ -105,6 +108,13 @@ public class WindowManager extends XResourceManager {
         if (!window.attributes.isMapped()) {
             Window parent = window.getParent();
             if (!parent.hasEventListenerFor(Event.SUBSTRUCTURE_REDIRECT) || window.attributes.isOverrideRedirect()) {
+                short oldX = window.getX(), oldY = window.getY();
+                short oldWidth = window.getWidth(), oldHeight = window.getHeight();
+                short[] geometry = changeWindowGeometry(window, oldX, oldY, oldWidth, oldHeight);
+                if (geometry[0] != oldX || geometry[1] != oldY
+                        || geometry[2] != oldWidth || geometry[3] != oldHeight) {
+                    sendConfigureNotify(window, geometry);
+                }
                 window.attributes.setMapped(true);
                 window.sendEvent(Event.STRUCTURE_NOTIFY, new MapNotify(window, window));
                 parent.sendEvent(Event.SUBSTRUCTURE_NOTIFY, new MapNotify(parent, window));
@@ -216,7 +226,21 @@ public class WindowManager extends XResourceManager {
         return window;
     }
 
-    private void changeWindowGeometry(Window window, short x, short y, short width, short height) {
+    private short[] changeWindowGeometry(Window window, short x, short y, short width, short height) {
+        if (workAreaBottom > 0 && isWorkAreaConstrained(window)
+                && !isBorderlessFullscreen(window, width, height)) {
+            int parentRootY = window.getParent() != null ? window.getParent().getRootY() : 0;
+            int rootY = y + parentRootY;
+            int maxHeight = Math.max(1, workAreaBottom);
+            if (height > maxHeight) height = (short)maxHeight;
+            if (rootY + height > workAreaBottom) {
+                int targetRootY = Math.max(0, workAreaBottom - height);
+                int targetY = targetRootY - parentRootY;
+                if (targetY < Short.MIN_VALUE) targetY = Short.MIN_VALUE;
+                if (targetY > Short.MAX_VALUE) targetY = Short.MAX_VALUE;
+                y = (short)targetY;
+            }
+        }
         boolean resized = window.getWidth() != width || window.getHeight() != height;
         if (resized && window.hasEventListenerFor(Event.RESIZE_REDIRECT)) {
             window.sendEvent(Event.SUBSTRUCTURE_REDIRECT, new ResizeRequest(window, width, height));
@@ -245,6 +269,7 @@ public class WindowManager extends XResourceManager {
         if (resized && window.isInputOutput() && window.attributes.isMapped()) {
             window.sendEvent(new Expose(window));
         }
+        return new short[]{x, y, width, height};
     }
 
     private void changeWindowZOrder(Window.StackMode stackMode, Window window, Window sibling) {
@@ -263,6 +288,104 @@ public class WindowManager extends XResourceManager {
     public void resizeWindow(Window window, short width, short height) {
         if (width <= 0 || height <= 0) return;
         changeWindowGeometry(window, window.getX(), window.getY(), width, height);
+    }
+
+    /**
+     * Reserves the bottom strip of the virtual desktop for the host taskbar.
+     * Existing desktop app windows are pulled above the strip immediately and
+     * later ConfigureWindow/MapWindow requests are clamped the same way.
+     */
+    public void setWorkAreaBottom(int bottomY) {
+        int rootHeight = rootWindow.getHeight();
+        if (bottomY <= 0 || bottomY >= rootHeight) bottomY = -1;
+        if (bottomY == workAreaBottom) return;
+        workAreaBottom = bottomY;
+        if (bottomY < 0) return;
+
+        ArrayList<Window> snapshot = new ArrayList<>(windows.size());
+        for (int i = 0; i < windows.size(); i++) {
+            Window window = windows.valueAt(i);
+            if (window != null && window != rootWindow && window.attributes.isMapped()
+                    && isWorkAreaConstrained(window)) {
+                snapshot.add(window);
+            }
+        }
+        for (Window window : snapshot) {
+            short oldX = window.getX(), oldY = window.getY();
+            short oldWidth = window.getWidth(), oldHeight = window.getHeight();
+            short[] geometry = changeWindowGeometry(window, oldX, oldY, oldWidth, oldHeight);
+            if (geometry[0] != oldX || geometry[1] != oldY
+                    || geometry[2] != oldWidth || geometry[3] != oldHeight) {
+                sendConfigureNotify(window, geometry);
+            }
+        }
+    }
+
+    public int getWorkAreaBottom() {
+        return workAreaBottom;
+    }
+
+    private boolean isWorkAreaConstrained(Window window) {
+        if (window == null || window == rootWindow || !window.isInputOutput()) return false;
+        Window parent = window.getParent();
+        if (parent == null) return false;
+        boolean topLevel = parent == rootWindow || parent.isDesktopWindow();
+        if (!topLevel) return false;
+        // Wine's desktop window and its own taskbar stay full/under the host bar.
+        if (window.isDesktopWindow()) return false;
+        // Popup menus/tooltips must be free to overlay the host taskbar.
+        if (window.isPopupWindow()) return false;
+        String name = window.getName();
+        String className = window.getClassName();
+        boolean hasIdentity = (name != null && !name.isEmpty())
+            || (className != null && !className.isEmpty());
+        return hasIdentity || window.isApplicationWindow();
+    }
+
+    private boolean isBorderlessFullscreen(Window window, int width, int height) {
+        // Do not clamp a true fullscreen window: the host bar hides itself for
+        // that case, so the window can use the whole guest desktop.
+        int screenWidth = rootWindow.getWidth();
+        int screenHeight = rootWindow.getHeight();
+        return screenWidth > 0 && screenHeight > 0
+            && width >= screenWidth * 0.99f && height >= screenHeight * 0.99f;
+    }
+
+    private void sendConfigureNotify(Window window, short[] geometry) {
+        Window parent = window.getParent();
+        if (parent == null) return;
+        Window previousSibling = window.previousSibling();
+        boolean overrideRedirect = window.attributes.isOverrideRedirect();
+        short borderWidth = window.getBorderWidth();
+        window.sendEvent(Event.STRUCTURE_NOTIFY,
+            new ConfigureNotify(window, window, previousSibling,
+                geometry[0], geometry[1], geometry[2], geometry[3], borderWidth, overrideRedirect));
+        parent.sendEvent(Event.SUBSTRUCTURE_NOTIFY,
+            new ConfigureNotify(parent, window, previousSibling,
+                geometry[0], geometry[1], geometry[2], geometry[3], borderWidth, overrideRedirect));
+    }
+
+    /**
+     * True when a mapped popup menu/tooltip currently covers the given root
+     * point. The host taskbar uses this to let clicks on guest popups pass
+     * through instead of swallowing them.
+     */
+    public boolean isPopupAt(short rootX, short rootY) {
+        // Check mapped popup windows directly by their root bounds: a Wine
+        // popup parented to the virtual desktop must still win over the host
+        // bar even if it extends below the desktop's normal work-area rect.
+        for (int i = windows.size() - 1; i >= 0; i--) {
+            Window window = windows.valueAt(i);
+            if (window == null || window == rootWindow || !window.attributes.isMapped()
+                    || !window.isPopupWindow()) continue;
+            int x = window.getRootX();
+            int y = window.getRootY();
+            if (rootX >= x && rootX < x + window.getWidth()
+                    && rootY >= y && rootY < y + window.getHeight()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void configureWindow(Window window, Bitmask valueMask, XInputStream inputStream) throws XRequestError {
@@ -306,14 +429,12 @@ public class WindowManager extends XResourceManager {
         Window parent = window.getParent();
         boolean overrideRedirect = window.attributes.isOverrideRedirect();
         if (!parent.hasEventListenerFor(Event.SUBSTRUCTURE_REDIRECT) || overrideRedirect) {
-            changeWindowGeometry(window, x, y, width, height);
+            short[] geometry = changeWindowGeometry(window, x, y, width, height);
 
             window.setBorderWidth(borderWidth);
             if (stackMode != null) changeWindowZOrder(stackMode, window, sibling);
 
-            Window previousSibling = window.previousSibling();
-            window.sendEvent(Event.STRUCTURE_NOTIFY, new ConfigureNotify(window, window, previousSibling, x, y, width, height, borderWidth, overrideRedirect));
-            parent.sendEvent(Event.SUBSTRUCTURE_NOTIFY, new ConfigureNotify(parent, window, previousSibling, x, y, width, height, borderWidth, overrideRedirect));
+            sendConfigureNotify(window, geometry);
         }
         else parent.sendEvent(Event.SUBSTRUCTURE_REDIRECT, new ConfigureRequest(parent, window, window.previousSibling(), x, y, width, height, borderWidth, stackMode, valueMask));
     }

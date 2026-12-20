@@ -34,7 +34,7 @@ public class AddEnvVarDialog extends ContentDialog {
             String name = etName.getText().toString().trim().replace(" ", "");
             String value = etValue.getText().toString().trim().replace(" ", "");
 
-            if (name.equals("DXVK_HUD") || name.equals("TU_DEBUG") || name.startsWith("BOX64_")) {
+            if (name.equals("DXVK_HUD") || name.equals("DXVK_ASYNC") || name.equals("TU_DEBUG") || name.startsWith("BOX64_")) {
                 AppUtils.showToast(context, R.string.env_var_managed_by_config);
                 return;
             }

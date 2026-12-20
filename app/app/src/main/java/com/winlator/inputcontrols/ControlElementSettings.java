@@ -50,6 +50,9 @@ public class ControlElementSettings {
 
     private void show(final ControlElement element, View anchorView) {
         final View view = LayoutInflater.from(activity).inflate(R.layout.control_element_settings, null);
+        // Modern Compose dropdowns for every spinner (hidden spinners remain
+        // the data holders the loaders/listeners below operate on).
+        com.winlator.ui.ModernSpinnerHostView.replaceSpinners(view);
 
         final Runnable updateLayout = () -> {
             ControlElement.Type type = element.getType();
@@ -268,6 +271,7 @@ public class ControlElementSettings {
 
     private void loadBindingSpinner(final ControlElement element, final LinearLayout container, final int index, int titleResId) {
         View view = LayoutInflater.from(activity).inflate(R.layout.binding_field, container, false);
+        com.winlator.ui.ModernSpinnerHostView.replaceSpinners(view);
 
         LinearLayout titleBar = view.findViewById(R.id.LLTitleBar);
         if (titleResId > 0) {

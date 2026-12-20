@@ -30,6 +30,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
@@ -131,6 +132,7 @@ import com.winlator.core.WineRegistryEditor
 import com.winlator.core.WineThemeManager
 import com.winlator.core.WineTimezones
 import com.winlator.core.WineUtils
+import com.winlator.ui.ModernSpinner
 import com.winlator.ui.theme.WinlatorTheme
 import com.winlator.widget.CPUListView
 import com.winlator.widget.ColorPickerView
@@ -138,6 +140,7 @@ import com.winlator.widget.EnvVarsView
 import com.winlator.widget.ImagePickerView
 import com.winlator.widget.SeekBar
 import com.winlator.win32.MSLogFont
+import com.winlator.xserver.XKeycode
 import com.winlator.win32.WinVersions
 import org.json.JSONException
 import org.json.JSONObject
@@ -204,6 +207,23 @@ class ContainerDetailFragment @JvmOverloads constructor(
     private var etScreenWidthView: EditText? = null
     private var etScreenHeightView: EditText? = null
     private var sWineVersion: Spinner? = null
+    private val wineVersionSelectedText = mutableStateOf("")
+    // Windows-version spinner loads lazily when the Advanced tab is first
+    // opened, so its dropdown items live in Compose state refreshed there.
+    private val winVersionItems = mutableStateOf<List<String>>(emptyList())
+    private val winVersionSelectedText = mutableStateOf("")
+    // Compose-owned Windows-version selection. This is the value saved on
+    // confirm; the hidden spinner is only a compatibility mirror because a
+    // detached Spinner's asynchronous load can overwrite its selection.
+    private val winVersionSelectedIndex = mutableIntStateOf(-1)
+    private val winVersionReady = mutableStateOf(false)
+    private var winVersionLoadedIndex = -1
+
+    // Audio driver Compose dropdown state (mirrors the hidden legacy spinner
+    // and the config tag the legacy ImageButton used to hold).
+    private val audioDriverSelectedText = mutableStateOf("")
+    private var audioDriverEntries: List<String> = emptyList()
+    private var audioDriverConfigValue = ""
 
     // Graphics/DX picker Compose state (mirrors the legacy picker widgets).
     private val graphicsSlotItems = mutableStateListOf<List<String>>()
@@ -214,7 +234,6 @@ class ContainerDetailFragment @JvmOverloads constructor(
     private val dxSlotConfigs = mutableStateListOf<String>()
     private var dxOldWrapper = ""
     private var sAudioDriver: Spinner? = null
-    private var vAudioDriverConfig: View? = null
     private var currentHUDConfig = HUDConfig()
     private var sDesktopBackgroundType: Spinner? = null
     private var ipvDesktopBackgroundImage: ImagePickerView? = null
@@ -224,10 +243,38 @@ class ContainerDetailFragment @JvmOverloads constructor(
     private var sMouseWarpOverride: Spinner? = null
     private var winComponentsTabView: View? = null
     private var envVarsView: EnvVarsView? = null
-    private var drivesContainer: LinearLayout? = null
-    private var drivesHostView: View? = null
-    private var drivesEmptyTextView: TextView? = null
-    private var driveItemAdder: ((Drive) -> Unit)? = null
+    // Tabs 1-4 initialize lazily on first selection (or at save time):
+    // their setups scan files/parse the registry on the calling thread
+    // and only tab 0 is visible when the screen opens.
+    private var drivesTabInitialized = false
+
+    // Drives tab Compose state (letter includes the trailing colon, e.g. "D:").
+    private data class DriveRowState(val letter: String, val path: String)
+    private val driveRows = mutableStateListOf<DriveRowState>()
+
+    // VR tab state (Star XRTab parity): primary-controller alignment plus the
+    // 10 VR button -> XKeycode mappings. Persisted on the container only;
+    // deliberately not wired into GamepadHandler, so XInput/DInput virtual
+    // and physical gamepad handling is completely unaffected.
+    private var selectedPrimaryController by mutableIntStateOf(1)
+    private val xrMappingIndices = mutableStateListOf<Int>()
+    private val xrDefaults = listOf(
+        XKeycode.KEY_A.ordinal,
+        XKeycode.KEY_B.ordinal,
+        XKeycode.KEY_X.ordinal,
+        XKeycode.KEY_Y.ordinal,
+        XKeycode.KEY_SPACE.ordinal,
+        XKeycode.KEY_ENTER.ordinal,
+        XKeycode.KEY_UP.ordinal,
+        XKeycode.KEY_DOWN.ordinal,
+        XKeycode.KEY_LEFT.ordinal,
+        XKeycode.KEY_RIGHT.ordinal,
+    )
+    private val xrMappingLabels = listOf(
+        "Button A", "Button B", "Button X", "Button Y",
+        "Button Grip", "Button Trigger",
+        "Thumbstick Up", "Thumbstick Down", "Thumbstick Left", "Thumbstick Right",
+    )
     private var sBox64Preset: Spinner? = null
     private var sBox64Version: Spinner? = null
     private var sRCFile: Spinner? = null
@@ -313,6 +360,7 @@ class ContainerDetailFragment @JvmOverloads constructor(
         wineInfos = WineInstaller.getInstalledWineInfos(context)
         sWineVersion = createSpinner(context)
         if (wineInfos.size > 1) loadWineVersionSpinner(sWineVersion!!, wineInfos)
+        wineVersionSelectedText.value = sWineVersion!!.selectedItem?.toString() ?: ""
 
         setupScreenSize(context)
 
@@ -329,18 +377,9 @@ class ContainerDetailFragment @JvmOverloads constructor(
             sAudioDriver!!,
             if (isEditMode()) container!!.audioDriver else Container.DEFAULT_AUDIO_DRIVER,
         )
-        vAudioDriverConfig = ImageButton(context).apply {
-            setImageResource(R.drawable.icon_audio_settings)
-            setColorFilter(AppUtils.getThemeColor(context, R.attr.colorPrimaryVariant))
-            background = selectableItemBackground(context)
-            // The audio glyph is much denser than the display-settings glyph
-            // used by the neighbouring gear buttons, so inset it a bit more
-            // to match their perceived size.
-            val padding = dpToPx(context, 9)
-            setPadding(padding, padding, padding, padding)
-            tag = if (isEditMode()) container!!.audioDriverConfig else ""
-            setOnClickListener { v -> AudioDriverConfigDialog(v).show() }
-        }
+        audioDriverEntries = context.resources.getStringArray(R.array.audio_driver_entries).toList()
+        audioDriverSelectedText.value = sAudioDriver!!.selectedItem?.toString() ?: ""
+        audioDriverConfigValue = if (isEditMode()) container!!.audioDriverConfig else ""
 
         currentHUDConfig = if (isEditMode()) HUDConfig(container!!.getHUDConfig()) else HUDConfig()
         enableHUD = isEditMode() && container!!.isShowHUD
@@ -351,10 +390,7 @@ class ContainerDetailFragment @JvmOverloads constructor(
         timezoneText = if (isEditMode()) container!!.timezone else WineTimezones.getDeviceDefault()
 
         setupWineConfigurationTab(context)
-        setupWinComponentsTab(context)
-        setupEnvVarsTab(context)
-        setupDrivesTab(context)
-        setupAdvancedTab(context)
+        initVrState()
 
         return ComposeView(context).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
@@ -506,6 +542,13 @@ class ContainerDetailFragment @JvmOverloads constructor(
         dialog.show()
     }
 
+    private fun openAudioConfigDialog(context: Context) {
+        val anchor = android.view.View(context).apply { tag = audioDriverConfigValue }
+        val dialog = AudioDriverConfigDialog(anchor)
+        dialog.setOnDismissListener { audioDriverConfigValue = anchor.tag?.toString() ?: audioDriverConfigValue }
+        dialog.show()
+    }
+
     private fun setupWineConfigurationTab(context: Context) {
         val themeInfo = WineThemeManager.ThemeInfo(
             if (isEditMode()) container!!.desktopTheme else WineThemeManager.DEFAULT_DESKTOP_THEME,
@@ -572,33 +615,20 @@ class ContainerDetailFragment @JvmOverloads constructor(
     }
 
     private fun setupWinComponentsTab(context: Context) {
-        val tabView = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
+        // Modern Compose WinComponents tab (shared with shortcut settings).
+        winComponentsTabView = com.winlator.widget.WinComponentsView(context).apply {
             id = R.id.LLTabWinComponents
+            setWinComponents(if (isEditMode()) container!!.winComponents else Container.DEFAULT_WINCOMPONENTS)
         }
-        val directxSection = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            id = R.id.LLWinComponentsDirectX
-        }
-        val generalSection = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            id = R.id.LLWinComponentsGeneral
-        }
-        tabView.addView(createLabelView(context, R.string.directx))
-        tabView.addView(directxSection)
-        tabView.addView(createLabelView(context, R.string.general))
-        tabView.addView(generalSection)
-        winComponentsTabView = tabView
-
-        createWinComponentsTab(tabView, if (isEditMode()) container!!.winComponents else Container.DEFAULT_WINCOMPONENTS)
     }
 
     private fun setupEnvVarsTab(context: Context) {
         val envVars = EnvVars(if (isEditMode()) container!!.envVars else Container.DEFAULT_ENV_VARS)
-        // DXVK_HUD, TU_DEBUG, LC_ALL, TZ, and MESA_VK_WSI_PRESENT_MODE are managed
+        // DXVK_HUD, DXVK_ASYNC, TU_DEBUG, LC_ALL, TZ, and MESA_VK_WSI_PRESENT_MODE are managed
         // by their configuration dialogs or container settings, so do not show
         // them in the manual list.
         envVars.remove("DXVK_HUD")
+        envVars.remove("DXVK_ASYNC")
         envVars.remove("TU_DEBUG")
         envVars.remove("LC_ALL")
         envVars.remove("TZ")
@@ -612,50 +642,49 @@ class ContainerDetailFragment @JvmOverloads constructor(
     }
 
     private fun setupDrivesTab(context: Context) {
-        val drivesList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val emptyTextView = TextView(context).apply {
-            setText(R.string.no_items_to_display)
-            gravity = Gravity.CENTER
-            val padding = dpToPx(context, 16)
-            setPadding(padding, padding, padding, padding)
-            visibility = View.GONE
-        }
-        val hostView = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(drivesList)
-            addView(emptyTextView)
-        }
-        drivesContainer = drivesList
-        drivesHostView = hostView
-        drivesEmptyTextView = emptyTextView
-
-        val inflater = LayoutInflater.from(context)
+        // Modern Compose drives rows (letter dropdown + path field + search /
+        // remove actions), backed by driveRows state read back by getDrives().
+        driveRows.clear()
         val drives = if (isEditMode()) container!!.drives else Container.DEFAULT_DRIVES
-        val driveLetters = Array(Container.MAX_DRIVE_LETTERS.toInt()) { i ->
-            (i + 68).toChar().toString() + ":"
+        for (drive in Container.drivesIterator(drives)) {
+            driveRows.add(DriveRowState(drive.letter + ":", drive.path))
         }
+        drivesTabInitialized = true
+    }
 
-        val addItem: (Drive) -> Unit = { drive ->
-            val itemView = inflater.inflate(R.layout.drive_list_item, drivesList, false)
-            val spinner = itemView.findViewById<Spinner>(R.id.Spinner)
-            spinner.adapter = ArrayAdapter(context, R.layout.spinner_dropdown_item, driveLetters)
-            AppUtils.setSpinnerSelectionFromValue(spinner, drive.letter + ":")
+    private fun ensureTabInitialized(position: Int) {
+        val context = requireContext()
+        when (position) {
+            1 -> if (winComponentsTabView == null) setupWinComponentsTab(context)
+            2 -> if (envVarsView == null) setupEnvVarsTab(context)
+            3 -> if (!drivesTabInitialized) setupDrivesTab(context)
+            4 -> if (sBox64Preset == null) setupAdvancedTab(context)
+        }
+    }
 
-            val editText = itemView.findViewById<EditText>(R.id.EditText)
-            editText.setText(drive.path)
+    private fun ensureAllTabsInitialized() {
+        for (position in 1..4) ensureTabInitialized(position)
+    }
 
-            itemView.findViewById<View>(R.id.BTSearch)
-                .setOnClickListener { v -> showDriveSearchPopupMenu(v, drive, editText) }
-            itemView.findViewById<View>(R.id.BTRemove).setOnClickListener {
-                drivesList.removeView(itemView)
-                if (drivesList.childCount == 0) emptyTextView.visibility = View.VISIBLE
+    private fun openDriveDirectoryPicker(index: Int) {
+        openDirectoryCallback = object : Callback<String> {
+            override fun call(path: String) {
+                if (driveRows.indices.contains(index)) {
+                    driveRows[index] = driveRows[index].copy(path = path)
+                }
             }
-            drivesList.addView(itemView)
         }
 
-        driveItemAdder = addItem
-        for (drive in Container.drivesIterator(drives)) addItem(drive)
-        if (drives.isEmpty()) emptyTextView.visibility = View.VISIBLE
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        intent.putExtra(
+            DocumentsContract.EXTRA_INITIAL_URI,
+            Uri.fromFile(Environment.getExternalStorageDirectory()),
+        )
+        requireActivity().startActivityFromFragment(
+            this@ContainerDetailFragment,
+            intent,
+            MainActivity.OPEN_DIRECTORY_REQUEST_CODE.toInt(),
+        )
     }
 
     private fun setupAdvancedTab(context: Context) {
@@ -771,71 +800,9 @@ class ContainerDetailFragment @JvmOverloads constructor(
     }
 
     private fun addDrive() {
-        val parent = drivesContainer ?: return
-        if (parent.childCount >= Container.MAX_DRIVE_LETTERS.toInt()) return
-        val nextDriveLetter = (parent.childCount + 68).toChar().toString()
-        driveItemAdder?.invoke(Drive(nextDriveLetter, ""))
-    }
-
-    private fun showDriveSearchPopupMenu(anchorView: View, drive: Drive, editText: EditText) {
-        val activity = requireActivity()
-
-        val popupMenu = PopupMenu(activity, anchorView)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) popupMenu.setForceShowIcon(true)
-        popupMenu.inflate(R.menu.drive_search_popup_menu)
-        val menu: Menu = popupMenu.menu
-        val subMenu: SubMenu = menu.findItem(R.id.menu_item_locations).subMenu!!
-        val containers = manager!!.getContainers()
-        for (i in containers.indices) {
-            val item = containers[i]
-            subMenu.add(0, 0, item.id, item.name + " (Drive C:)")
-        }
-
-        popupMenu.setOnMenuItemClickListener { menuItem ->
-            when (menuItem.itemId) {
-                R.id.menu_item_open_directory -> {
-                    openDirectoryCallback = object : Callback<String> {
-                        override fun call(path: String) {
-                            drive.path = path
-                            editText.setText(path)
-                        }
-                    }
-
-                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                    intent.putExtra(
-                        DocumentsContract.EXTRA_INITIAL_URI,
-                        Uri.fromFile(Environment.getExternalStorageDirectory()),
-                    )
-                    activity.startActivityFromFragment(
-                        this@ContainerDetailFragment,
-                        intent,
-                        MainActivity.OPEN_DIRECTORY_REQUEST_CODE.toInt(),
-                    )
-                }
-
-                R.id.menu_item_downloads -> {
-                    drive.path = AppUtils.DIRECTORY_DOWNLOADS
-                    editText.setText(AppUtils.DIRECTORY_DOWNLOADS)
-                }
-
-                R.id.menu_item_internal_storage -> {
-                    drive.path = AppUtils.INTERNAL_STORAGE
-                    editText.setText(AppUtils.INTERNAL_STORAGE)
-                }
-
-                else -> {
-                    val targetContainer = manager!!.getContainerById(menuItem.order)
-                    if (targetContainer != null) {
-                        val path = targetContainer.rootDir.toString() + "/.wine/drive_c"
-                        drive.path = path
-                        editText.setText(path)
-                    }
-                }
-            }
-            true
-        }
-
-        popupMenu.show()
+        if (driveRows.size >= Container.MAX_DRIVE_LETTERS.toInt()) return
+        val nextDriveLetter = (driveRows.size + 68).toChar().toString() + ":"
+        driveRows.add(DriveRowState(nextDriveLetter, ""))
     }
 
     private fun showRamBoosterHelp(context: Context) {
@@ -871,10 +838,30 @@ class ContainerDetailFragment @JvmOverloads constructor(
             registryEditor.setStringValue("Software\\Wine\\Direct3D", "UseGLSL", "enabled")
         }
 
-        val oldPosition = (sWinVersion!!.tag as Byte).toInt()
-        if (oldPosition != -1) {
-            val newPosition = sWinVersion!!.selectedItemPosition
-            if (oldPosition != newPosition) WineUtils.setWinVersion(currentContainer, newPosition)
+        val versions = WinVersions.getWinVersions()
+        val selectedPosition = winVersionSelectedIndex.intValue
+        if (selectedPosition in versions.indices) {
+            if (selectedPosition != winVersionLoadedIndex) {
+                WineUtils.setWinVersion(currentContainer, selectedPosition)
+            }
+            // Persist the explicit container-settings choice. The desktop
+            // taskbar/start-menu style reads this first, so it stays applied
+            // even if Wine rewrites system.reg while booting.
+            currentContainer.putExtra("windowsVersion", versions[selectedPosition].version)
+            currentContainer.saveData()
+        }
+        else {
+            val oldPosition = (sWinVersion!!.tag as? Byte)?.toInt() ?: -1
+            if (oldPosition != -1) {
+                val newPosition = sWinVersion!!.selectedItemPosition
+                if (newPosition in versions.indices) {
+                    if (oldPosition != newPosition) {
+                        WineUtils.setWinVersion(currentContainer, newPosition)
+                    }
+                    currentContainer.putExtra("windowsVersion", versions[newPosition].version)
+                    currentContainer.saveData()
+                }
+            }
         }
     }
 
@@ -894,6 +881,9 @@ class ContainerDetailFragment @JvmOverloads constructor(
     private fun confirmContainer() {
         if (creatingContainer) return
         val context = requireContext()
+        // Save reads fields owned by every tab; initialize the ones the
+        // user never opened so defaults are applied exactly as before.
+        ensureAllTabsInitialized()
 
         try {
             val name = nameText
@@ -903,7 +893,7 @@ class ContainerDetailFragment @JvmOverloads constructor(
             val dxwrapper = StringUtils.parseIdentifier(dxSelectedNames[0])
             val dxwrapperConfig = dxSlotConfigs.joinToString("|")
             val graphicsDriverConfig = graphicsSlotConfigs.joinToString("|")
-            val audioDriverConfig = vAudioDriverConfig!!.tag.toString()
+            val audioDriverConfig = audioDriverConfigValue
             val audioDriver = StringUtils.parseIdentifier(sAudioDriver!!.selectedItem)
             val wincomponents = getWinComponents(winComponentsTabView!!)
             val drives = getDrives()
@@ -931,6 +921,8 @@ class ContainerDetailFragment @JvmOverloads constructor(
             val ramBoosterPreCrisisIntensity = Math.round(sbRamBoosterPreCrisisIntensity!!.value)
             val ramLimiterEnabledValue = ramLimiterEnabled
             val ramLimiterLimitMB = Math.round(sbRamLimiterLimit!!.value)
+            val primaryController = selectedPrimaryController
+            val controllerMapping = buildControllerMapping()
 
             if (isEditMode()) {
                 container!!.setName(name)
@@ -967,6 +959,8 @@ class ContainerDetailFragment @JvmOverloads constructor(
                 container!!.setRamBoosterPreCrisisIntensity(ramBoosterPreCrisisIntensity)
                 container!!.setRamLimiterEnabled(ramLimiterEnabledValue)
                 container!!.setRamLimiterLimitMB(ramLimiterLimitMB)
+                container!!.setPrimaryController(primaryController)
+                container!!.setControllerMapping(controllerMapping)
                 container!!.saveData()
 
                 saveWineRegistryKeys()
@@ -1021,6 +1015,8 @@ class ContainerDetailFragment @JvmOverloads constructor(
                 data.put("ramBoosterPreCrisisIntensity", ramBoosterPreCrisisIntensity)
                 data.put("ramLimiterEnabled", ramLimiterEnabledValue)
                 data.put("ramLimiterLimitMB", ramLimiterLimitMB)
+                data.put("primaryController", primaryController)
+                data.put("controllerMapping", controllerMapping)
 
                 if (wineInfos.size > 1) {
                     data.put("wineVersion", wineInfos[sWineVersion!!.selectedItemPosition].identifier())
@@ -1046,25 +1042,63 @@ class ContainerDetailFragment @JvmOverloads constructor(
         }
     }
 
-    private fun getDrives(): String {
-        val parent = drivesContainer ?: return ""
-        var drives = ""
+    private fun initVrState() {
+        selectedPrimaryController = container?.primaryController ?: 1
+        val xcodes = XKeycode.values()
+        xrMappingIndices.clear()
+        for ((i, mapping) in Container.XrControllerMapping.values().withIndex()) {
+            val defaultOrdinal = xrDefaults.getOrElse(i) { 0 }
+            val idx = if (container != null) {
+                val byteId = container!!.getControllerMapping(mapping)
+                xcodes.indexOfFirst { it.id == byteId }.takeIf { it >= 0 } ?: defaultOrdinal
+            } else {
+                defaultOrdinal
+            }
+            xrMappingIndices.add(idx)
+        }
+    }
 
-        for (i in 0 until parent.childCount) {
-            val child = parent.getChildAt(i)
-            val spinner = child.findViewById<Spinner>(R.id.Spinner)
-            val editText = child.findViewById<EditText>(R.id.EditText)
-            val path = editText.text.toString().replace(":", "").trim()
-            if (path.isNotEmpty()) drives += spinner.selectedItem.toString() + path
+    private fun buildControllerMapping(): String {
+        val xcodes = XKeycode.values()
+        val bytes = ByteArray(xrMappingIndices.size) { i ->
+            xcodes.getOrElse(xrMappingIndices.getOrElse(i) { 0 }) { xcodes[0] }.id
+        }
+        return String(bytes)
+    }
+
+    private fun getDrives(): String {
+        var drives = ""
+        for (row in driveRows) {
+            val path = row.path.replace(":", "").trim()
+            if (path.isNotEmpty()) drives += row.letter + path
         }
         return drives
     }
 
     private fun selectTab(position: Int) {
+        ensureTabInitialized(position)
         selectedTab = position
         val spinner = sWinVersion ?: return
-        if (position == 4 && (spinner.tag as Byte).toInt() == -1) {
-            WinVersions.loadSpinner(container, spinner)
+        if (position == 4 && (spinner.tag as? Byte)?.toInt() == -1) {
+            winVersionReady.value = false
+            WinVersions.loadSpinner(container, spinner) { loadedPosition ->
+                val adapter = spinner.adapter
+                if (adapter != null) {
+                    winVersionItems.value = List(adapter.count) { adapter.getItem(it).toString() }
+                }
+                winVersionLoadedIndex = loadedPosition
+                winVersionSelectedIndex.intValue = loadedPosition
+                winVersionSelectedText.value = winVersionItems.value
+                    .getOrElse(loadedPosition) { spinner.selectedItem?.toString() ?: "" }
+                winVersionReady.value = true
+            }
+            val adapter = spinner.adapter
+            if (adapter != null) {
+                winVersionItems.value = List(adapter.count) { adapter.getItem(it).toString() }
+                if (!winVersionReady.value) {
+                    winVersionSelectedText.value = spinner.selectedItem?.toString() ?: ""
+                }
+            }
         }
     }
 
@@ -1128,7 +1162,17 @@ class ContainerDetailFragment @JvmOverloads constructor(
 
                 if (wineInfos.size > 1) {
                     FieldLabel(R.string.wine_version)
-                    AndroidView(factory = { sWineVersion!! }, modifier = Modifier.spinnerModifier())
+                    // Modern Compose dropdown (same as screen size/graphics);
+                    // the selection is mirrored into the hidden legacy spinner.
+                    PickerDropdownField(
+                        selectedText = wineVersionSelectedText.value,
+                        items = wineInfos.map { it.toString() },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isEditMode(),
+                    ) { index ->
+                        sWineVersion?.setSelection(index)
+                        wineVersionSelectedText.value = wineInfos[index].toString()
+                    }
                 }
 
                 FieldLabel(R.string.graphics_driver)
@@ -1147,8 +1191,21 @@ class ContainerDetailFragment @JvmOverloads constructor(
 
                 FieldLabel(R.string.audio_driver)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AndroidView(factory = { sAudioDriver!! }, modifier = Modifier.weight(1f).height(44.dp))
-                    AndroidView(factory = { vAudioDriverConfig!! }, modifier = Modifier.size(36.dp))
+                    // Modern Compose dropdown mirroring the hidden legacy spinner,
+                    // with the compact gear button (36dp box, 22dp glyph) used by
+                    // the graphics/DX pickers instead of the oversized ImageButton.
+                    PickerDropdownField(
+                        selectedText = audioDriverSelectedText.value,
+                        items = audioDriverEntries,
+                        modifier = Modifier.weight(1f),
+                    ) { index ->
+                        sAudioDriver?.setSelection(index)
+                        audioDriverSelectedText.value = audioDriverEntries[index]
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    PickerGearButton(iconRes = R.drawable.icon_audio_settings) {
+                        openAudioConfigDialog(context)
+                    }
                 }
 
                 FieldLabel(R.string.wine_localization)
@@ -1195,6 +1252,7 @@ class ContainerDetailFragment @JvmOverloads constructor(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = enableHUD, onCheckedChange = { enableHUD = it })
+                        Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.enable_hud))
                     }
                     IconButton(
@@ -1221,6 +1279,7 @@ class ContainerDetailFragment @JvmOverloads constructor(
                         R.string.environment_variables,
                         R.string.drives,
                         R.string.advanced,
+                        R.string.vr,
                     )
                     titles.forEachIndexed { index, titleRes ->
                         Tab(
@@ -1232,30 +1291,138 @@ class ContainerDetailFragment @JvmOverloads constructor(
                 }
 
                 TabPanel(selectedTab == 0) { WineConfigurationTab() }
+                // Tabs 1/2/4 initialize lazily in selectTab(), but TabPanel
+                // always composes hidden content — guard the not-yet-created
+                // views so first composition (before any tab is opened)
+                // does not dereference them.
                 TabPanel(selectedTab == 1) {
-                    AndroidView(factory = { winComponentsTabView!! }, modifier = Modifier.fillMaxWidth())
+                    val wcView = winComponentsTabView
+                    if (wcView != null) {
+                        AndroidView(factory = { wcView }, modifier = Modifier.fillMaxWidth())
+                    }
                 }
                 TabPanel(selectedTab == 2) {
-                    Column {
-                        AndroidView(factory = { envVarsView!! }, modifier = Modifier.fillMaxWidth())
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        OutlinedButton(
-                            onClick = { AddEnvVarDialog(context, envVarsView!!).show() },
-                            modifier = Modifier
-                                .align(Alignment.CenterHorizontally)
-                                .width(160.dp),
-                        ) {
-                            Text(stringResource(R.string.add))
+                    val envView = envVarsView
+                    if (envView != null) {
+                        Column {
+                            AndroidView(factory = { envView }, modifier = Modifier.fillMaxWidth())
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            OutlinedButton(
+                                onClick = { AddEnvVarDialog(context, envView).show() },
+                                modifier = Modifier
+                                    .align(Alignment.CenterHorizontally)
+                                    .width(160.dp),
+                            ) {
+                                Text(stringResource(R.string.add))
+                            }
                         }
                     }
                 }
                 TabPanel(selectedTab == 3) {
+                    // Modern Compose drives editor: letter dropdown + path field
+                    // + search menu (directory/Downloads/internal/container
+                    // locations) + remove, all backed by driveRows state.
+                    val driveLetters = remember {
+                        List(Container.MAX_DRIVE_LETTERS.toInt()) { (it + 68).toChar().toString() + ":" }
+                    }
+                    var driveSearchMenuIndex by remember { mutableIntStateOf(-1) }
                     Column {
                         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
                             Text(stringResource(R.string.letter), modifier = Modifier.width(100.dp))
-                            Text(stringResource(R.string.target_path), modifier = Modifier.width(100.dp))
+                            Text(stringResource(R.string.target_path), modifier = Modifier.weight(1f))
                         }
-                        AndroidView(factory = { drivesHostView!! }, modifier = Modifier.fillMaxWidth())
+                        if (driveRows.isEmpty()) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.no_items_to_display),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                        driveRows.forEachIndexed { index, row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                PickerDropdownField(
+                                    selectedText = row.letter,
+                                    items = driveLetters,
+                                    modifier = Modifier.width(100.dp),
+                                ) { letterIndex ->
+                                    driveRows[index] = row.copy(
+                                        letter = driveLetters.getOrElse(letterIndex) { row.letter },
+                                    )
+                                }
+                                Spacer(Modifier.width(4.dp))
+                                OutlinedTextField(
+                                    value = row.path,
+                                    onValueChange = { driveRows[index] = row.copy(path = it) },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Box {
+                                    PickerGearButton(iconRes = R.drawable.icon_folder_search) {
+                                        driveSearchMenuIndex = index
+                                    }
+                                    DropdownMenu(
+                                        expanded = driveSearchMenuIndex == index,
+                                        onDismissRequest = { driveSearchMenuIndex = -1 },
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.open_directory)) },
+                                            onClick = {
+                                                driveSearchMenuIndex = -1
+                                                openDriveDirectoryPicker(index)
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.downloads)) },
+                                            onClick = {
+                                                driveSearchMenuIndex = -1
+                                                if (driveRows.indices.contains(index)) {
+                                                    driveRows[index] = row.copy(path = AppUtils.DIRECTORY_DOWNLOADS)
+                                                }
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.internal_storage)) },
+                                            onClick = {
+                                                driveSearchMenuIndex = -1
+                                                if (driveRows.indices.contains(index)) {
+                                                    driveRows[index] = row.copy(path = AppUtils.INTERNAL_STORAGE)
+                                                }
+                                            },
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.locations),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                        )
+                                        manager?.getContainers().orEmpty().forEach { driveContainer ->
+                                            DropdownMenuItem(
+                                                text = { Text(driveContainer.name + " (Drive C:)") },
+                                                onClick = {
+                                                    driveSearchMenuIndex = -1
+                                                    if (driveRows.indices.contains(index)) {
+                                                        driveRows[index] = row.copy(
+                                                            path = driveContainer.rootDir.toString() + "/.wine/drive_c",
+                                                        )
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                                PickerGearButton(iconRes = R.drawable.icon_remove) {
+                                    if (driveRows.indices.contains(index)) driveRows.removeAt(index)
+                                }
+                            }
+                        }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         OutlinedButton(
                             onClick = { addDrive() },
@@ -1267,7 +1434,10 @@ class ContainerDetailFragment @JvmOverloads constructor(
                         }
                     }
                 }
-                TabPanel(selectedTab == 4) { AdvancedTab() }
+                TabPanel(selectedTab == 4) {
+                    if (sBox64Preset != null) AdvancedTab()
+                }
+                TabPanel(selectedTab == 5) { VrTab() }
 
                 Spacer(Modifier.height(80.dp))
             }
@@ -1293,18 +1463,48 @@ class ContainerDetailFragment @JvmOverloads constructor(
         selectedText: String,
         items: List<String>,
         modifier: Modifier = Modifier,
+        enabled: Boolean = true,
         onSelect: (Int) -> Unit,
     ) {
         com.winlator.ui.AppDropdownField(
             selectedText = selectedText,
             items = items,
             modifier = modifier,
+            enabled = enabled,
             onSelect = onSelect,
         )
     }
 
+    /**
+     * Modern Compose dropdown backed by a hidden legacy [Spinner]: items and
+     * the current selection are read from the spinner (whose loaders and
+     * listeners are untouched), and choosing an item mirrors the selection
+     * back into it so save logic keeps reading the legacy widget.
+     */
     @Composable
-    private fun PickerGearButton(onClick: () -> Unit) {
+    private fun LegacySpinnerDropdown(spinner: Spinner?, modifier: Modifier = Modifier) {
+        val items = remember(spinner) {
+            val adapter = spinner?.adapter
+            if (adapter == null) emptyList() else List(adapter.count) { adapter.getItem(it).toString() }
+        }
+        var selectedText by remember(spinner) { mutableStateOf(spinner?.selectedItem?.toString() ?: "") }
+        PickerDropdownField(
+            selectedText = selectedText,
+            items = items,
+            modifier = modifier,
+        ) { index ->
+            spinner?.setSelection(index)
+            // The backing spinner is detached (never laid out), so AdapterView
+            // would never dispatch onItemSelected from onLayout. Dispatch to
+            // its listener manually so side effects (background pickers,
+            // RC-file id, manual-tuning visibility) still happen.
+            spinner?.onItemSelectedListener?.onItemSelected(spinner, null, index, index.toLong())
+            selectedText = items.getOrElse(index) { "" }
+        }
+    }
+
+    @Composable
+    private fun PickerGearButton(iconRes: Int = R.drawable.icon_display_settings, onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(36.dp)
@@ -1313,7 +1513,7 @@ class ContainerDetailFragment @JvmOverloads constructor(
             contentAlignment = Alignment.Center,
         ) {
             Image(
-                painter = painterResource(R.drawable.icon_display_settings),
+                painter = painterResource(iconRes),
                 contentDescription = null,
                 colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant),
                 modifier = Modifier.size(22.dp),
@@ -1393,15 +1593,17 @@ class ContainerDetailFragment @JvmOverloads constructor(
             FieldLabel(R.string.theme)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = desktopThemeLight, onClick = { desktopThemeLight = true })
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.light))
                 Spacer(Modifier.width(12.dp))
                 RadioButton(selected = !desktopThemeLight, onClick = { desktopThemeLight = false })
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.dark))
             }
 
             FieldLabel(R.string.background)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AndroidView(factory = { sDesktopBackgroundType!! }, modifier = Modifier.weight(1f).height(44.dp))
+                LegacySpinnerDropdown(sDesktopBackgroundType, Modifier.weight(1f))
                 AndroidView(
                     factory = { cpvDesktopBackgroundColor!! },
                     modifier = Modifier
@@ -1419,13 +1621,13 @@ class ContainerDetailFragment @JvmOverloads constructor(
             }
 
             FieldLabel(R.string.system_font)
-            AndroidView(factory = { sSystemFont!! }, modifier = Modifier.spinnerModifier())
+            LegacySpinnerDropdown(sSystemFont, Modifier.fillMaxWidth())
 
             FieldLabel(R.string.dpi_font_size)
             AndroidView(factory = { sbLogPixels!! }, modifier = Modifier.fillMaxWidth())
 
             FieldLabel(R.string.mouse_warp_override)
-            AndroidView(factory = { sMouseWarpOverride!! }, modifier = Modifier.spinnerModifier())
+            LegacySpinnerDropdown(sMouseWarpOverride, Modifier.fillMaxWidth())
         }
     }
 
@@ -1433,16 +1635,25 @@ class ContainerDetailFragment @JvmOverloads constructor(
     private fun AdvancedTab() {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             FieldLabel(R.string.box64_preset)
-            AndroidView(factory = { sBox64Preset!! }, modifier = Modifier.spinnerModifier())
+            LegacySpinnerDropdown(sBox64Preset, Modifier.fillMaxWidth())
             FieldLabel(R.string.box64_version)
-            AndroidView(factory = { sBox64Version!! }, modifier = Modifier.spinnerModifier())
+            LegacySpinnerDropdown(sBox64Version, Modifier.fillMaxWidth())
             FieldLabel(R.string.box64_rcfile)
-            AndroidView(factory = { sRCFile!! }, modifier = Modifier.spinnerModifier())
+            LegacySpinnerDropdown(sRCFile, Modifier.fillMaxWidth())
 
             FieldLabel(R.string.startup_selection)
-            AndroidView(factory = { sStartupSelection!! }, modifier = Modifier.spinnerModifier())
+            LegacySpinnerDropdown(sStartupSelection, Modifier.fillMaxWidth())
             FieldLabel(R.string.windows_version)
-            AndroidView(factory = { sWinVersion!! }, modifier = Modifier.spinnerModifier())
+            PickerDropdownField(
+                selectedText = winVersionSelectedText.value,
+                items = winVersionItems.value,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = winVersionReady.value,
+            ) { index ->
+                winVersionSelectedIndex.intValue = index
+                sWinVersion?.setSelection(index)
+                winVersionSelectedText.value = winVersionItems.value.getOrElse(index) { "" }
+            }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(
@@ -1452,6 +1663,7 @@ class ContainerDetailFragment @JvmOverloads constructor(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(checked = ramBoosterEnabled, onCheckedChange = { ramBoosterEnabled = it })
+                    Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.enable_ram_booster))
                 }
                 LegacyHelpIcon { anchor -> showRamBoosterHelp(anchor.context) }
@@ -1459,7 +1671,7 @@ class ContainerDetailFragment @JvmOverloads constructor(
             CheckRow(R.string.enable_ram_booster_toast, ramBoosterToastEnabled) { ramBoosterToastEnabled = it }
 
             FieldLabel(R.string.booster_profile)
-            AndroidView(factory = { sRamBoosterProfile!! }, modifier = Modifier.spinnerModifier())
+            LegacySpinnerDropdown(sRamBoosterProfile, Modifier.fillMaxWidth())
 
             TabPanel(ramBoosterManualVisible) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1504,7 +1716,7 @@ class ContainerDetailFragment @JvmOverloads constructor(
             )
 
             FieldLabel(R.string.cpu_performance_mode)
-            AndroidView(factory = { sCpuPerformanceMode!! }, modifier = Modifier.spinnerModifier())
+            LegacySpinnerDropdown(sCpuPerformanceMode, Modifier.fillMaxWidth())
             Text(
                 text = stringResource(R.string.cpu_performance_mode_note),
                 style = MaterialTheme.typography.labelSmall,
@@ -1517,6 +1729,72 @@ class ContainerDetailFragment @JvmOverloads constructor(
                     AndroidView(factory = { cpuListView!! }, modifier = Modifier.fillMaxWidth())
                     FieldLabel(R.string.processor_affinity_32_bit_apps)
                     AndroidView(factory = { cpuListViewWoW64!! }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+
+    /**
+     * VR tab (Star XRTab parity): primary-controller alignment (which VR
+     * controller acts as primary) plus per-button VR controller -> XKeycode
+     * mappings. Storage only for now — no VR runtime consumes these yet in
+     * this project, and nothing here touches the XInput/DInput virtual or
+     * physical gamepad pipeline (GamepadHandler), so controller input for
+     * shortcuts/games is unaffected.
+     */
+    @Composable
+    private fun VrTab() {
+        val context = LocalContext.current
+        val primaryControllerEntries = remember {
+            context.resources.getStringArray(R.array.xr_controllers).toList()
+        }
+        val xrKeycodeNames = remember { XKeycode.values().map { it.name } }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FieldLabel(R.string.primary_controller)
+            PickerDropdownField(
+                selectedText = primaryControllerEntries.getOrElse(selectedPrimaryController) { "" },
+                items = primaryControllerEntries,
+                modifier = Modifier.fillMaxWidth(),
+            ) { index ->
+                selectedPrimaryController = index
+            }
+
+            Text(
+                text = stringResource(R.string.controller_mapping),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                xrMappingLabels.forEachIndexed { i, label ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        PickerDropdownField(
+                            selectedText = xrKeycodeNames.getOrElse(
+                                xrMappingIndices.getOrElse(i) { 0 },
+                            ) { "" },
+                            items = xrKeycodeNames,
+                            modifier = Modifier.width(160.dp),
+                        ) { index ->
+                            if (i < xrMappingIndices.size) xrMappingIndices[i] = index
+                        }
+                    }
                 }
             }
         }
@@ -1535,6 +1813,8 @@ class ContainerDetailFragment @JvmOverloads constructor(
             adapter.setDropDownViewResource(R.layout.spinner_dropdown_item)
             spinner.adapter = adapter
         }
+        // Tick on the selected item whenever this spinner's popup opens.
+        ModernSpinner.installSelectionTick(spinner)
         return spinner
     }
 
@@ -1645,8 +1925,19 @@ class ContainerDetailFragment @JvmOverloads constructor(
             }
         }
 
+        private fun findWinComponentsView(view: View): com.winlator.widget.WinComponentsView? {
+            if (view is com.winlator.widget.WinComponentsView) return view
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) {
+                    findWinComponentsView(view.getChildAt(i))?.let { return it }
+                }
+            }
+            return null
+        }
+
         @JvmStatic
         fun getWinComponents(view: View): String {
+            findWinComponentsView(view)?.let { return it.getWinComponents() }
             val parent = view.findViewById<ViewGroup>(R.id.LLTabWinComponents)
             val views = ArrayList<View>()
             AppUtils.findViewsWithClass(parent, Spinner::class.java, views)
@@ -1661,22 +1952,14 @@ class ContainerDetailFragment @JvmOverloads constructor(
 
         @JvmStatic
         fun createWinComponentsTab(view: View, wincomponents: String) {
-            val context = view.context
-            val inflater = LayoutInflater.from(context)
-            val tabView = view.findViewById<ViewGroup>(R.id.LLTabWinComponents)
-            val directxSectionView = tabView.findViewById<ViewGroup>(R.id.LLWinComponentsDirectX)
-            val generalSectionView = tabView.findViewById<ViewGroup>(R.id.LLWinComponentsGeneral)
-
-            for (wincomponent in KeyValueSet(wincomponents)) {
-                val name = wincomponent[0]
-                val parent = if (name.startsWith("direct") || name.startsWith("x")) directxSectionView else generalSectionView
-                val itemView = inflater.inflate(R.layout.wincomponent_list_item, parent, false)
-                itemView.findViewById<TextView>(R.id.TextView).text = StringUtils.getString(context, name)
-                val spinner = itemView.findViewById<Spinner>(R.id.Spinner)
-                spinner.setSelection(wincomponent[1].toInt(), false)
-                spinner.tag = name
-                parent.addView(itemView)
-            }
+            // Modern Compose WinComponents tab replaces the legacy
+            // spinner sections inside the host (e.g. shortcut settings).
+            val tabView = view.findViewById<ViewGroup>(R.id.LLTabWinComponents) ?: return
+            tabView.removeAllViews()
+            val componentsView = com.winlator.widget.WinComponentsView(view.context)
+            componentsView.setWinComponents(wincomponents)
+            tabView.addView(componentsView, ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
     }
 }
@@ -1701,6 +1984,7 @@ private fun CheckRow(textRes: Int, checked: Boolean, onCheckedChange: (Boolean) 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+        Spacer(Modifier.width(8.dp))
         Text(text = stringResource(textRes), style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -1745,7 +2029,3 @@ private fun LegacyHelpIcon(onClick: (View) -> Unit) {
         },
     )
 }
-
-private fun Modifier.spinnerModifier(): Modifier = this
-    .fillMaxWidth()
-    .height(44.dp)

@@ -10,15 +10,19 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.RectF;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -97,10 +101,16 @@ import com.winlator.music.MusicPlaybackManager;
 import com.winlator.music.MusicPlayerView;
 import com.winlator.music.MusicTrack;
 import com.winlator.renderer.GLRenderer;
+import com.winlator.renderer.ViewTransformation;
 import com.winlator.services.ForegroundService;
 import com.winlator.widget.FrameRating;
 import com.winlator.widget.GameHubLoadingView;
 import com.winlator.widget.InputControlsView;
+import com.winlator.widget.WindowsTaskbarView;
+import com.winlator.win32.MSIcon;
+import com.winlator.win32.MSLink;
+import com.winlator.win32.PEParser;
+import com.winlator.win32.WinVersions;
 import com.winlator.widget.MagnifierView;
 import com.winlator.widget.QuickHUDView;
 import com.winlator.widget.TouchpadView;
@@ -123,10 +133,13 @@ import com.winlator.xenvironment.components.VirGLRendererComponent;
 import com.winlator.xenvironment.components.VortekRendererComponent;
 import com.winlator.xenvironment.components.XServerComponent;
 import com.winlator.xserver.Atom;
+import com.winlator.xserver.Pointer;
 import com.winlator.xserver.Property;
 import com.winlator.xserver.ScreenInfo;
+import com.winlator.xserver.Drawable;
 import com.winlator.xserver.Window;
 import com.winlator.xserver.WindowManager;
+import com.winlator.xserver.XLock;
 import com.winlator.xserver.XServer;
 
 import org.json.JSONArray;
@@ -170,12 +183,18 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private View activeHudTouchTarget;
     private Runnable editInputControlsCallback;
     private Shortcut shortcut;
+    private long shortcutSessionStartMs;
+    private boolean shortcutPlaytimeRecorded;
     private volatile com.winlator.store.xbox.XboxRuntime.Launch xboxLaunch;
     private String[] graphicsDriver = {GraphicsDrivers.DEFAULT_VULKAN_DRIVER, GraphicsDrivers.DEFAULT_OPENGL_DRIVER};
     private String activeVulkanDriver = GraphicsDrivers.DEFAULT_VULKAN_DRIVER;
     private String audioDriver = Container.DEFAULT_AUDIO_DRIVER;
     private String dxwrapper = Container.DEFAULT_DXWRAPPER;
     private ScreenInfo screenInfo = new ScreenInfo(Container.DEFAULT_SCREEN_SIZE);
+    // Guest-pixel height reserved at the bottom of the Wine virtual desktop
+    // for the host taskbar (computed from the device display metrics so Wine
+    // apps get a Windows work area that ends exactly above the host bar).
+    private int reservedHostBarGuestHeight;
     private KeyValueSet[] dxwrapperConfig;
     private KeyValueSet[] graphicsDriverConfig = {new KeyValueSet(), new KeyValueSet()};
     private KeyValueSet audioDriverConfig;
@@ -195,12 +214,45 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private String screenEffectProfile;
     public com.winlator.widget.FrameGenerationView frameGenerationView;
     private GameHubLoadingView gameHubLoadingView;
+    private boolean dxvkFallbackNotified;
     private boolean isPortraitOrientation = false;
     private static final long TOUCH_CONTROLS_TIMEOUT_MS = 5000;
     private static final long CONTROLS_HIDE_HOLD_MS = 3000;
+    private static final float HOST_UI_REFERENCE_GUEST_HEIGHT = 720f;
     private final Handler touchControlsTimeoutHandler = new Handler(Looper.getMainLooper());
     private Runnable touchControlsTimeoutRunnable;
     private ImageButton inputControlsSettingsButton;
+    private WindowsTaskbarView windowsTaskbarView;
+    private boolean taskbarConsumingStream;
+    private boolean taskbarConsumingMouse;
+    private boolean taskbarPendingMouseClick;
+    private boolean hostShellChromeHidden;
+    private boolean shellChromeSuppressed;
+    private boolean taskbarFullscreenActive;
+    private int taskbarBitmapSurfaceWidth;
+    private int taskbarBitmapSurfaceHeight;
+    private int taskbarBitmapVpWidth;
+    private int taskbarBitmapVpHeight;
+    private float taskbarBitmapUiScale = -1f;
+    // Running-window task buttons: window ids parallel to the view's list,
+    // signature of the last pushed list (poll only pushes on change), and
+    // per-window icon thumbnails captured once when a window first appears.
+    private final java.util.List<Integer> taskbarWindowIds = new ArrayList<>();
+    private final java.util.Map<Integer, Bitmap> taskbarIconCache = new java.util.HashMap<>();
+    private final java.util.Set<Integer> taskbarIconLoadStarted = new java.util.HashSet<>();
+    private final java.util.concurrent.ConcurrentHashMap<String, Bitmap> taskbarExeIconCache =
+        new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.ExecutorService taskbarIconLoader =
+        Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.ExecutorService startMenuIconLoader =
+        Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.ConcurrentHashMap<String, Bitmap> startMenuIconCache =
+        new java.util.concurrent.ConcurrentHashMap<>();
+    private String taskbarSignature = "";
+    // A lambda field initializer cannot reference its own field, so this
+    // is assigned in setupWindowsTaskbar() instead.
+    private Runnable taskbarPollRunnable;
+    private volatile boolean taskbarRefreshScheduled;
     private View inputControlsToolbox;
     private boolean editingInputControls = false;
     private ControlsEditorHistory inputControlsHistory;
@@ -220,6 +272,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         AppUtils.hideSystemUI(this);
         AppUtils.keepScreenOn(this);
         setContentView(R.layout.xserver_display_activity);
+        // No Christmas decoration here: it stays on app UI only, never over the game surface.
         ForegroundService.startSession(this);
 
         final PreloaderDialog preloaderDialog = new PreloaderDialog(this);
@@ -278,7 +331,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             if (wineInfo != WineInfo.MAIN_WINE_INFO) rootFS.setWinePath(wineInfo.path);
 
             String shortcutPath = getIntent().getStringExtra("shortcut_path");
-            if (shortcutPath != null && !shortcutPath.isEmpty()) shortcut = new Shortcut(container, new File(shortcutPath));
+            if (shortcutPath != null && !shortcutPath.isEmpty()) {
+                shortcut = new Shortcut(container, new File(shortcutPath));
+                shortcutSessionStartMs = System.currentTimeMillis();
+                shortcut.putExtra("lastPlayed", String.valueOf(shortcutSessionStartMs));
+                shortcut.saveData();
+            }
 
             String graphicsDriver = container.getGraphicsDriver();
             audioDriver = container.getAudioDriver();
@@ -394,11 +452,18 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
                 if (win32AppWorkarounds != null) win32AppWorkarounds.applyWindowWorkarounds(window);
                 changeFrameRatingVisibility(window, true);
+                scheduleTaskbarRefresh();
             }
 
             @Override
             public void onUnmapWindow(Window window) {
                 changeFrameRatingVisibility(window, false);
+                scheduleTaskbarRefresh();
+            }
+
+            @Override
+            public void onUpdateWindowGeometry(Window window, boolean resized) {
+                if (resized) scheduleTaskbarRefresh();
             }
         });
 
@@ -454,6 +519,14 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+
+        if (windowsTaskbarView != null
+                && (intent.hasExtra("shortcut_path") || intent.hasExtra("exec_path"))) {
+            // Launching a shortcut/executable reuses this singleTask activity
+            // when a desktop session is already alive; the host Start menu and
+            // taskbar must not remain visible in that case.
+            suppressHostShellChrome();
+        }
 
         if (container == null) return;
 
@@ -548,6 +621,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     @Override
     public void onPause() {
         setMusicVisualsActive(false);
+        // Don't leave a controller rumbling while the session is in the background.
+        if (winHandler != null) winHandler.gamepadHandler.stopRumble();
         ForegroundService.onPauseSession(this);
         super.onPause();
         if (environment != null && !isInPictureInPictureMode()) {
@@ -567,13 +642,35 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         ForegroundService.setPipMode(isInPictureInPictureMode);
     }
 
+    /** Accumulates this session's duration into the shortcut's playtime total (once). */
+    private void recordShortcutPlaytime() {
+        if (shortcut == null || shortcutPlaytimeRecorded || shortcutSessionStartMs <= 0) return;
+        shortcutPlaytimeRecorded = true;
+        long elapsed = System.currentTimeMillis() - shortcutSessionStartMs;
+        if (elapsed <= 0) return;
+        long totalMs = 0;
+        try {
+            totalMs = Long.parseLong(shortcut.getExtra("playTimeMs", "0"));
+        }
+        catch (NumberFormatException ignored) {}
+        shortcut.putExtra("playTimeMs", String.valueOf(totalMs + elapsed));
+        shortcut.saveData();
+    }
+
     @Override
     protected void onDestroy() {
+        if (xServer != null) xServer.clearHostBarStrip();
+        if (rootView != null && taskbarPollRunnable != null) {
+            rootView.removeCallbacks(taskbarPollRunnable);
+        }
+        recordShortcutPlaytime();
         closeXboxSession();
         hideGameHubLoading();
         MusicPlaybackManager playbackManager = MusicPlaybackManager.get(this);
         playbackManager.removeListener(musicPlaybackListener);
         playbackManager.stopAndRelease();
+        taskbarIconLoader.shutdownNow();
+        startMenuIconLoader.shutdownNow();
         winHandler.stop();
         if (environment != null) environment.stopEnvironmentComponents();
         ForegroundService.stopSession(this);
@@ -906,8 +1003,254 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             showInputControlsTemporarily();
             scheduleTouchControlsTimeout();
         }
+        if (handleTaskbarTouch(event)) return true;
         if (relayHudTouch(event)) return true;
         return super.dispatchTouchEvent(event);
+    }
+
+    private boolean searchInputFocused() {
+        return windowsTaskbarView != null
+            && windowsTaskbarView.getSearchInput() != null
+            && windowsTaskbarView.getSearchInput().isFocused();
+    }
+
+    /** Viewport-local surface size in pixels (matches the taskbar/panel bitmaps). */
+    private int[] viewportSurfaceSize(GLRenderer renderer) {
+        if (renderer == null || rootView == null) return null;
+        if (renderer.isFullscreen()) {
+            int w = rootView.getWidth(), h = rootView.getHeight();
+            return (w > 0 && h > 0) ? new int[]{w, h} : null;
+        }
+        ViewTransformation vt = renderer.viewTransformation;
+        if (vt.viewWidth <= 0 || vt.viewHeight <= 0) return null;
+        return new int[]{vt.viewWidth, vt.viewHeight};
+    }
+
+    /** Converts guest coordinates to viewport-local surface pixels. */
+    private float[] viewportPointFromGuest(float guestX, float guestY) {
+        if (xServerView == null || rootView == null || xServer == null) return null;
+        GLRenderer renderer = xServerView.getRenderer();
+        if (renderer == null) return null;
+        if (renderer.isFullscreen()) {
+            int rw = rootView.getWidth(), rh = rootView.getHeight();
+            if (rw <= 0 || rh <= 0) return null;
+            return new float[]{
+                guestX * rw / Math.max(1, xServer.screenInfo.width),
+                guestY * rh / Math.max(1, xServer.screenInfo.height)
+            };
+        }
+        float aspect = renderer.viewTransformation.aspect;
+        if (aspect <= 0) return null;
+        return new float[]{guestX * aspect, guestY * aspect};
+    }
+
+    private boolean isInHostBarPoint(float x, float y) {
+        if (hostShellChromeHidden || windowsTaskbarView == null || xServerView == null) return false;
+        int[] vp = viewportSurfaceSize(xServerView.getRenderer());
+        if (vp == null) return false;
+        float barH = windowsTaskbarView.getCapturedBarHeightPx();
+        if (barH <= 0f) {
+            float rendered = hostBarSurfaceHeight(xServerView.getRenderer(), getReservedHostBarGuestHeight());
+            barH = rendered >= 1f ? rendered : windowsTaskbarView.getBarHeightPx();
+        }
+        float barTop = vp[1] - barH;
+        return x >= 0 && x <= vp[0] && y >= barTop && y <= vp[1];
+    }
+
+    private boolean handleHostBarClick(float x, float y, boolean leftButton) {
+        if (!isInHostBarPoint(x, y)) return false;
+        if (!leftButton) return true;
+        int[] vp = viewportSurfaceSize(xServerView.getRenderer());
+        if (vp == null) return true;
+        float barH = windowsTaskbarView.getCapturedBarHeightPx();
+        if (barH <= 0f) {
+            float rendered = hostBarSurfaceHeight(xServerView.getRenderer(), getReservedHostBarGuestHeight());
+            barH = rendered >= 1f ? rendered : windowsTaskbarView.getBarHeightPx();
+        }
+        float localY = y - (vp[1] - barH);
+        if (windowsTaskbarView.getCapturedStartBounds().contains(x, localY)) {
+            windowsTaskbarView.togglePanel();
+            return true;
+        }
+        if (windowsTaskbarView.getCapturedSearchBounds().contains(x, localY)) {
+            windowsTaskbarView.openSearch();
+            return true;
+        }
+        if (windowsTaskbarView.isPanelVisible()) windowsTaskbarView.hidePanel();
+        java.util.List<RectF> bounds = windowsTaskbarView.getCapturedTaskBounds();
+        int startIndex = windowsTaskbarView.getCapturedTaskButtonStartIndex();
+        for (int i = 0; i < bounds.size(); i++) {
+            if (bounds.get(i).contains(x, localY)) {
+                toggleTaskButton(startIndex + i);
+                return true;
+            }
+        }
+        if (windowsTaskbarView.getCapturedOverflowBounds().contains(x, localY)) {
+            windowsTaskbarView.cycleTaskButtons();
+        }
+        return true;
+    }
+
+    private boolean isGuestPopupAt(int guestX, int guestY) {
+        if (xServer == null) return false;
+        int maxX = Math.max(0, xServer.screenInfo.width - 1);
+        int maxY = Math.max(0, xServer.screenInfo.height - 1);
+        short x = (short)Math.max(0, Math.min(maxX, guestX));
+        short y = (short)Math.max(0, Math.min(maxY, guestY));
+        try (XLock lock = xServer.lock(XServer.Lockable.WINDOW_MANAGER)) {
+            return xServer.windowManager.isPopupAt(x, y);
+        }
+    }
+
+    private boolean handleHostPointerButton(Pointer.Button button, int guestX, int guestY) {
+        if (hostShellChromeHidden || windowsTaskbarView == null) return false;
+        float[] p = viewportPointFromGuest(guestX, guestY);
+        if (p == null) return false;
+        boolean left = button == Pointer.Button.BUTTON_LEFT;
+        if (windowsTaskbarView.isPanelVisible()) {
+            int result = windowsTaskbarView.handlePanelClick(p[0], p[1], left);
+            if (result == WindowsTaskbarView.PANEL_CLICK_CONSUMED) return true;
+            if (!isInHostBarPoint(p[0], p[1])) {
+                windowsTaskbarView.hidePanel();
+                return false;
+            }
+        }
+        // A guest context menu/tooltip drawn above the bar receives its clicks.
+        if (isGuestPopupAt(guestX, guestY)) {
+            if (windowsTaskbarView.isPanelVisible()) windowsTaskbarView.hidePanel();
+            return false;
+        }
+        return handleHostBarClick(p[0], p[1], left);
+    }
+
+    private boolean handleHostPointerScroll(int direction, int guestX, int guestY) {
+        if (hostShellChromeHidden || windowsTaskbarView == null || !windowsTaskbarView.isPanelVisible()) return false;
+        float[] p = viewportPointFromGuest(guestX, guestY);
+        if (p == null) return false;
+        return windowsTaskbarView.handlePanelScroll(p[0], p[1], direction);
+    }
+
+    private void handleHostPointerMove(short guestX, short guestY) {
+        if (hostShellChromeHidden || windowsTaskbarView == null || !windowsTaskbarView.isPanelVisible()) return;
+        float[] p = viewportPointFromGuest(guestX, guestY);
+        if (p == null) return;
+        Runnable update = () -> {
+            if (windowsTaskbarView != null && windowsTaskbarView.isPanelVisible()) {
+                windowsTaskbarView.onSurfacePointerMoved(p[0], p[1]);
+            }
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) update.run();
+        else if (rootView != null) rootView.post(update);
+    }
+
+    private void restorePointerFocusAndCapture() {
+        if (!capturePointerOnExternalMouse || touchpadView == null) return;
+        View captureView = inputControlsView != null && inputControlsView.getVisibility() == View.VISIBLE
+            ? inputControlsView : touchpadView;
+        if (captureView.requestFocus()) {
+            try {
+                captureView.requestPointerCapture();
+            }
+            catch (Exception ignored) {}
+        }
+    }
+
+    /**
+     * Mouse events are handled here for the host bar/panel. Touch events are
+     * never consumed: TouchpadView always receives them so the guest cursor
+     * stays movable, and taps are routed to the host by XServer's host input
+     * listener when the cursor is over the bar or an open Start menu.
+     */
+    private boolean handleTaskbarTouch(MotionEvent event) {
+        if (windowsTaskbarView == null || xServer == null) return false;
+        if (!event.isFromSource(InputDevice.SOURCE_MOUSE)) return false;
+        int action = event.getActionMasked();
+        boolean primaryPress = action == MotionEvent.ACTION_BUTTON_PRESS
+            && event.getActionButton() == MotionEvent.BUTTON_PRIMARY;
+        boolean secondaryPress = action == MotionEvent.ACTION_BUTTON_PRESS
+            && event.getActionButton() == MotionEvent.BUTTON_SECONDARY;
+
+        if (taskbarConsumingStream) {
+            if (primaryPress || secondaryPress) {
+                int gx = xServer.pointer.getX(), gy = xServer.pointer.getY();
+                handleHostPointerButton(primaryPress
+                    ? Pointer.Button.BUTTON_LEFT : Pointer.Button.BUTTON_RIGHT, gx, gy);
+                taskbarPendingMouseClick = false;
+            }
+            boolean up = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL;
+            boolean release = action == MotionEvent.ACTION_BUTTON_RELEASE;
+            if (up || release) {
+                if (taskbarPendingMouseClick) {
+                    taskbarPendingMouseClick = false;
+                    int gx = xServer.pointer.getX(), gy = xServer.pointer.getY();
+                    handleHostPointerButton(Pointer.Button.BUTTON_LEFT, gx, gy);
+                }
+                if (up || release) {
+                    taskbarConsumingStream = false;
+                    taskbarConsumingMouse = false;
+                }
+            }
+            return true;
+        }
+
+        float[] point = taskbarSurfacePoint(event);
+        boolean inPanel = point != null && windowsTaskbarView.isPointInPanel(point[0], point[1]);
+        boolean inBar = point != null && isInHostBarPoint(point[0], point[1]);
+        if (inBar && !inPanel
+                && isGuestPopupAt(xServer.pointer.getX(), xServer.pointer.getY())) {
+            inBar = false;
+        }
+        boolean inHost = inPanel || inBar;
+        if (action == MotionEvent.ACTION_DOWN) {
+            if (inHost) {
+                taskbarConsumingStream = true;
+                taskbarConsumingMouse = true;
+                taskbarPendingMouseClick = true;
+                return true;
+            }
+            if (windowsTaskbarView.isPanelVisible() && point != null) {
+                windowsTaskbarView.hidePanel();
+            }
+            return false;
+        }
+        if ((primaryPress || secondaryPress) && inHost) {
+            int gx = xServer.pointer.getX(), gy = xServer.pointer.getY();
+            handleHostPointerButton(primaryPress
+                ? Pointer.Button.BUTTON_LEFT : Pointer.Button.BUTTON_RIGHT, gx, gy);
+            taskbarConsumingStream = true;
+            taskbarConsumingMouse = true;
+            taskbarPendingMouseClick = false;
+            return true;
+        }
+        return false;
+    }
+
+    /** Converts the event to viewport-local surface pixels, or null. */
+    private float[] taskbarSurfacePoint(MotionEvent event) {
+        if (xServerView == null || rootView == null || xServer == null) return null;
+        GLRenderer renderer = xServerView.getRenderer();
+        if (renderer == null) return null;
+        ViewTransformation vt = renderer.viewTransformation;
+        int guestWidth = xServer.screenInfo.width;
+        int guestHeight = xServer.screenInfo.height;
+        float guestX;
+        float guestY;
+        boolean usePointerPosition = event.isFromSource(InputDevice.SOURCE_MOUSE)
+            || touchpadView == null || !touchpadView.isMoveCursorToTouchpoint();
+        if (usePointerPosition) {
+            guestX = xServer.pointer.getX();
+            guestY = xServer.pointer.getY();
+        }
+        else if (renderer.isFullscreen()) {
+            guestX = event.getX() * guestWidth / Math.max(1, rootView.getWidth());
+            guestY = event.getY() * guestHeight / Math.max(1, rootView.getHeight());
+        }
+        else {
+            if (vt.aspect <= 0) return null;
+            guestX = (event.getX() - vt.viewOffsetX) / vt.aspect;
+            guestY = (event.getY() - vt.viewOffsetY) / vt.aspect;
+        }
+        return viewportPointFromGuest(guestX, guestY);
     }
 
     // The HUDs render below the input controls overlay so they can never hide
@@ -1056,6 +1399,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     public void exit() {
+        recordShortcutPlaytime();
         closeXboxSession();
         winHandler.stop();
         if (environment != null) environment.stopEnvironmentComponents();
@@ -1167,20 +1511,35 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             containerDataChanged = true;
         }
 
+        if (isDesktopShellSession()) disableGuestWineTaskbar();
+
+        ScreenInfo desktopScreenInfo = getGuestDesktopScreenInfo();
         String desktopTheme = container.getDesktopTheme();
         WineThemeManager.ThemeInfo themeInfo = new WineThemeManager.ThemeInfo(desktopTheme);
-        // Stock Wine centers the wallpaper 1:1, so a cached 480p bitmap on a
-        // larger desktop leaves background strips around windows. Regenerate
-        // once whenever the bitmap does not match the current screen.
+        // Stock Wine centers the wallpaper 1:1, so a cached bitmap that does
+        // not match the virtual desktop work area leaves background strips.
         boolean wallpaperStale = themeInfo.backgroundType == WineThemeManager.BackgroundType.IMAGE
-                && !WineThemeManager.isWallpaperSizeCurrent(this, xServer.screenInfo);
-        if (!(desktopTheme+","+xServer.screenInfo).equals(container.getExtra("desktopTheme")) || wallpaperStale) {
-            WineThemeManager.apply(this, themeInfo, xServer.screenInfo);
-            container.putExtra("desktopTheme", desktopTheme+","+xServer.screenInfo);
+                && !WineThemeManager.isWallpaperSizeCurrent(this, desktopScreenInfo);
+        if (!(desktopTheme+","+desktopScreenInfo).equals(container.getExtra("desktopTheme")) || wallpaperStale) {
+            WineThemeManager.apply(this, themeInfo, desktopScreenInfo);
+            container.putExtra("desktopTheme", desktopTheme+","+desktopScreenInfo);
             containerDataChanged = true;
         }
 
         WineStartMenuCreator.create(this, container);
+        // Refresh the Start menu entries only after WineStartMenuCreator has
+        // finished recreating the .lnk files (it removes old links first, so
+        // scanning concurrently could capture an empty or partial menu).
+        if (isDesktopShellSession()) {
+            java.util.List<WindowsTaskbarView.Entry> entries = collectStartMenuEntries();
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (windowsTaskbarView != null) {
+                    windowsTaskbarView.setEntries(entries);
+                    prefetchStartMenuIcons(entries);
+                }
+            });
+        }
         WineUtils.createDosdevicesSymlinks(container, true);
 
         String startupSelection = String.valueOf(container.getStartupSelection());
@@ -1199,6 +1558,31 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
         if (containerDataChanged) container.saveData();
+    }
+
+    /**
+     * The host taskbar replaces Wine explorer's own taskbar and system tray.
+     * Turn Wine's Shell_TrayWnd and standalone tray off so the Windows work
+     * area is the full virtual desktop and no second bar peeks out above the
+     * host bar. Only the "shell" desktop is affected; shortcut sessions use
+     * "nogui" and have no shell anyway.
+     */
+    private void disableGuestWineTaskbar() {
+        if (container == null) return;
+        File userRegFile = new File(container.getRootDir(), ".wine/user.reg");
+        if (!userRegFile.isFile()) return;
+        String key = "Software\\Wine\\Explorer\\Desktops\\shell";
+        try (WineRegistryEditor registryEditor = new WineRegistryEditor(userRegFile)) {
+            Integer enableShell = registryEditor.getDwordValue(key, "EnableShell", null);
+            if (enableShell == null || enableShell != 0) {
+                registryEditor.setDwordValue(key, "EnableShell", 0);
+            }
+            Integer showSystray = registryEditor.getDwordValue(key, "ShowSystray", null);
+            if (showSystray == null || showSystray != 0) {
+                registryEditor.setDwordValue(key, "ShowSystray", 0);
+            }
+        }
+        catch (Exception ignored) {}
     }
 
     /**
@@ -1307,7 +1691,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             if (wineInfo != null && wineInfo != WineInfo.MAIN_WINE_INFO && wineInfo.path != null) {
                 wineLoader = WineInstaller.getWineLoaderExecutable(new File(wineInfo.path), container.getWineVersion());
             }
-            String guestExecutable = wineLoader+" explorer /desktop="+desktopName+","+xServer.screenInfo+" "+getWineStartCommand();
+            ScreenInfo desktopSize = "shell".equals(desktopName)
+                ? getGuestDesktopScreenInfo() : xServer.screenInfo;
+            String guestExecutable = wineLoader+" explorer /desktop="+desktopName+","+desktopSize+" "+getWineStartCommand();
             guestProgramLauncherComponent.setGuestExecutable(guestExecutable);
 
             envVars.putAll(container.getEnvVars());
@@ -1485,8 +1871,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if (fullscreenStretched) renderer.setFullscreen(true);
 
         xServer.setRenderer(renderer);
+        // Native scanout bypasses the GL compositor entirely, which would
+        // hide the guest-framebuffer taskbar; desktop (shell) sessions
+        // therefore stay on the GL path.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-                && preferences.getBoolean("native_rendering_enabled", false)) {
+                && preferences.getBoolean("native_rendering_enabled", false)
+                && !isDesktopShellSession()) {
             renderer.setInitialNativeMode(true);
         }
         rootView.addView(xServerView);
@@ -1532,6 +1922,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         rootView.addView(inputControlsView);
 
         setupInputControlsEditor();
+        setupWindowsTaskbar();
 
         if (shortcut != null) {
             String controlsProfile = shortcut.getExtra("controlsProfile");
@@ -1698,6 +2089,943 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         rootView.addView(overlay);
     }
 
+    /**
+     * Real Windows taskbar + Start menu overlay for desktop (shell)
+     * sessions, styled by the container's configured Windows version.
+     * App/shortcut sessions keep the plain guest surface (no shell chrome),
+     * and the XInput/DInput gamepad pipeline is not involved at all.
+     */
+    private boolean isDesktopShellSession() {
+        return container != null && shortcut == null && !getIntent().hasExtra("exec_path");
+    }
+
+    private void setupWindowsTaskbar() {
+        if (!isDesktopShellSession()) return;
+        windowsTaskbarView = new WindowsTaskbarView(this);
+        windowsTaskbarView.setOnEntryClickListener(entry -> {
+            if (entry == null || entry.isFolder() || winHandler == null) return;
+            if (entry.executable != null && !entry.executable.isEmpty()) {
+                winHandler.exec(entry.executable, entry.arguments != null ? entry.arguments : "");
+            }
+            else if (entry.execCommand != null && !entry.execCommand.isEmpty()) {
+                winHandler.exec(entry.execCommand);
+            }
+        });
+        windowsTaskbarView.setOnEntryIconRequestedListener(this::requestStartMenuEntryIcon);
+        // The bar and Start menu are rendered offscreen and composited by
+        // GLRenderer into the guest framebuffer. Recapture on invalidation
+        // (style/panel/clock) or when the viewport size changes.
+        windowsTaskbarView.setOnBarInvalidatedListener(this::captureTaskbarBitmap);
+        windowsTaskbarView.setOnPanelInvalidatedListener(this::capturePanelBitmap);
+        windowsTaskbarView.setOnPanelClosedListener(this::restorePointerFocusAndCapture);
+        windowsTaskbarView.setOnShutDownListener(() -> {
+            if (Looper.myLooper() == Looper.getMainLooper()) exit();
+            else runOnUiThread(this::exit);
+        });
+        windowsTaskbarView.getSearchInput().setOnCapturedPointerListener((view, event) ->
+            touchpadView != null && touchpadView.isEnabled()
+                && touchpadView.onCapturedPointer(view, event));
+        xServer.setHostInputListener(new XServer.HostInputListener() {
+            @Override
+            public boolean onHostPointerButton(Pointer.Button button, int x, int y) {
+                return handleHostPointerButton(button, x, y);
+            }
+
+            @Override
+            public boolean onHostPointerScroll(int direction, int x, int y) {
+                return handleHostPointerScroll(direction, x, y);
+            }
+
+            @Override
+            public boolean onHostKeyPress(com.winlator.xserver.XKeycode keycode, boolean pressed) {
+                return windowsTaskbarView != null && windowsTaskbarView.handleHostKey(keycode, pressed);
+            }
+        });
+        xServer.pointer.addOnPointerMotionListener(new Pointer.OnPointerMotionListener() {
+            @Override
+            public void onPointerMove(short x, short y) {
+                handleHostPointerMove(x, y);
+            }
+        });
+        rootView.addView(windowsTaskbarView);
+        rootView.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
+            refreshHostChromeScaleIfNeeded());
+        taskbarPollRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (windowsTaskbarView == null || isFinishing() || isDestroyed()) return;
+                refreshHostChromeScaleIfNeeded();
+                refreshTaskButtons();
+                if (rootView != null) rootView.postDelayed(taskbarPollRunnable, 750);
+            }
+        };
+        rootView.postDelayed(taskbarPollRunnable, 500);
+        new Thread(() -> {
+            String timezone = descriptorTimezone();
+            WinVersions.WinVersion version = WinVersions.getCurrentVersion(container);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (windowsTaskbarView != null) {
+                    windowsTaskbarView.setTimezone(timezone);
+                    windowsTaskbarView.setWinVersion(version.version);
+                }
+            });
+            java.util.List<WindowsTaskbarView.Entry> exeEntries = collectDriveExeEntries();
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (windowsTaskbarView != null) {
+                    windowsTaskbarView.setExeEntries(exeEntries);
+                }
+            });
+        }).start();
+    }
+
+    /**
+     * Container-resolution scale for the host bar/Start menu. It depends only
+     * on the guest resolution relative to the default 1280x720 desktop, not on
+     * the device's screen aspect or raw surface scaling: higher container
+     * resolutions make the bar/UI smaller, lower resolutions make them
+     * larger, and every device keeps the same physical bar scale for a given
+     * container resolution.
+     */
+    private float currentHostUiScale(GLRenderer renderer) {
+        int guestHeight = xServer != null && xServer.screenInfo != null
+            ? xServer.screenInfo.height : 0;
+        if (guestHeight <= 0) return 1f;
+        float scale = HOST_UI_REFERENCE_GUEST_HEIGHT / guestHeight;
+        return Math.max(0.65f, Math.min(1.5f, scale));
+    }
+
+    /**
+     * Height in guest pixels that the host taskbar occupies at the bottom of
+     * the framebuffer. The Wine virtual desktop is created with
+     * {@code screenHeight - reserved} so Windows apps (including maximized and
+     * fullscreen windows) stop exactly above the taskbar, and the taskbar is
+     * always rendered into this exact strip.
+     */
+    private synchronized int getReservedHostBarGuestHeight() {
+        if (reservedHostBarGuestHeight > 0) return reservedHostBarGuestHeight;
+        if (xServer == null || xServer.screenInfo == null) return 0;
+        int guestWidth = xServer.screenInfo.width;
+        int guestHeight = xServer.screenInfo.height;
+        if (guestWidth <= 0 || guestHeight <= 0) return 0;
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        int surfaceWidth = Math.max(metrics.widthPixels, metrics.heightPixels);
+        int surfaceHeight = Math.min(metrics.widthPixels, metrics.heightPixels);
+        if (surfaceWidth <= 0 || surfaceHeight <= 0) return 0;
+        float aspect = Math.min((float)surfaceWidth / guestWidth,
+            (float)surfaceHeight / guestHeight);
+        if (!(aspect > 0f) || Float.isNaN(aspect) || Float.isInfinite(aspect)) return 0;
+        int barHeightPx = WindowsTaskbarView.getBarHeightPx(this, currentHostUiScale(null));
+        int reserved = Math.max(1, (int)Math.ceil(barHeightPx / aspect));
+        reserved = Math.min(reserved, Math.max(1, guestHeight / 4));
+        if (guestHeight - reserved < ScreenInfo.MIN_HEIGHT) return 0;
+        reservedHostBarGuestHeight = reserved;
+        return reserved;
+    }
+
+    /** Screen size Wine's virtual desktop should use (work area above the bar). */
+    private ScreenInfo getGuestDesktopScreenInfo() {
+        if (xServer == null || xServer.screenInfo == null) return screenInfo;
+        int reserved = isDesktopShellSession() ? getReservedHostBarGuestHeight() : 0;
+        if (reserved <= 0) return xServer.screenInfo;
+        return new ScreenInfo(xServer.screenInfo.width, xServer.screenInfo.height - reserved);
+    }
+
+    /** Surface-pixel height of the reserved guest bar strip for the current renderer. */
+    private float hostBarSurfaceHeight(GLRenderer renderer, int reserved) {
+        if (renderer == null || reserved <= 0 || xServer == null || xServer.screenInfo == null) return 0f;
+        if (renderer.isFullscreen()) {
+            int surfaceHeight = rootView != null ? rootView.getHeight() : 0;
+            if (surfaceHeight <= 0) surfaceHeight = Math.max(1, screenInfo.height);
+            return reserved * surfaceHeight / (float)Math.max(1, xServer.screenInfo.height);
+        }
+        float aspect = renderer.viewTransformation.aspect;
+        if (!(aspect > 0f) || Float.isNaN(aspect) || Float.isInfinite(aspect)) return 0f;
+        return reserved * aspect;
+    }
+
+    private void refreshHostChromeScaleIfNeeded() {
+        if (hostShellChromeHidden || windowsTaskbarView == null || xServerView == null || rootView == null) return;
+        GLRenderer renderer = xServerView.getRenderer();
+        if (renderer == null) return;
+        int[] vp = viewportSurfaceSize(renderer);
+        if (vp == null) return;
+        float uiScale = currentHostUiScale(renderer);
+        boolean changed = rootView.getWidth() != taskbarBitmapSurfaceWidth
+            || rootView.getHeight() != taskbarBitmapSurfaceHeight
+            || vp[0] != taskbarBitmapVpWidth
+            || vp[1] != taskbarBitmapVpHeight
+            || Math.abs(uiScale - taskbarBitmapUiScale) > 0.0005f;
+        if (!changed) return;
+        captureTaskbarBitmap();
+        if (windowsTaskbarView.isPanelVisible()) capturePanelBitmap();
+    }
+
+    private void captureTaskbarBitmap() {
+        if (hostShellChromeHidden || windowsTaskbarView == null || xServerView == null || rootView == null) return;
+        GLRenderer renderer = xServerView.getRenderer();
+        if (renderer == null) return;
+        int[] vp = viewportSurfaceSize(renderer);
+        if (vp == null) return;
+        windowsTaskbarView.setUiScale(currentHostUiScale(renderer));
+        int reserved = getReservedHostBarGuestHeight();
+        int barHeightPx = windowsTaskbarView.getBarHeightPx();
+        if (reserved > 0) {
+            float renderedHeight = hostBarSurfaceHeight(renderer, reserved);
+            if (renderedHeight >= 1f) barHeightPx = Math.round(renderedHeight);
+        }
+        Bitmap bitmap = windowsTaskbarView.captureBarBitmap(vp[0], barHeightPx);
+        if (bitmap == null) return;
+        taskbarBitmapSurfaceWidth = rootView.getWidth();
+        taskbarBitmapSurfaceHeight = rootView.getHeight();
+        taskbarBitmapVpWidth = vp[0];
+        taskbarBitmapVpHeight = vp[1];
+        taskbarBitmapUiScale = windowsTaskbarView.getUiScale();
+        renderer.setTaskbarBitmap(bitmap, barHeightPx, reserved);
+        if (xServer != null) {
+            int barGuestHeight = reserved;
+            if (barGuestHeight <= 0) {
+                float aspect = renderer.viewTransformation.aspect;
+                if (aspect > 0f && !Float.isNaN(aspect) && !Float.isInfinite(aspect)) {
+                    barGuestHeight = Math.max(1, (int)Math.ceil(barHeightPx / aspect));
+                }
+            }
+            if (barGuestHeight > 0) {
+                int topY = xServer.screenInfo.height - barGuestHeight;
+                if (topY > 0) xServer.setHostBarStripTopY(topY);
+            }
+        }
+        xServerView.requestRender();
+    }
+
+    private void capturePanelBitmap() {
+        if (windowsTaskbarView == null || xServerView == null || rootView == null) return;
+        GLRenderer renderer = xServerView.getRenderer();
+        if (renderer == null) return;
+        if (hostShellChromeHidden) {
+            renderer.clearStartPanel();
+            xServerView.requestRender();
+            return;
+        }
+        if (!windowsTaskbarView.isPanelVisible()) {
+            renderer.clearStartPanel();
+            xServerView.requestRender();
+            return;
+        }
+        int[] vp = viewportSurfaceSize(renderer);
+        if (vp == null) return;
+        windowsTaskbarView.setUiScale(currentHostUiScale(renderer));
+        WindowsTaskbarView.PanelCapture capture = windowsTaskbarView.capturePanelBitmap(vp[0], vp[1]);
+        if (capture == null) {
+            renderer.clearStartPanel();
+        }
+        else {
+            renderer.setStartPanelBitmap(capture.bitmap, capture.x, capture.y,
+                capture.width, capture.height);
+        }
+        xServerView.requestRender();
+    }
+
+    private String descriptorTimezone() {
+        if (container == null) return "";
+        try {
+            return container.getTimezone();
+        }
+        catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    /** Coalesces window map/unmap/resize bursts into one prompt taskbar refresh. */
+    private void scheduleTaskbarRefresh() {
+        if (windowsTaskbarView == null || rootView == null || taskbarRefreshScheduled) return;
+        taskbarRefreshScheduled = true;
+        rootView.postDelayed(() -> {
+            taskbarRefreshScheduled = false;
+            if (windowsTaskbarView == null || isFinishing() || isDestroyed()) return;
+            refreshTaskButtons();
+        }, 120);
+    }
+
+    /** Pushes the current top-level app windows to the bar as task buttons (only on change). */
+    private void refreshTaskButtons() {
+        if (windowsTaskbarView == null || xServer == null) return;
+        java.util.List<WindowsTaskbarView.TaskButtonInfo> tasks = new ArrayList<>();
+        java.util.List<Integer> ids = new ArrayList<>();
+        StringBuilder signature = new StringBuilder();
+        boolean[] fullscreenActive = {false};
+        try (XLock lock = xServer.lock(XServer.Lockable.WINDOW_MANAGER,
+                XServer.Lockable.DRAWABLE_MANAGER)) {
+            collectTaskButtons(xServer.windowManager.rootWindow,
+                xServer.windowManager.getFocusedWindow(), tasks, ids, signature, fullscreenActive);
+        }
+        if (fullscreenActive[0] != taskbarFullscreenActive) {
+            taskbarFullscreenActive = fullscreenActive[0];
+            updateHostShellChromeVisibility();
+        }
+        signature.append("fullscreen=").append(fullscreenActive[0]);
+        if (signature.toString().equals(taskbarSignature)) return;
+        taskbarSignature = signature.toString();
+        taskbarWindowIds.clear();
+        taskbarWindowIds.addAll(ids);
+        // Drop cached icons of closed windows.
+        java.util.Set<Integer> live = new java.util.HashSet<>(ids);
+        taskbarIconCache.keySet().retainAll(live);
+        taskbarIconLoadStarted.retainAll(live);
+        windowsTaskbarView.setTaskButtons(tasks);
+    }
+
+    private boolean isFullscreenTaskWindow(Window window) {
+        if (window == null || xServer == null) return false;
+        int sw = xServer.screenInfo.width;
+        int sh = xServer.screenInfo.height;
+        if (sw <= 0 || sh <= 0) return false;
+        // Only a true fullscreen window (covers the whole desktop, including
+        // the strip Wine's own taskbar normally uses) hides the bar. A window
+        // maximized in windowed mode stops above Wine's taskbar area and keeps
+        // the host desktop bar visible above it.
+        return window.getWidth() >= sw * 0.99f && window.getHeight() >= sh * 0.99f;
+    }
+
+    private void suppressHostShellChrome() {
+        if (shellChromeSuppressed) return;
+        shellChromeSuppressed = true;
+        updateHostShellChromeVisibility();
+    }
+
+    private void updateHostShellChromeVisibility() {
+        boolean shouldHide = shellChromeSuppressed || taskbarFullscreenActive;
+        if (shouldHide == hostShellChromeHidden) return;
+        hostShellChromeHidden = shouldHide;
+        if (windowsTaskbarView != null) {
+            if (shouldHide) windowsTaskbarView.hidePanel();
+        }
+        if (shouldHide && xServer != null) xServer.clearHostBarStrip();
+        if (xServerView != null && xServerView.getRenderer() != null) {
+            GLRenderer renderer = xServerView.getRenderer();
+            if (shouldHide) {
+                renderer.clearTaskbar();
+                renderer.clearStartPanel();
+            }
+            else {
+                captureTaskbarBitmap();
+            }
+            xServerView.requestRender();
+        }
+    }
+
+    private boolean isWindowActive(Window window, Window focused) {
+        if (window == null || focused == null) return false;
+        if (window == focused) return true;
+        try {
+            return window.isAncestorOf(focused);
+        }
+        catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private void collectTaskButtons(Window parent, Window focused,
+                                    java.util.List<WindowsTaskbarView.TaskButtonInfo> tasks,
+                                    java.util.List<Integer> ids, StringBuilder signature,
+                                    boolean[] fullscreenActive) {
+        for (Window window : parent.getChildren()) {
+            if (isTaskbarWindow(window)) {
+                boolean active = isWindowActive(window, focused);
+                boolean minimized = !window.attributes.isMapped() || window.isIconic();
+                if (!minimized && isFullscreenTaskWindow(window)) fullscreenActive[0] = true;
+                String title = window.getName();
+                if (title == null || title.isEmpty()) title = window.getClassName();
+                Bitmap icon = taskbarIconFor(window);
+                tasks.add(new WindowsTaskbarView.TaskButtonInfo(title, active, minimized, icon));
+                ids.add(window.id);
+                signature.append(window.id).append('|').append(title).append('|')
+                    .append(active).append('|').append(minimized).append('|')
+                    .append(icon != null).append(';');
+            }
+            collectTaskButtons(window, focused, tasks, ids, signature, fullscreenActive);
+        }
+    }
+
+    private boolean isTaskbarWindow(Window window) {
+        if (window == null || !window.isInputOutput()) return false;
+        if (xServer != null && window == xServer.windowManager.rootWindow) return false;
+        if (window.isPopupWindow()) return false;
+        if (window.isDesktopWindow()) {
+            // Wine's virtual desktop window is class explorer.exe and covers
+            // the whole Windows work area (screen height minus the reserved
+            // host-bar strip); other explorer-class app windows are not the
+            // desktop.
+            if (xServer != null) {
+                int desktopHeight = xServer.screenInfo.height
+                    - Math.max(0, getReservedHostBarGuestHeight());
+                if (window.getWidth() >= xServer.screenInfo.width
+                        && window.getHeight() >= desktopHeight - 4) return false;
+            }
+            if (window.getName().isEmpty()) return false;
+        }
+        if (window.getType() != Window.Type.NORMAL) return false;
+        String title = window.getName();
+        String className = window.getClassName();
+        if ((title == null || title.isEmpty()) && (className == null || className.isEmpty())) {
+            return false;
+        }
+        String lowerTitle = (title != null ? title : "").toLowerCase(java.util.Locale.ROOT);
+        String lowerClass = (className != null ? className : "").toLowerCase(java.util.Locale.ROOT);
+        if (lowerTitle.equals("default ime") || lowerTitle.equals("msctfime ui")
+                || lowerClass.equals("default ime") || lowerClass.equals("msctfime ui")) return false;
+        if (window.getWidth() <= 32 && window.getHeight() <= 32) return false;
+        Window parent = window.getParent();
+        boolean parentIsRoot = parent != null && xServer != null
+            && parent == xServer.windowManager.rootWindow;
+        boolean parentIsDesktop = parent != null && parent.isDesktopWindow();
+        boolean ownWindowGroup = window.getWMHintsValue(Window.WMHints.WINDOW_GROUP) == window.id;
+        // Top-level application windows are root children, children of Wine's
+        // virtual desktop window, or carry their own WM_HINTS window group.
+        return parentIsRoot || parentIsDesktop || ownWindowGroup;
+    }
+
+    private Bitmap taskbarIconFor(Window window) {
+        // Resolve the real application icon from the window process's executable
+        // on a background thread. Wine's WM_HINTS/_NET_WM_ICON only carries a
+        // default wineglass icon for many windows (e.g. Explorer/WinFile) that
+        // never set WM_SETICON, whereas the executable has the actual app icon.
+        if (!taskbarIconLoadStarted.contains(window.id)) {
+            int processId = window.getProcessId();
+            if (processId > 0 && winHandler != null) {
+                taskbarIconLoadStarted.add(window.id);
+                final int windowId = window.id;
+                taskbarIconLoader.execute(() -> {
+                    Bitmap exeIcon = loadExecutableIconForProcess(processId);
+                    if (exeIcon == null) return;
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (!taskbarWindowIds.contains(windowId)) return;
+                        taskbarIconCache.put(windowId, exeIcon);
+                        taskbarSignature = "";
+                        refreshTaskButtons();
+                        if (xServerView != null) xServerView.requestRender();
+                    });
+                });
+            }
+        }
+
+        Bitmap cached = taskbarIconCache.get(window.id);
+        if (cached != null && !cached.isRecycled()) return cached;
+
+        Bitmap icon = null;
+        // Fallback: icon supplied by Wine through _NET_WM_ICON / WM_HINTS.
+        try {
+            icon = xServer.pixmapManager.getWindowIcon(window);
+            if (icon == null && window.getParent() != null) {
+                icon = xServer.pixmapManager.getWindowIcon(window.getParent());
+            }
+        }
+        catch (Exception ignored) {}
+        if (icon != null) {
+            try {
+                int w = icon.getWidth();
+                int h = icon.getHeight();
+                int max = Math.max(w, h);
+                if (max > 96 && w > 0 && h > 0) {
+                    float scale = 96f / max;
+                    icon = Bitmap.createScaledBitmap(icon,
+                        Math.max(1, Math.round(w * scale)),
+                        Math.max(1, Math.round(h * scale)), true);
+                }
+            }
+            catch (Exception ignored) {}
+        }
+        if (icon == null) {
+            // Last fallback: crop the window pixmap into a square thumbnail.
+            Drawable content = window.getContent();
+            if (content != null) {
+                synchronized (content.renderLock) {
+                    java.nio.ByteBuffer data = content.getData();
+                    int w = content.width;
+                    int h = content.height;
+                    if (data != null && w >= 4 && h >= 4) {
+                        try {
+                            // Drawable pixels are BGRA; read them as ARGB ints
+                            // instead of raw-copying bytes into an RGBA bitmap.
+                            java.nio.ByteBuffer copy = data.duplicate();
+                            copy.rewind();
+                            int count = Math.min(w * h, copy.remaining() / 4);
+                            int[] pixels = new int[count];
+                            copy.asIntBuffer().get(pixels, 0, count);
+                            Bitmap full = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                            full.setPixels(pixels, 0, w, 0, 0, w, h);
+                            int side = Math.min(w, h);
+                            Bitmap cropped = Bitmap.createBitmap(full, (w - side) / 2, (h - side) / 2, side, side);
+                            icon = Bitmap.createScaledBitmap(cropped, 96, 96, true);
+                        }
+                        catch (Exception ignored) {}
+                    }
+                }
+            }
+        }
+        if (icon != null) taskbarIconCache.put(window.id, icon);
+        return icon;
+    }
+
+    private Bitmap loadExecutableIconForProcess(int processId) {
+        try {
+            if (winHandler == null || container == null) return null;
+            String dosPath = winHandler.getExecutablePath(processId);
+            if (dosPath == null) return null;
+            dosPath = dosPath.trim();
+            if (dosPath.isEmpty()) return null;
+            String unixPath = WineUtils.dosToUnixPath(dosPath, container);
+            if (unixPath == null || unixPath.isEmpty()) return null;
+
+            Bitmap cached = taskbarExeIconCache.get(unixPath);
+            if (cached != null && !cached.isRecycled()) return cached;
+
+            File file = new File(unixPath);
+            if (!file.isFile()) return null;
+            String lower = file.getName().toLowerCase(java.util.Locale.ENGLISH);
+            Bitmap icon = null;
+            if (lower.endsWith(".exe") || lower.endsWith(".dll")) {
+                icon = PEParser.extractIcon(file);
+            }
+            else if (lower.endsWith(".ico")) {
+                icon = MSIcon.decodeFile(file);
+            }
+            if (icon == null) return null;
+
+            int max = Math.max(icon.getWidth(), icon.getHeight());
+            if (max > 96 && icon.getWidth() > 0 && icon.getHeight() > 0) {
+                float scale = 96f / max;
+                icon = Bitmap.createScaledBitmap(icon,
+                    Math.max(1, Math.round(icon.getWidth() * scale)),
+                    Math.max(1, Math.round(icon.getHeight() * scale)), true);
+            }
+            Bitmap existing = taskbarExeIconCache.putIfAbsent(unixPath, icon);
+            return existing != null && !existing.isRecycled() ? existing : icon;
+        }
+        catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    /** Real-Windows taskbar toggle: active window minimizes, otherwise restore + activate. */
+    private void toggleTaskButton(int index) {
+        if (index < 0 || index >= taskbarWindowIds.size() || xServer == null) return;
+        int windowId = taskbarWindowIds.get(index);
+        Window target = null;
+        String className = "";
+        long handle = 0;
+        boolean active = false;
+        boolean mapped = false;
+        boolean minimized = false;
+        try (XLock lock = xServer.lock(XServer.Lockable.WINDOW_MANAGER)) {
+            target = xServer.windowManager.getWindow(windowId);
+            if (target != null) {
+                className = target.getClassName();
+                handle = target.getHandle();
+                mapped = target.attributes.isMapped();
+                minimized = !mapped || target.isIconic();
+                active = isWindowActive(target, xServer.windowManager.getFocusedWindow());
+            }
+        }
+        if (target == null) return;
+        final Window window = target;
+        if (active && !minimized) {
+            if (handle != 0 && winHandler != null) {
+                winHandler.showWindow(handle, 6); // SW_MINIMIZE
+            }
+            else {
+                try (XLock lock = xServer.lock(XServer.Lockable.WINDOW_MANAGER)) {
+                    xServer.windowManager.unmapWindow(window);
+                }
+            }
+        }
+        else {
+            if (handle != 0 && winHandler != null) winHandler.showWindow(handle, 9); // SW_RESTORE
+            if (winHandler != null) winHandler.bringToFront(className, handle);
+            try (XLock lock = xServer.lock(XServer.Lockable.WINDOW_MANAGER)) {
+                if (!window.attributes.isMapped()) xServer.windowManager.mapWindow(window);
+                Window parent = window.getParent();
+                boolean parentIsRoot = parent != null && parent == xServer.windowManager.rootWindow;
+                xServer.windowManager.setFocus(window, parentIsRoot
+                    ? WindowManager.FocusRevertTo.POINTER_ROOT : WindowManager.FocusRevertTo.PARENT);
+            }
+        }
+        refreshTaskButtons();
+        if (xServerView != null) xServerView.requestRender();
+        if (rootView != null) {
+            rootView.postDelayed(() -> {
+                refreshTaskButtons();
+                if (xServerView != null) xServerView.requestRender();
+            }, 300);
+        }
+    }
+
+    private java.util.List<WindowsTaskbarView.Entry> collectStartMenuEntries() {
+        java.util.List<WindowsTaskbarView.Entry> merged = new ArrayList<>();
+        java.util.List<File> dirs = new ArrayList<>();
+        dirs.add(container.getStartMenuDir());
+        dirs.add(new File(container.getUserDir(), "AppData/Roaming/Microsoft/Windows/Start Menu"));
+        for (File dir : dirs) {
+            if (dir == null || !dir.isDirectory()) continue;
+            java.util.List<WindowsTaskbarView.Entry> tree = new ArrayList<>();
+            collectStartMenuEntriesFrom(dir, tree, 0);
+            mergeStartMenuEntries(merged, tree);
+        }
+        sortStartMenuEntries(merged);
+        return merged;
+    }
+
+    private void collectStartMenuEntriesFrom(File dir, java.util.List<WindowsTaskbarView.Entry> out, int depth) {
+        if (dir == null || depth > 6) return;
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        java.util.Arrays.sort(files, (a, b) -> {
+            boolean ad = a.isDirectory(), bd = b.isDirectory();
+            if (ad != bd) return ad ? -1 : 1;
+            return a.getName().compareToIgnoreCase(b.getName());
+        });
+        for (File file : files) {
+            String name = file.getName();
+            if (name.startsWith(".") || name.equalsIgnoreCase("desktop.ini")) continue;
+            if (file.isDirectory()) {
+                java.util.List<WindowsTaskbarView.Entry> children = new ArrayList<>();
+                collectStartMenuEntriesFrom(file, children, depth + 1);
+                out.add(WindowsTaskbarView.Entry.folder(name, children));
+            }
+            else {
+                String lower = name.toLowerCase(java.util.Locale.ENGLISH);
+                if (lower.endsWith(".lnk")) {
+                    try {
+                        MSLink.LinkInfo info = MSLink.extractLinkInfo(file);
+                        if (info == null || info.targetPath == null || info.targetPath.trim().isEmpty()) continue;
+                        String label = name.substring(0, name.length() - 4);
+                        String target = info.targetPath.trim();
+                        String args = info.arguments != null ? info.arguments.trim() : "";
+                        String iconLocation = info.iconLocation != null ? info.iconLocation.trim() : null;
+                        out.add(WindowsTaskbarView.Entry.app(label, target, args, null,
+                            iconLocation, info.iconIndex));
+                    }
+                    catch (Exception ignored) {}
+                }
+                else if (lower.endsWith(".url")) {
+                    try {
+                        String content = FileUtils.readString(file);
+                        String url = null;
+                        String iconFile = null;
+                        int iconIndex = -1;
+                        for (String line : content.split("\\r?\\n")) {
+                            String trimmed = line.trim();
+                            if (trimmed.regionMatches(true, 0, "URL=", 0, 4)) {
+                                url = trimmed.substring(4).trim();
+                            }
+                            else if (trimmed.regionMatches(true, 0, "IconFile=", 0, 9)) {
+                                iconFile = trimmed.substring(9).trim();
+                            }
+                            else if (trimmed.regionMatches(true, 0, "IconIndex=", 0, 10)) {
+                                try {
+                                    iconIndex = Integer.parseInt(trimmed.substring(10).trim());
+                                }
+                                catch (NumberFormatException ignored) {}
+                            }
+                        }
+                        if (url != null && !url.isEmpty()) {
+                            String label = name.substring(0, name.length() - 4);
+                            out.add(WindowsTaskbarView.Entry.app(label, url, "", null,
+                                iconFile, iconIndex));
+                        }
+                    }
+                    catch (Exception ignored) {}
+                }
+            }
+        }
+    }
+
+    private void mergeStartMenuEntries(java.util.List<WindowsTaskbarView.Entry> dest,
+                                       java.util.List<WindowsTaskbarView.Entry> src) {
+        for (WindowsTaskbarView.Entry entry : src) {
+            WindowsTaskbarView.Entry match = null;
+            for (WindowsTaskbarView.Entry existing : dest) {
+                if (existing.isFolder() == entry.isFolder()
+                        && existing.label.equalsIgnoreCase(entry.label)) {
+                    match = existing;
+                    break;
+                }
+                if (!existing.isFolder() && !entry.isFolder()
+                        && existing.label.equalsIgnoreCase(entry.label)
+                        && existing.execCommand.equalsIgnoreCase(entry.execCommand)) {
+                    match = existing;
+                    break;
+                }
+            }
+            if (match == null) {
+                dest.add(entry);
+            }
+            else if (match.isFolder() && entry.isFolder()) {
+                mergeStartMenuEntries(match.children, entry.children);
+            }
+        }
+    }
+
+    private void sortStartMenuEntries(java.util.List<WindowsTaskbarView.Entry> list) {
+        list.sort((a, b) -> {
+            if (a.isFolder() != b.isFolder()) return a.isFolder() ? -1 : 1;
+            return String.CASE_INSENSITIVE_ORDER.compare(a.label, b.label);
+        });
+        for (WindowsTaskbarView.Entry entry : list) {
+            if (entry.isFolder()) sortStartMenuEntries(entry.children);
+        }
+    }
+
+    private void prefetchStartMenuIcons(java.util.List<WindowsTaskbarView.Entry> list) {
+        if (list == null) return;
+        for (WindowsTaskbarView.Entry entry : list) {
+            if (entry == null) continue;
+            if (entry.isFolder()) prefetchStartMenuIcons(entry.children);
+            else requestStartMenuEntryIcon(entry);
+        }
+    }
+
+    private void requestStartMenuEntryIcon(WindowsTaskbarView.Entry entry) {
+        if (entry == null || entry.isFolder() || entry.icon != null || entry.iconRequested) return;
+        entry.iconRequested = true;
+        try {
+            startMenuIconLoader.execute(() -> {
+                Bitmap icon = loadEntryIcon(entry);
+                if (icon == null) return;
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    entry.icon = icon;
+                    if (windowsTaskbarView != null) windowsTaskbarView.refreshPanel();
+                });
+            });
+        }
+        catch (Exception ignored) {}
+    }
+
+    private Bitmap loadEntryIcon(WindowsTaskbarView.Entry entry) {
+        if (entry == null || entry.isFolder()) return null;
+        String iconSource = entry.iconPath;
+        String targetSource = entry.executable != null && !entry.executable.isEmpty()
+            ? entry.executable : entry.execCommand;
+        String cacheSource = (iconSource != null && !iconSource.isEmpty()) ? iconSource : targetSource;
+        String cacheKey = cacheSource != null && !cacheSource.trim().isEmpty()
+            ? cacheSource.trim() + "#" + entry.iconIndex : null;
+        if (cacheKey != null) {
+            Bitmap cached = startMenuIconCache.get(cacheKey);
+            if (cached != null && !cached.isRecycled()) return cached;
+        }
+
+        Bitmap icon = null;
+        if (iconSource != null && !iconSource.trim().isEmpty()) {
+            icon = extractEntryIcon(iconSource, entry.iconIndex);
+        }
+        if (icon == null && targetSource != null && !targetSource.trim().isEmpty()
+                && !targetSource.contains("://")) {
+            int targetIndex = iconSource != null && !iconSource.trim().isEmpty()
+                ? -1 : entry.iconIndex;
+            icon = extractEntryIcon(targetSource, targetIndex);
+        }
+        if (icon == null) return null;
+        icon = normalizeStartMenuIcon(icon);
+        if (cacheKey != null) {
+            Bitmap existing = startMenuIconCache.putIfAbsent(cacheKey, icon);
+            if (existing != null && !existing.isRecycled()) return existing;
+        }
+        return icon;
+    }
+
+    private Bitmap extractEntryIcon(String rawPath, int iconIndex) {
+        try {
+            File file = resolveEntryIconFile(rawPath);
+            if (file == null) return null;
+            return decodeStartMenuIconFile(file, iconIndex);
+        }
+        catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private File resolveEntryIconFile(String rawPath) {
+        if (rawPath == null || container == null) return null;
+        String value = rawPath.trim();
+        if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+            value = value.substring(1, value.length() - 1).trim();
+        }
+        if (value.isEmpty() || value.contains("://")) return null;
+        int comma = value.lastIndexOf(',');
+        if (comma > 1 && value.substring(comma + 1).trim().matches("-?\\d+")) {
+            value = value.substring(0, comma).trim();
+        }
+        value = value.replace("%SystemRoot%", "C:\\windows")
+            .replace("%systemroot%", "C:\\windows")
+            .replace("%windir%", "C:\\windows")
+            .replace("%WINDIR%", "C:\\windows");
+
+        if (value.length() >= 2 && Character.isLetter(value.charAt(0)) && value.charAt(1) == ':') {
+            String unix = WineUtils.dosToUnixPath(value.replace('/', '\\'), container);
+            if (unix != null && !unix.isEmpty()) {
+                File f = new File(unix);
+                if (f.isFile()) return f;
+            }
+        }
+        if (value.startsWith("/")) {
+            File f = new File(value);
+            if (f.isFile()) return f;
+        }
+
+        String normalized = value.replace('\\', '/');
+        if (!normalized.contains("/")) {
+            File f = new File(container.getRootDir(), ".wine/drive_c/windows/system32/" + normalized);
+            if (f.isFile()) return f;
+            f = new File(container.getRootDir(), ".wine/drive_c/windows/" + normalized);
+            if (f.isFile()) return f;
+            File cached = findWineIconCache(normalized);
+            if (cached != null) return cached;
+        }
+        else if (!(value.length() >= 2 && Character.isLetter(value.charAt(0)) && value.charAt(1) == ':')) {
+            String unix = WineUtils.dosToUnixPath("C:\\" + normalized.replace('/', '\\'), container);
+            if (unix != null && !unix.isEmpty()) {
+                File f = new File(unix);
+                if (f.isFile()) return f;
+            }
+        }
+
+        File direct = new File(value);
+        if (direct.isFile()) return direct;
+        String name = FileUtils.getName(normalized);
+        if (name != null && !name.isEmpty()) {
+            String ext = name.toLowerCase(java.util.Locale.ENGLISH);
+            if (ext.endsWith(".exe") || ext.endsWith(".dll") || ext.endsWith(".ico")
+                    || ext.endsWith(".png")) {
+                return findWineIconCache(name);
+            }
+        }
+        return null;
+    }
+
+    private File findWineIconCache(String value) {
+        if (value == null || value.trim().isEmpty()) return null;
+        value = value.trim();
+        final short[] iconSizes = {256, 128, 96, 80, 72, 64, 48, 40, 32, 24, 20, 16};
+        String fileName = FileUtils.getName(value);
+        for (short iconSize : iconSizes) {
+            File iconDir = container.getIconsDir(iconSize);
+            if (iconDir == null || !iconDir.isDirectory()) continue;
+            File f = new File(iconDir, value + ".png");
+            if (f.isFile()) return f;
+            if (fileName != null && !fileName.isEmpty()) {
+                f = new File(iconDir, fileName.endsWith(".png") ? fileName : fileName + ".png");
+                if (f.isFile()) return f;
+            }
+        }
+        String suffix = ("_" + value + ".0.png").toLowerCase(java.util.Locale.ENGLISH);
+        for (short iconSize : iconSizes) {
+            File iconDir = container.getIconsDir(iconSize);
+            if (iconDir == null || !iconDir.isDirectory()) continue;
+            File[] files = iconDir.listFiles();
+            if (files == null) continue;
+            for (File file : files) {
+                if (file.isFile()
+                        && file.getName().toLowerCase(java.util.Locale.ENGLISH).endsWith(suffix)) {
+                    return file;
+                }
+            }
+        }
+        return null;
+    }
+
+    private Bitmap decodeStartMenuIconFile(File file, int iconIndex) {
+        if (file == null || !file.isFile()) return null;
+        String lower = file.getName().toLowerCase(java.util.Locale.ENGLISH);
+        try {
+            if (lower.endsWith(".ico")) return MSIcon.decodeFile(file);
+            if (lower.endsWith(".exe") || lower.endsWith(".dll")
+                    || lower.endsWith(".cpl") || lower.endsWith(".scr")
+                    || lower.endsWith(".ocx")) {
+                Bitmap bitmap = null;
+                if (iconIndex >= 0) {
+                    try {
+                        bitmap = PEParser.extractIcon(file, iconIndex);
+                    }
+                    catch (Exception ignored) {}
+                }
+                if (bitmap == null) bitmap = PEParser.extractIcon(file);
+                return bitmap;
+            }
+            return BitmapFactory.decodeFile(file.getAbsolutePath());
+        }
+        catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private Bitmap normalizeStartMenuIcon(Bitmap icon) {
+        if (icon == null) return null;
+        int w = icon.getWidth();
+        int h = icon.getHeight();
+        if (w <= 0 || h <= 0) return icon;
+        int max = Math.max(w, h);
+        if (max <= 64) return icon;
+        try {
+            float scale = 64f / max;
+            return Bitmap.createScaledBitmap(icon,
+                Math.max(1, Math.round(w * scale)),
+                Math.max(1, Math.round(h * scale)), true);
+        }
+        catch (Exception ignored) {
+            return icon;
+        }
+    }
+
+    /** Whole-drive (C:) .exe scan backing Start search, like Wine's file finder. */
+    private java.util.List<WindowsTaskbarView.Entry> collectDriveExeEntries() {
+        java.util.List<WindowsTaskbarView.Entry> entries = new ArrayList<>();
+        File driveC = new File(container.getRootDir(), ".wine/drive_c");
+        if (driveC.isDirectory()) collectDriveExeEntriesFrom(driveC, driveC, entries, 0);
+        entries.sort((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.label, b.label));
+        return entries;
+    }
+
+    private void collectDriveExeEntriesFrom(File dir, File driveRoot, java.util.List<WindowsTaskbarView.Entry> out, int depth) {
+        if (dir == null || depth > 8 || out.size() >= 4000) return;
+        String dirName = dir.getName().toLowerCase(java.util.Locale.ENGLISH);
+        if (depth > 0 && (dirName.equals("winsxs") || dirName.equals("installer")
+                || dirName.equals("$recycle.bin") || dirName.equals("system volume information")
+                || dirName.equals("windows.old") || dirName.equals("prefetch")
+                || dirName.equals("softwaredistribution") || dirName.equals("temp"))) return;
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        java.util.Arrays.sort(files, (a, b) -> {
+            boolean ad = a.isDirectory(), bd = b.isDirectory();
+            if (ad != bd) return ad ? -1 : 1;
+            return a.getName().compareToIgnoreCase(b.getName());
+        });
+        for (File file : files) {
+            if (file.isDirectory()) {
+                collectDriveExeEntriesFrom(file, driveRoot, out, depth + 1);
+            }
+            else if (file.getName().toLowerCase(java.util.Locale.ENGLISH).endsWith(".exe")) {
+                try {
+                    String rootPath = driveRoot.getAbsolutePath();
+                    String filePath = file.getAbsolutePath();
+                    String relative = filePath.startsWith(rootPath)
+                        ? filePath.substring(rootPath.length()) : file.getName();
+                    while (relative.startsWith("/") || relative.startsWith("\\")) {
+                        relative = relative.substring(1);
+                    }
+                    String dosPath = "C:\\" + relative.replace('/', '\\');
+                    String label = file.getName();
+                    label = label.substring(0, label.length() - 4);
+                    out.add(WindowsTaskbarView.Entry.app(label, dosPath, "", dosPath));
+                }
+                catch (Exception ignored) {}
+            }
+            if (out.size() >= 4000) return;
+        }
+    }
+
     private void showNoControllerChangesDetected() {
         AppUtils.showToast(this, R.string.no_controller_changes_detected);
     }
@@ -1809,7 +3137,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             String driver = mode.equals(VortekConfigDialog.DRIVER_PANVK)
                 ? VortekConfigDialog.getPanvkDriverName(this, graphicsDriverConfig[0])
                 : (mode.equals(VortekConfigDialog.DRIVER_ADRENOTOOLS) ? graphicsDriverConfig[0].get("adrenotoolsDriver") : "");
-            cacheId += graphicsDriver[0]+"-"+DefaultVersion.VORTEK+"-"+mode+(!driver.isEmpty() ? "-"+driver : "");
+            // "-maint56" bumps the extraction cache id: the guest ICD gained
+            // maintenance5/6 entry points required by DXVK 3.x, so existing
+            // containers must re-extract the updated vortek asset once.
+            cacheId += graphicsDriver[0]+"-"+DefaultVersion.VORTEK+"-"+mode+(!driver.isEmpty() ? "-"+driver : "")+"-maint56";
         }
         else cacheId += graphicsDriver[0]+"-"+DefaultVersion.valueOf(graphicsDriver[0]);
         if (graphicsDriver[1].equals(GraphicsDrivers.VIRGL)) {
@@ -2167,6 +3498,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (searchInputFocused() && !ExternalController.isGameController(event.getDevice())) {
+            if (super.dispatchKeyEvent(event)) return true;
+        }
         return (!inputControlsView.onKeyEvent(event) && !winHandler.onKeyEvent(event) && xServer.keyboard.onKeyEvent(event)) ||
                (!ExternalController.isGameController(event.getDevice()) && super.dispatchKeyEvent(event));
     }
@@ -2196,13 +3530,84 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         // stored 2.x selection (e.g. accepted from the old PanVK default)
         // would abort D3D instead of rendering.
         if (VortekConfigDialog.DRIVER_PANVK.equals(VortekConfigDialog.resolveDriverMode(this, graphicsDriverConfig[0]))
-            && DefaultVersion.MAJOR_DXVK.equals(version)
+            && parseDxvkMajorVersion(version) >= 2
             && !PanvkDriver.hasLoadableDriver(this)) {
             Log.w("PanVK", "DXVK " + version + " requires Vulkan 1.3 but no loadable PanVK driver is installed; using "
                 + DefaultVersion.MINOR_DXVK + " for the system driver fallback");
+            notifyDxvkFallback(version);
             return DefaultVersion.MINOR_DXVK;
         }
+        // Stock DXVK 2.x+ requires Vulkan 1.3 and VK_EXT_robustness2 (3.x
+        // additionally VK_KHR_maintenance5/6). Vortek reports the configured
+        // vkMaxVersion (1.3 by default) to the guest even when the underlying
+        // system driver is Vulkan 1.1 (e.g. Qualcomm Adreno 6xx on Snapdragon
+        // 4 Gen 2), and many Vulkan 1.3 system drivers (e.g. Mali-G57) do not
+        // expose robustness2. In both cases stock DXVK 2.x aborts before
+        // creating a device or crashes on the first 1.3 call, while DXVK 1.x
+        // (builtin 1.10.3, DXVK-Sarek, panDXVK) works. Fall back to the
+        // builtin 1.x asset instead of launching into a failed device init.
+        // Only check robustness2 when the system extension list is readable;
+        // an empty list must not cause a fallback.
+        if (graphicsDriver[0].equals(GraphicsDrivers.VORTEK)
+            && VortekConfigDialog.DRIVER_SYSTEM.equals(VortekConfigDialog.resolveDriverMode(this, graphicsDriverConfig[0]))
+            && parseDxvkMajorVersion(version) >= 2) {
+            boolean systemVulkanTooOld = GPUHelper.vkGetApiVersion() < GPUHelper.vkMakeVersion(1, 3, 0);
+            boolean hasRobustness2 = systemVulkanHasExtension("VK_EXT_robustness2");
+            if (systemVulkanTooOld || !hasRobustness2) {
+                Log.w("DXVK", "System Vulkan driver cannot run DXVK " + version
+                    + " (vulkan13=" + !systemVulkanTooOld + ", robustness2="
+                    + hasRobustness2 + "); falling back to " + DefaultVersion.MINOR_DXVK);
+                notifyDxvkFallback(version);
+                return DefaultVersion.MINOR_DXVK;
+            }
+        }
         return version;
+    }
+
+    /**
+     * Tells the user on the launching (GameHub) screen that the selected
+     * stock DXVK cannot run on this Mali device's system Vulkan driver and
+     * that DXVK 1.x is being used instead. The toast is the primary notice;
+     * mirroring the same text onto the loading overlay's status line keeps
+     * it readable for the rest of the launch, after the toast fades.
+     * Called from the background launch thread, hence the UI-thread hop for
+     * the view update (AppUtils.showToast posts itself).
+     */
+    private void notifyDxvkFallback(String configuredVersion) {
+        if (dxvkFallbackNotified) return;
+        dxvkFallbackNotified = true;
+        String message = getString(R.string.dxvk_system_unsupported_fallback,
+            configuredVersion, DefaultVersion.MINOR_DXVK);
+        AppUtils.showToast(this, message, Toast.LENGTH_LONG);
+        runOnUiThread(() -> {
+            if (gameHubLoadingView != null) gameHubLoadingView.setStatus(message);
+        });
+    }
+
+    private static int parseDxvkMajorVersion(String version) {
+        if (version == null) return 0;
+        for (int i = 0; i < version.length(); i++) {
+            if (!Character.isDigit(version.charAt(i))) continue;
+            int j = i;
+            while (j < version.length() && Character.isDigit(version.charAt(j))) j++;
+            if (j < version.length() && version.charAt(j) == '.') {
+                try {
+                    return Integer.parseInt(version.substring(i, j));
+                }
+                catch (NumberFormatException ignored) {}
+            }
+            i = j - 1;
+        }
+        return 0;
+    }
+
+    private boolean systemVulkanHasExtension(String extension) {
+        String[] extensions = GPUHelper.vkGetDeviceExtensions();
+        if (extensions == null || extensions.length == 0) return true;
+        for (String item : extensions) {
+            if (extension.equals(item)) return true;
+        }
+        return false;
     }
 
     private boolean extractDXWrapperFiles() {

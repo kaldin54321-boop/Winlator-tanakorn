@@ -23,12 +23,13 @@ import com.winlator.core.LocaleHelper;
 import com.winlator.core.UnitUtils;
 import com.winlator.inputcontrols.IconPack;
 import com.winlator.inputcontrols.IconPackManager;
+import com.winlator.widget.ChristmasDecorationView;
 
 import java.io.File;
 import java.io.InputStream;
 import java.util.ArrayList;
 
-public class IconPackEditorActivity extends AppCompatActivity {
+public class IconPackEditorActivity extends ControllerAppCompatActivity {
     private static final int ADD_ICONS_REQUEST_CODE = 1002;
     private String packId;
     private IconPack pack;
@@ -42,6 +43,7 @@ public class IconPackEditorActivity extends AppCompatActivity {
         AppUtils.setActivityTheme(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.icon_pack_editor_activity);
+        ChristmasDecorationView.attachToActivity(this);
 
         packId = getIntent().getStringExtra("pack_id");
         packNameView = findViewById(R.id.TVPackName);

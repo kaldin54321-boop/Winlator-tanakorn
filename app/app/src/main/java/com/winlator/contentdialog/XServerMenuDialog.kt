@@ -100,7 +100,8 @@ class XServerMenuDialog(
         }
         com.winlator.ui.DialogComposeOwners.bind(view, activity, window)
         view.setContent {
-            WinlatorTheme {
+            // XServer main menu: no Christmas decoration.
+            WinlatorTheme(christmasDecoration = false) {
                 val maxDialogHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.88f).dp
                 Surface(
                     shape = RoundedCornerShape(20.dp),

@@ -1,5 +1,6 @@
 package com.winlator.inputcontrols;
 
+import android.content.Context;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -150,8 +151,8 @@ public class ExternalController implements GamepadSlot {
     }
 
     @Override
-    public GamepadVibration getGamepadVibration() {
-        if (vibration == null) vibration = new GamepadVibration(id);
+    public GamepadVibration getGamepadVibration(Context context) {
+        if (vibration == null) vibration = new GamepadVibration(id, context);
         return vibration;
     }
 

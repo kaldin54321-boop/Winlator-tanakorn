@@ -59,6 +59,18 @@ typedef struct VkContext {
     uint32_t engineVersion;
     VkDriverId driverID;
 
+    // Underlying host support for VK_EXT_transform_feedback. DXVK hard-requires
+    // transformFeedback (+ geometryStreams) for every D3D10/11 feature level,
+    // but many Android Vulkan 1.1 drivers (Qualcomm Adreno 610/612/613 stock,
+    // Mali proprietary, ...) do not expose the extension. When the engine is
+    // DXVK and the host cannot provide it, Vortek advertises an emulated copy
+    // so DXVK can create the D3D11 device; transform-feedback commands are
+    // dropped on the host side instead of calling NULL wrapper entrypoints.
+    bool hostTransformFeedbackExtension;
+    bool hostTransformFeedback;
+    bool hostGeometryStreams;
+    bool emulateTransformFeedback;
+
     AsyncPipelineManager asyncPipelineManager;
 
     // Async pipeline creation outlives the request that queued it: the client

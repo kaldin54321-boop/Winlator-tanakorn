@@ -13,6 +13,7 @@ public class GamepadPlayerConfig {
         KeyValueSet config = new KeyValueSet(values);
         mode = (byte)config.getInt("mode");
         name = config.get("name");
-        vibration = config.getBoolean("vibration");
+        // Vibration is on by default so games advertise rumble; users can still disable it.
+        vibration = config.getBoolean("vibration", true);
     }
 }

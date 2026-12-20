@@ -1,5 +1,6 @@
 package com.winlator.store
 
+import com.winlator.ControllerActivity
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
@@ -25,7 +26,7 @@ import com.winlator.R
  * Each row shows the Steam library portrait art (600x900) loaded async,
  * falling back to the header image (header.jpg) if portrait isn't available.
  */
-class SteamGamesActivity : Activity(), SteamRepository.SteamEventListener {
+class SteamGamesActivity : ControllerActivity(), SteamRepository.SteamEventListener {
 
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var statusText: TextView
@@ -300,7 +301,7 @@ class SteamGamesActivity : Activity(), SteamRepository.SteamEventListener {
             setBackgroundColor(0xFFB71C1C.toInt())
             setPadding(dp(12), 0, dp(12), 0)
             setOnClickListener {
-                android.app.AlertDialog.Builder(this@SteamGamesActivity)
+                com.winlator.widget.ControllerAlertDialogBuilder(this@SteamGamesActivity)
                     .setTitle(getString(R.string.steam_logout_title))
                     .setMessage(getString(R.string.steam_logout_msg))
                     .setPositiveButton(getString(R.string.store_sign_out)) { _, _ ->
@@ -492,7 +493,7 @@ class SteamGamesActivity : Activity(), SteamRepository.SteamEventListener {
                 if (parent != null) "${parent.name}/${f.name}" else f.name
             }.toTypedArray()
             ui.post {
-                android.app.AlertDialog.Builder(this)
+                com.winlator.widget.ControllerAlertDialogBuilder(this)
                     .setTitle(getString(R.string.store_select_exe_for, game.name))
                     .setItems(labels) { _, which ->
                         StarLaunchBridge.addToLauncher(this, game.name, candidates[which], coverUrl)

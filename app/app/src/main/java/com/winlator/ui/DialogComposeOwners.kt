@@ -1,5 +1,7 @@
 package com.winlator.ui
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.view.View
 import android.view.Window
 import androidx.activity.ComponentActivity
@@ -23,6 +25,25 @@ object DialogComposeOwners {
             current = current.parent as? View
         }
         window?.decorView?.let { tagOwners(it, owner) }
+    }
+
+    /**
+     * Binds [view] (and its current ancestors) to the hosting activity found
+     * by unwrapping [context]. Call from onAttachedToWindow: PopupWindow
+     * decor views are only created when the popup shows, after any
+     * init-time binding, and the window recomposer looks the owner up from
+     * the decor view — binding at attach tags it in time.
+     */
+    @JvmStatic
+    fun bindFromContext(view: View, context: Context) {
+        var current: Context? = context
+        while (current != null) {
+            if (current is ComponentActivity) {
+                bind(view, current)
+                return
+            }
+            current = (current as? ContextWrapper)?.baseContext
+        }
     }
 
     private fun tagOwners(view: View, owner: ComponentActivity) {

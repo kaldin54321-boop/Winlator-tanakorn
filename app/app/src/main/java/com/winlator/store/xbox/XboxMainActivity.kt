@@ -1,5 +1,6 @@
 package com.winlator.store.xbox
 
+import com.winlator.ControllerActivity
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -18,7 +19,7 @@ import com.winlator.R
  * Entry point for the Xbox integration: sign in with a Microsoft account, then browse the PC games
  * the account owns or has through PC Game Pass.
  */
-class XboxMainActivity : Activity() {
+class XboxMainActivity : ControllerActivity() {
     private lateinit var loginCard: LinearLayout
     private lateinit var loggedInCard: LinearLayout
     private lateinit var nameView: TextView
@@ -178,7 +179,7 @@ class XboxMainActivity : Activity() {
     }
 
     private fun confirmSignOut() {
-        AlertDialog.Builder(this)
+        com.winlator.widget.ControllerAlertDialogBuilder(this)
             .setTitle(R.string.xbox_sign_out_title)
             .setMessage(R.string.xbox_sign_out_message)
             .setPositiveButton(R.string.store_sign_out) { _, _ ->

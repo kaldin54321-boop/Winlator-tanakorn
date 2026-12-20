@@ -1,5 +1,6 @@
 package com.winlator.store;
 
+import com.winlator.ControllerActivity;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -40,7 +41,7 @@ import java.util.List;
  * Result extras:
  *   "path" (String) — absolute path of the selected folder
  */
-public class FolderPickerActivity extends Activity {
+public class FolderPickerActivity extends ControllerActivity {
 
     private File currentDir;
     private File rootAppFiles;
@@ -237,7 +238,7 @@ public class FolderPickerActivity extends Activity {
         inputLp.setMargins(dp(20), dp(8), dp(20), dp(8));
         input.setLayoutParams(inputLp);
 
-        new AlertDialog.Builder(this)
+        new com.winlator.widget.ControllerAlertDialogBuilder(this)
             .setTitle(getString(R.string.folder_new_title))
             .setView(input)
             .setPositiveButton(getString(R.string.store_create), (d, w) -> {

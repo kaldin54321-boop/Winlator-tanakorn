@@ -1,6 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Winlator@Frost</string>
+    <string name="use_xr">"Use OpenXR integration"</string>
+    <string name="primary_controller">"Primary controller"</string>
+    <string name="left_controller">"Left controller"</string>
+    <string name="right_controller">"Right controller"</string>
+    <string name="controller_mapping">"Controller Mapping"</string>
+    <string name="vr" translatable="false">VR</string>
+    <string name="christmas_greeting_message">"Merry Christmas and Happy New Year 2027🎄! We wish you having a wonderful holiday season, some hopefully relaxing days with us and enjoying the immersive fps boost in all games in this emulator as a Christmas Gift."</string>
+    <string name="controller_hint_select">Select</string>
+    <string name="controller_hint_back">Back</string>
+    <string name="controller_hint_item_menu">Item menu</string>
+    <string name="controller_hint_top_bar">Top bar</string>
+    <string name="controller_hint_section">Section</string>
+    <string name="controller_hint_page">Page</string>
+    <string name="controller_hint_menu">Menu</string>
     <string name="run">Run</string>
     <string name="edit">Edit</string>
     <string name="remove">Remove</string>
@@ -38,6 +52,10 @@
     <string name="binding_down">Binding Down</string>
     <string name="binding_left">Binding Left</string>
     <string name="overlay_opacity">Overlay Opacity</string>
+    <string name="control_style">Control Style</string>
+    <string name="control_style_fusion">Fusion</string>
+    <string name="control_style_glass">Glass</string>
+    <string name="control_style_neon">Neon</string>
     <string name="opacity">Opacity</string>
     <string name="profile">Profile</string>
     <string name="select_profile">Select Profile</string>
@@ -156,6 +174,9 @@
     <string name="box64_wine11_auto_upgrade">Wine %1$s needs Box64 %2$s for correct memory alignment; using it instead of %3$s for this session.</string>
     <string name="wine11_virgl_fallback">Wine 11 needs the VirGL OpenGL renderer on this build (Gladio does not implement glXCreatePbuffer). Using VirGL for this session; select VirGL as the OpenGL driver in the container settings to keep it.</string>
     <string name="box64_wine11_fallback">Box64 %1$s crashes Wine %2$s at startup on this build \u2014 running Box64 %3$s instead so the game can boot.</string>
+    <string name="dxvk_system_unsupported_fallback">DXVK %1$s is not supported on this device\'s system Vulkan driver. Falling back to DXVK %2$s.</string>
+    <string name="enabled_async">Enable Async</string>
+    <string name="enabled_async_cache">Enable Async Cache</string>
     <string name="custom_wine_broken_install">Wine %1$s looks corrupted (missing system files). Remove it in Settings and install the build again.</string>
     <string name="removing_wine">Removing Wine...</string>
     <string name="preparing_installation">Preparing installation...</string>
@@ -217,6 +238,10 @@
     <string name="download_file">Download File</string>
     <string name="do_you_want_to_download_the_selected_profiles">Do you want to download the selected profiles?</string>
     <string name="downloading_file">Downloading File...</string>
+    <string name="download_eta_left">~%1$s left</string>
+    <string name="download_eta_calculating">estimating time left…</string>
+    <string name="download_bytes_downloaded">%1$s downloaded</string>
+    <string name="download_speed">%1$s/s</string>
     <string name="a_network_error_occurred">A network error occurred</string>
     <string name="copy">Copy</string>
     <string name="installed_version">Installed Version</string>
@@ -496,15 +521,15 @@
     <string name="wizard_welcome_title">Welcome to Winlator@Frost</string>
     <string name="wizard_welcome_message">Welcome to Winlator@Frost! The most famous and advanced Winlator official mod with its exciting features awaiting for you to try it out! Let\'s get you started with a quick setup</string>
     <string name="wizard_permissions_title">Permissions</string>
-    <string name="wizard_permissions_message">Winlator@Frost needs file access to install the system files (rootfs). The main Files access permission is required. The All Files access permission is optional and only used to manage files more easily.</string>
+    <string name="wizard_permissions_message">Winlator@Frost needs file access to install the system files (rootfs). The main Files access and Notifications permissions are required. Notifications are also used by the XServer display activity while a game session is running, so they must be allowed to continue. The All Files access permission is optional and only used to manage files more easily.</string>
     <string name="wizard_theme_title">Theme</string>
     <string name="wizard_theme_message">Choose a look for Winlator@Frost. Pick a preset or an accent color - you can fine-tune it later from Theme in the main menu.</string>
     <string name="wizard_files_access">Files access (required)</string>
     <string name="wizard_files_access_description">Allows the app to install the system files (rootfs).</string>
     <string name="wizard_all_files_access">All Files access (optional)</string>
     <string name="wizard_all_files_access_description">Allows the app to manage files anywhere on the device.</string>
-    <string name="wizard_notifications_access">Notifications (recommended)</string>
-    <string name="wizard_notifications_access_description">Allows notifications for new Social Hub news, videos and forum posts.</string>
+    <string name="wizard_notifications_access">Notifications (required)</string>
+    <string name="wizard_notifications_access_description">Allows notifications for new Social Hub news, videos and forum posts, and for the XServer display activity while a game session is running. Required to continue setup. If no permission popup appears when you tap Grant, you will be taken to the system notification settings instead.</string>
     <string name="wizard_grant">Grant</string>
     <string name="wizard_granted">Granted</string>
     <string name="wizard_not_granted">Not granted</string>
@@ -514,12 +539,15 @@
     <string name="wizard_rootfs_installed">System files are installed.</string>
     <string name="wizard_tap_to_retry">Tap to retry.</string>
     <string name="wizard_need_files_permission">Please grant Files Access permission!</string>
+    <string name="wizard_need_notifications_permission">Please grant Notifications permission!</string>
     <string name="wizard_box64_title">Box64 Setup</string>
     <string name="wizard_box64_message">Choose the Box64 preset and manage the Box64 RC files. These are the same options found in Settings and the main menu and can be changed later.</string>
     <string name="wizard_container_title">Container Creation</string>
     <string name="wizard_container_message">Create your first container. This is the same setup as New Container and can be changed later. You may also proceed without creating one.</string>
     <string name="wizard_input_controls_title">Input Controls Setup</string>
     <string name="wizard_input_controls_message">Configure input controls. These are the same options found in the Input Controls menu and can be changed later.</string>
+    <string name="wizard_stores_title">Game Stores Setup</string>
+    <string name="wizard_stores_message">Sign in to your game store accounts now, so you can download your games straight from each store\'s library after setup. This is the same as the Game Stores menu and can be changed later; you can also skip this step.</string>
     <string name="wizard_finished_title">Setup Complete</string>
     <string name="wizard_finished_message">You\'re all set now! You can now ready to emulate the Windows apps and games set in your pocket! Next step, you can getting started by creating the container and then youre ready to use it by running the created container</string>
     <string name="wizard_next">Next</string>
@@ -591,7 +619,7 @@
     <string name="about_paypal">PayPal</string>
     <string name="about_kofi">Ko-Fi</string>
     <string name="about_buymeacoffee">Buy me a coffee</string>
-    <string name="about_credits_special_thanks">Special thanks to my digital AIs, &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; and &lt;a href="https://gemini.google.com"&gt;Gemini 3.8 Flash&lt;/a&gt;, for helping me implement many useful features in this Winlator mod</string>
+    <string name="about_credits_special_thanks">Special thanks to my digital AIs, &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; and &lt;a href="https://gemini.google.com"&gt;Gemini 4 Neon&lt;/a&gt;, for helping me implement many useful features in this Winlator mod</string>
     <string name="about_credits_glibc">GLIBC Patches by</string>
     <string name="about_credits_dgvoodoo">dgVoodoo</string>
     <string name="about_credits_vegas">Vegas by</string>
@@ -1247,7 +1275,7 @@
         <item quantity="one">%1$d reply</item>
         <item quantity="other">%1$d replies</item>
     </plurals>
-    <string name="panvk_driver_hint">The bundled Mesa PanVK 26.3 (upstream Mesa with kbase) is offered for Mali GPUs the FristOneRR package does not cover, including the newer CSF models. Mali GPUs listed by FristOneRR (e.g. Mali-G57) use the bundled FristOneRR 3.7 package. Termux-built packages such as 2.0-rc1 need libz.so.1/libzstd.so.1 and cannot load in this app.</string>
+    <string name="panvk_driver_hint">The bundled Mesa PanVK 26.3 (upstream Mesa with kbase) is offered for Mali GPUs the FristOneRR package does not cover, including the newer CSF models. Mali GPUs listed by FristOneRR (e.g. Mali-G57) use the bundled FristOneRR 4.0.1 package. Termux-built packages such as 2.0-rc1 need libz.so.1/libzstd.so.1 and cannot load in this app.</string>
     <string name="panvk_driver_unloadable">PanVK driver %1$s cannot load on this build (missing: %2$s). Select a different PanVK driver. Starting without PanVK.</string>
     <string name="panvk_driver_auto_switched">PanVK driver %1$s cannot load (missing: %2$s). Using %3$s instead.</string>
     <string name="panvk_driver_library_missing">PanVK driver %1$s has no Vulkan library; reinstall a complete driver package.</string>
@@ -1355,4 +1383,12 @@
     <string name="radio_stations">Radio Stations</string>
     <string name="select_radio_station">Select a radio station</string>
     <string name="music_player_hidden">The music player has been hidden from the screen. To show it, please go to the xserver menu and open the music player again.</string>
+    <string name="homepage_quick_actions">Quick actions</string>
+    <string name="continue_playing">Continue playing</string>
+    <string name="recently_played">Recently played</string>
+    <string name="last_played">Last played: %1$s</string>
+    <string name="last_used_containers">Last used containers</string>
+    <string name="last_used">Last used: %1$s</string>
+    <string name="shortcuts_count">%1$d shortcuts</string>
+    <string name="total_playtime">%1$s played</string>
 </resources>

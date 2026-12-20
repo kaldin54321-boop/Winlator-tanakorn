@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">วินลาตอร์@ฟรอสต์</string>
+    <string name="use_xr">"ใช้การผสาน OpenXR"</string>
+    <string name="primary_controller">"คอนโทรลเลอร์หลัก"</string>
+    <string name="left_controller">"คอนโทรลเลอร์ซ้าย"</string>
+    <string name="right_controller">"คอนโทรลเลอร์ขวา"</string>
+    <string name="controller_mapping">"การจับคู่ปุ่มคอนโทรลเลอร์"</string>
+    <string name="christmas_greeting_message">"สุขสันต์วันคริสต์มาสและสวัสดีปีใหม่ 2570🎄! เราขอให้คุณมีช่วงเทศกาลวันหยุดที่ยอดเยี่ยม ได้พักผ่อนอย่างผ่อนคลายไปกับเรา และเพลิดเพลินไปกับการเพิ่ม FPS ในทุกเกมในอีมูเลเตอร์นี้ในฐานะของขวัญคริสต์มาส"</string>
     <string name="run">เรียกใช้</string>
     <string name="edit">แก้ไข</string>
     <string name="remove">ลบ</string>
@@ -36,6 +42,7 @@
     <string name="binding_down">เชื่อมปุ่มลง</string>
     <string name="binding_left">เชื่อมปุ่มซ้าย</string>
     <string name="overlay_opacity">ความโปร่งแสงของปุ่ม</string>
+    <string name="control_style">สไตล์การควบคุม</string>
     <string name="opacity">ความโปร่งแสง</string>
     <string name="profile">โปรไฟล์</string>
     <string name="select_profile">เลือกโปรไฟล์</string>
@@ -459,13 +466,13 @@
     <string name="wizard_welcome_title">ยินดีต้อนรับสู่วินลาตอร์@ฟรอสต์</string>
     <string name="wizard_welcome_message">ยินดีต้อนรับสู่วินลาตอร์@ฟรอสต์! ม็อด Winlator อย่างเป็นทางการที่โด่งดังและล้ำสมัยที่สุด พร้อมฟีเจอร์ที่น่าตื่นเต้นมากมายที่รอให้คุณมาทดลองใช้งาน! มาเริ่มตั้งค่าอย่างรวดเร็วกันเลย</string>
     <string name="wizard_permissions_title">สิทธิ์การเข้าถึง</string>
-    <string name="wizard_permissions_message">วินลาตอร์@ฟรอสต์จำเป็นต้องใช้สิทธิ์เข้าถึงไฟล์เพื่อติดตั้งระบบ</string>
+    <string name="wizard_permissions_message">Winlator@Frost ต้องการการเข้าถึงไฟล์เพื่อติดตั้งไฟล์ระบบ (rootfs) สิทธิ์การเข้าถึงไฟล์หลักและสิทธิ์การแจ้งเตือนเป็นสิ่งจำเป็น การแจ้งเตือนยังใช้โดยกิจกรรมการแสดงผล XServer ระหว่างเซสชันเกม จึงต้องอนุญาตเพื่อดำเนินการต่อ สิทธิ์การเข้าถึงไฟล์ทั้งหมดเป็นทางเลือกและใช้เพื่อจัดการไฟล์ได้ง่ายขึ้นเท่านั้น</string>
     <string name="wizard_files_access">สิทธิ์เข้าถึงไฟล์ (จำเป็น)</string>
     <string name="wizard_files_access_description">อนุญาตให้ติดตั้งไฟล์ระบบ (rootfs)</string>
     <string name="wizard_all_files_access">สิทธิ์เข้าถึงไฟล์ทั้งหมด (ตัวเลือก)</string>
     <string name="wizard_all_files_access_description">อนุญาตให้จัดการไฟล์ในทุกโฟลเดอร์</string>
-    <string name="wizard_notifications_access">การแจ้งเตือน (แนะนำ)</string>
-    <string name="wizard_notifications_access_description">อนุญาตการแจ้งเตือนข่าว วิดีโอ และโพสต์ฟอรัมใหม่ใน Social Hub</string>
+    <string name="wizard_notifications_access">การแจ้งเตือน (จำเป็น)</string>
+    <string name="wizard_notifications_access_description">อนุญาตการแจ้งเตือนสำหรับข่าว วิดีโอ และโพสต์ฟอรัมใหม่ของ Social Hub และสำหรับกิจกรรมการแสดงผล XServer ระหว่างเซสชันเกม จำเป็นเพื่อดำเนินการตั้งค่าต่อ หากไม่มีป๊อปอัปการอนุญาตปรากฏเมื่อแตะให้สิทธิ์ คุณจะถูกนำไปยังการตั้งค่าการแจ้งเตือนของระบบแทน</string>
     <string name="wizard_grant">ยินยอม</string>
     <string name="wizard_granted">อนุญาตแล้ว</string>
     <string name="wizard_not_granted">ไม่อนุญาต</string>
@@ -552,7 +559,7 @@
     <string name="about_paypal">PayPal</string>
     <string name="about_kofi">Ko-Fi</string>
     <string name="about_buymeacoffee">Buy me a coffee</string>
-    <string name="about_credits_special_thanks">ขอขอบคุณเป็นพิเศษสำหรับ AI ดิจิทัลของผม &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; และ &lt;a href="https://gemini.google.com"&gt;Gemini 3.8 Flash&lt;/a&gt; ที่ช่วยฉผมในการใช้งานและพัฒนาสิ่งที่มีประโยชน์มากมายภายในวินลาตอร์@ฟรอสต์นี้</string>
+    <string name="about_credits_special_thanks">ขอขอบคุณเป็นพิเศษสำหรับ AI ดิจิทัลของผม &lt;a href="https://claude.ai"&gt;Claude Opus 5.5&lt;/a&gt; และ &lt;a href="https://gemini.google.com"&gt;Gemini 4 Neon&lt;/a&gt; ที่ช่วยฉผมในการใช้งานและพัฒนาสิ่งที่มีประโยชน์มากมายภายในวินลาตอร์@ฟรอสต์นี้</string>
     <string name="about_credits_glibc">พัตช์ GLIBC โดย</string>
     <string name="about_credits_dgvoodoo">dgVoodoo</string>
     <string name="about_credits_vegas">Vegas โดย</string>
@@ -1107,7 +1114,7 @@
         <item quantity="one">%1$d ความคิดเห็น</item>
         <item quantity="other">%1$d ความคิดเห็น</item>
     </plurals>
-    <string name="panvk_driver_hint">Mesa PanVK 26.3 ที่มาพร้อมแอป (Mesa upstream + kbase) มีไว้สำหรับ GPU Mali ที่แพ็กเกจ FristOneRR ไม่รองรับ รวมถึงรุ่น CSF ใหม่ๆ GPU Mali ที่ FristOneRR ระบุ (เช่น Mali-G57) ให้ใช้แพ็กเกจ FristOneRR 3.7 ที่มาพร้อมแอป แพ็กเกจที่สร้างด้วย Termux เช่น 2.0-rc1 ต้องใช้ libz.so.1/libzstd.so.1 และไม่สามารถโหลดในแอปนี้ได้</string>
+    <string name="panvk_driver_hint">Mesa PanVK 26.3 ที่มาพร้อมแอป (Mesa upstream + kbase) มีไว้สำหรับ GPU Mali ที่แพ็กเกจ FristOneRR ไม่รองรับ รวมถึงรุ่น CSF ใหม่ๆ GPU Mali ที่ FristOneRR ระบุ (เช่น Mali-G57) ให้ใช้แพ็กเกจ FristOneRR 4.0.1 ที่มาพร้อมแอป แพ็กเกจที่สร้างด้วย Termux เช่น 2.0-rc1 ต้องใช้ libz.so.1/libzstd.so.1 และไม่สามารถโหลดในแอปนี้ได้</string>
     <string name="panvk_driver_unloadable">ไม่สามารถโหลดไดรเวอร์ PanVK %1$s ในบิลด์นี้ได้ (ขาด: %2$s) โปรดเลือกไดรเวอร์ PanVK อื่น กำลังเริ่มโดยไม่มี PanVK</string>
     <string name="panvk_driver_auto_switched">ไม่สามารถโหลดไดรเวอร์ PanVK %1$s ได้ (ขาด: %2$s) กำลังใช้ %3$s แทน</string>
     <string name="panvk_driver_library_missing">ไดรเวอร์ PanVK %1$s ไม่มีไลบรารี Vulkan โปรดติดตั้งแพ็กเกจไดรเวอร์ที่สมบูรณ์อีกครั้ง</string>
@@ -1171,6 +1178,9 @@
     <string name="box64_wine11_auto_upgrade">Wine %1$s ต้องการ Box64 %2$s เพื่อการจัดเรียงหน่วยความจำที่ถูกต้อง โดยจะใช้แทน %3$s สำหรับเซสชันนี้</string>
     <string name="wine11_virgl_fallback">Wine 11 ต้องการเรนเดอเรอร์ VirGL OpenGL ในบิลด์นี้ (Gladio ไม่ได้ใช้ glXCreatePbuffer) กำลังใช้ VirGL สำหรับเซสชันนี้ โปรดเลือก VirGL เป็นไดรเวอร์ OpenGL ในการตั้งค่าคอนเทนเนอร์เพื่อใช้งานต่อ</string>
     <string name="box64_wine11_fallback">Box64 %1$s ทำให้ Wine %2$s ค้างเมื่อเริ่มทำงานในบิลด์นี้ — กำลังรัน Box64 %3$s แทนเพื่อให้เกมเปิดได้</string>
+    <string name="dxvk_system_unsupported_fallback">DXVK %1$s ไม่รองรับบนไดรเวอร์ Vulkan ของระบบสำหรับ GPU นี้ กำลังย้อนกลับไปใช้ DXVK %2$s</string>
+    <string name="enabled_async">เปิดใช้งาน Async</string>
+    <string name="enabled_async_cache">เปิดใช้งานแคช Async</string>
     <string name="fetch">ดึงข้อมูล</string>
     <string name="searching_game_info_online">กำลังค้นหาข้อมูลเกมออนไลน์…</string>
     <string name="game_info_not_found_online">ไม่พบข้อมูลเกมออนไลน์</string>
@@ -1356,4 +1366,15 @@
     <string name="file_location">ตำแหน่งไฟล์</string>
     <string name="native_resolution">ดั้งเดิม</string>
     <string name="async_pipeline_creation">การสร้างไปป์ไลน์แบบอะซิงโครนัส</string>
+    <string name="homepage_quick_actions">การดำเนินการด่วน</string>
+    <string name="continue_playing">เล่นต่อ</string>
+    <string name="recently_played">เพิ่งเล่นไป</string>
+    <string name="last_played">เล่นล่าสุด: %1$s</string>
+    <string name="total_playtime">เวลาเล่นทั้งหมด: %1$s</string>
+    <string name="wizard_stores_title">ตั้งค่าเกมสโตร์</string>
+    <string name="wizard_stores_message">ลงชื่อเข้าใช้บัญชีเกมสโตร์ของคุณเลยตอนนี้ เพื่อให้ดาวน์โหลดเกมจากไลบรารีของแต่ละสโตร์ได้โดยตรงหลังตั้งค่าเสร็จ นี่คือเมนูเกมสโตร์แบบเดียวกันและเปลี่ยนแปลงได้ภายหลัง คุณยังสามารถข้ามขั้นตอนนี้ได้อีกด้วย</string>
+    <string name="wizard_need_notifications_permission">โปรดอนุญาตสิทธิ์การแจ้งเตือน!</string>
+    <string name="last_used_containers">คอนเทนเนอร์ที่ใช้ล่าสุด</string>
+    <string name="last_used">ใช้ล่าสุด: %1$s</string>
+    <string name="shortcuts_count">ทางลัด %1$d รายการ</string>
 </resources>

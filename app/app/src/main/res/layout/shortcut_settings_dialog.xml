@@ -96,10 +96,26 @@
                 android:visibility="gone" />
         </LinearLayout>
 
+        <TextView
+            android:textColor="?attr/colorPrimaryText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/screen_size" />
+
+        <Spinner
+            style="@style/ComboBox"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:id="@+id/SScreenSize"
+            android:entries="@array/screen_size_entries" />
+
         <LinearLayout
+            android:id="@+id/LLCustomScreenSize"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -111,70 +127,44 @@
                     android:textColor="?attr/colorPrimaryText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/screen_size" />
+                    android:text="@string/width" />
 
-                <Spinner
-                    style="@style/ComboBox"
+                <EditText
+                    style="@style/EditText"
                     android:layout_width="match_parent"
-                    android:layout_height="44dp"
-                    android:id="@+id/SScreenSize"
-                    android:entries="@array/screen_size_entries" />
+                    android:id="@+id/ETScreenWidth"
+                    android:inputType="number" />
             </LinearLayout>
 
-            <LinearLayout
-                android:id="@+id/LLCustomScreenSize"
+            <TextView
+                android:textColor="?attr/colorPrimaryText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:visibility="gone">
+                android:textStyle="bold"
+                android:textSize="18dp"
+                android:layout_gravity="bottom"
+                android:layout_marginLeft="6dp"
+                android:layout_marginRight="6dp"
+                android:layout_marginBottom="4dp"
+                android:text="x" />
 
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:textColor="?attr/colorPrimaryText"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/width" />
-
-                    <EditText
-                        style="@style/EditText"
-                        android:layout_width="78dp"
-                        android:id="@+id/ETScreenWidth"
-                        android:inputType="number" />
-                </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
                 <TextView
                     android:textColor="?attr/colorPrimaryText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textStyle="bold"
-                    android:textSize="18dp"
-                    android:layout_gravity="bottom"
-                    android:layout_marginLeft="2dp"
-                    android:layout_marginRight="2dp"
-                    android:layout_marginBottom="4dp"
-                    android:text="x" />
+                    android:text="@string/height" />
 
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:textColor="?attr/colorPrimaryText"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/height" />
-
-                    <EditText
-                        style="@style/EditText"
-                        android:layout_width="78dp"
-                        android:id="@+id/ETScreenHeight"
-                        android:inputType="number" />
-                </LinearLayout>
+                <EditText
+                    style="@style/EditText"
+                    android:layout_width="match_parent"
+                    android:id="@+id/ETScreenHeight"
+                    android:inputType="number" />
             </LinearLayout>
         </LinearLayout>
 
@@ -182,19 +172,21 @@
             android:textColor="?attr/colorPrimaryText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:text="@string/graphics_driver" />
 
         <LinearLayout
             android:id="@+id/LLGraphicsDriver"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical" />
+            android:orientation="vertical" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
 
             <TextView
                 android:textColor="?attr/colorPrimaryText"
@@ -215,13 +207,13 @@
             android:id="@+id/LLDXWrapper"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical" />
+            android:orientation="vertical" />
 
         <TextView
             android:textColor="?attr/colorPrimaryText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:text="@string/audio_driver" />
 
         <LinearLayout
@@ -230,18 +222,24 @@
             android:orientation="horizontal"
             android:gravity="center_vertical">
 
+            <!-- Data holder only: the visible dropdown is the modern
+                 TaggedSelectionBox added in code (same widget as the
+                 graphics/DX pickers above), with its compact settings button. -->
             <Spinner
                 style="@style/ComboBox"
                 android:layout_width="0dp"
-                android:layout_weight="1"
+                android:layout_height="0dp"
                 android:id="@+id/SAudioDriver"
-                android:entries="@array/audio_driver_entries" />
+                android:entries="@array/audio_driver_entries"
+                android:visibility="gone" />
 
-            <ImageButton
-                style="@style/ListMenuButton"
-                android:id="@+id/BTAudioDriverConfig"
-                android:padding="6dp"
-                android:src="@drawable/icon_audio_settings" />
+            <LinearLayout
+                android:id="@+id/LLSoundDriver"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="horizontal"
+                android:gravity="center_vertical" />
         </LinearLayout>
 
         <com.google.android.material.tabs.TabLayout
@@ -250,10 +248,13 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="4dp"
-            android:background="@drawable/tab_layout_background"
-            app:tabTextColor="?attr/tabTextColor"
-            app:tabGravity="center"
-            app:tabMode="auto">
+            android:background="@android:color/transparent"
+            app:tabIndicatorColor="?attr/colorAccent"
+            app:tabIndicatorHeight="3dp"
+            app:tabSelectedTextColor="?attr/colorPrimaryText"
+            app:tabTextColor="?attr/colorSecondaryText"
+            app:tabGravity="start"
+            app:tabMode="scrollable">
 
             <com.google.android.material.tabs.TabItem
                 android:layout_width="match_parent"

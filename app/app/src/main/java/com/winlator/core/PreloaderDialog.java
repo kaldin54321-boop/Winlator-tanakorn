@@ -2,17 +2,31 @@ package com.winlator.core;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.graphics.Bitmap;
-import android.view.View;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
-import android.widget.ImageView;
-import android.widget.TextView;
+import android.widget.FrameLayout;
 
-import com.winlator.R;
+import androidx.activity.ComponentActivity;
+import androidx.compose.ui.platform.ComposeView;
 
+import com.winlator.ui.DialogComposeOwners;
+import com.winlator.ui.LoadingDialogUI;
+import com.winlator.ui.PreloaderDialogState;
+import com.winlator.ui.theme.AppThemeState;
+
+/**
+ * Full-screen loading overlay, now rendered in Compose (see LoadingDialogUI).
+ * The public API is unchanged so existing callers keep working as-is.
+ */
 public class PreloaderDialog {
     private final Activity activity;
+    private final PreloaderDialogState state = new PreloaderDialogState();
     private Dialog dialog;
 
     public PreloaderDialog(Activity activity) {
@@ -21,16 +35,25 @@ public class PreloaderDialog {
 
     private void create() {
         if (dialog != null) return;
+        AppThemeState.init(activity.getApplicationContext());
         dialog = new Dialog(activity, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setCancelable(false);
         dialog.setCanceledOnTouchOutside(false);
-        dialog.setContentView(R.layout.preloader_dialog);
+
+        ComposeView composeView = new ComposeView(activity);
+        LoadingDialogUI.bindPreloader(composeView, state);
+        dialog.setContentView(composeView, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         Window window = dialog.getWindow();
         if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
             window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+
+            ComponentActivity owner = findComponentActivity(activity);
+            if (owner != null) DialogComposeOwners.bind(composeView, owner, window);
         }
     }
 
@@ -46,15 +69,8 @@ public class PreloaderDialog {
         if (isShowing()) return;
         close();
         if (dialog == null) create();
-        ((TextView)dialog.findViewById(R.id.TextView)).setText(text);
-
-        ImageView imageView = dialog.findViewById(R.id.ImageView);
-        if (icon != null) {
-            imageView.setImageBitmap(icon);
-            imageView.setVisibility(View.VISIBLE);
-        }
-        else imageView.setVisibility(View.GONE);
-
+        state.setText(text != null ? text.toString() : "");
+        state.setIcon(icon);
         dialog.show();
     }
 
@@ -85,5 +101,14 @@ public class PreloaderDialog {
 
     public boolean isShowing() {
         return dialog != null && dialog.isShowing();
+    }
+
+    private static ComponentActivity findComponentActivity(Context context) {
+        Context current = context;
+        while (current != null && !(current instanceof ComponentActivity)) {
+            if (current instanceof ContextWrapper) current = ((ContextWrapper)current).getBaseContext();
+            else return null;
+        }
+        return (ComponentActivity)current;
     }
 }

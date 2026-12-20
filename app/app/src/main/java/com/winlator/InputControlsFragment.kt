@@ -76,6 +76,7 @@ import com.winlator.core.AppUtils
 import com.winlator.core.Callback
 import com.winlator.core.FileUtils
 import com.winlator.core.HttpUtils
+import com.winlator.inputcontrols.ControlsIconStyle
 import com.winlator.inputcontrols.ControlsProfile
 import com.winlator.inputcontrols.ExternalController
 import com.winlator.inputcontrols.IconPackManager
@@ -110,7 +111,9 @@ class InputControlsFragment @JvmOverloads constructor(
     private val profilesState = mutableStateOf<List<ControlsProfile>>(emptyList())
     private val controllersState = mutableStateOf<List<ExternalController>>(emptyList())
     private val disableMouseChecked = mutableStateOf(false)
+    private val vibrationChecked = mutableStateOf(false)
     private val iconPackText = mutableStateOf<String?>(null)
+    private val iconStyle = mutableStateOf(ControlsIconStyle.FUSION)
 
     private var cursorSpeedBar: SeekBar? = null
     private var overlayOpacityBar: SeekBar? = null
@@ -130,6 +133,7 @@ class InputControlsFragment @JvmOverloads constructor(
         setHasOptionsMenu(false)
         manager = InputControlsManager(requireContext())
         preferences = PreferenceManager.getDefaultSharedPreferences(requireContext())
+        iconStyle.value = ControlsIconStyle.fromKey(preferences.getString(ControlsIconStyle.PREF_KEY, null))
         currentProfile = if (selectedProfileId > 0) manager.getProfile(selectedProfileId) else null
         loadProfileSpinner()
     }
@@ -150,11 +154,15 @@ class InputControlsFragment @JvmOverloads constructor(
                         selectedProfileIndex = if (profileIndex >= 0) profileIndex + 1 else 0,
                         controllers = controllersState.value,
                         disableMouseChecked = disableMouseChecked.value,
+                        vibrationChecked = vibrationChecked.value,
                         iconPackText = iconPackText.value,
+                        iconStyle = iconStyle.value,
                         onProfileSelected = ::onProfileSelected,
                         onCursorBarCreated = ::onCursorBarCreated,
                         onOverlayBarCreated = ::onOverlayBarCreated,
                         onDisableMouseChange = ::onDisableMouseChange,
+                        onVibrationChange = ::onVibrationChange,
+                        onIconStyleChange = ::onIconStyleChange,
                         onAddProfile = ::addProfile,
                         onEditProfile = ::editProfile,
                         onDuplicateProfile = ::duplicateProfile,
@@ -235,10 +243,12 @@ class InputControlsFragment @JvmOverloads constructor(
         if (profile != null) {
             cursorSpeedBar?.value = profile.cursorSpeed * 100f
             disableMouseChecked.value = profile.isDisableMouseInput
+            vibrationChecked.value = profile.isVibration
         }
         else {
             cursorSpeedBar?.value = 100f
             disableMouseChecked.value = false
+            vibrationChecked.value = false
         }
         reloadExternalControllers()
     }
@@ -249,6 +259,19 @@ class InputControlsFragment @JvmOverloads constructor(
             profile.setDisableMouseInput(isChecked)
             profile.save()
         }
+    }
+
+    private fun onVibrationChange(isChecked: Boolean) {
+        vibrationChecked.value = isChecked
+        currentProfile?.let { profile ->
+            profile.setVibration(isChecked)
+            profile.save()
+        }
+    }
+
+    private fun onIconStyleChange(style: ControlsIconStyle) {
+        iconStyle.value = style
+        preferences.edit().putString(ControlsIconStyle.PREF_KEY, style.key()).apply()
     }
 
     private fun reloadExternalControllers() {
@@ -495,11 +518,15 @@ private fun InputControlsScreen(
     selectedProfileIndex: Int,
     controllers: List<ExternalController>,
     disableMouseChecked: Boolean,
+    vibrationChecked: Boolean,
     iconPackText: String?,
+    iconStyle: ControlsIconStyle,
     onProfileSelected: (Int) -> Unit,
     onCursorBarCreated: (SeekBar) -> Unit,
     onOverlayBarCreated: (SeekBar) -> Unit,
     onDisableMouseChange: (Boolean) -> Unit,
+    onVibrationChange: (Boolean) -> Unit,
+    onIconStyleChange: (ControlsIconStyle) -> Unit,
     onAddProfile: () -> Unit,
     onEditProfile: () -> Unit,
     onDuplicateProfile: () -> Unit,
@@ -607,10 +634,53 @@ private fun InputControlsScreen(
         )
         LegacyInputSeekBar(onCreated = onOverlayBarCreated)
 
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = stringResource(R.string.control_style),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ControlsIconStyle.values().forEach { style ->
+                val label = stringResource(
+                    when (style) {
+                        ControlsIconStyle.FUSION -> R.string.control_style_fusion
+                        ControlsIconStyle.GLASS -> R.string.control_style_glass
+                        ControlsIconStyle.NEON -> R.string.control_style_neon
+                    }
+                )
+                if (style == iconStyle) {
+                    Button(onClick = { onIconStyleChange(style) }, modifier = Modifier.weight(1f)) {
+                        Text(label)
+                    }
+                }
+                else {
+                    OutlinedButton(onClick = { onIconStyleChange(style) }, modifier = Modifier.weight(1f)) {
+                        Text(label)
+                    }
+                }
+            }
+        }
+
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             Checkbox(checked = disableMouseChecked, onCheckedChange = onDisableMouseChange)
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = stringResource(R.string.disable_mouse_input),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = vibrationChecked, onCheckedChange = onVibrationChange)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.enable_vibration),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )

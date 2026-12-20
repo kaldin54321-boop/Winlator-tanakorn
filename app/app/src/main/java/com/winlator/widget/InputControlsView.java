@@ -1,6 +1,7 @@
 package com.winlator.widget;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -12,19 +13,27 @@ import android.graphics.PointF;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.media.AudioManager;
+import android.os.Build;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
+import androidx.preference.PreferenceManager;
+
 import com.winlator.inputcontrols.Binding;
 import com.winlator.inputcontrols.ControlElement;
+import com.winlator.inputcontrols.ControlsIconStyle;
 import com.winlator.inputcontrols.ControlsProfile;
 import com.winlator.inputcontrols.ExternalController;
 import com.winlator.inputcontrols.ExternalControllerBinding;
 import com.winlator.inputcontrols.GamepadState;
 import com.winlator.inputcontrols.IconPackManager;
+import com.winlator.inputcontrols.VisualStyle;
 import com.winlator.math.Mathf;
 import com.winlator.winhandler.WinHandler;
 import com.winlator.xserver.Pointer;
@@ -38,7 +47,10 @@ import java.util.Timer;
 import java.util.TimerTask;
 
 public class InputControlsView extends View {
-    public static final float DEFAULT_OVERLAY_OPACITY = 0.4f;
+    // GameHub style maps opacity linearly, so the old 0.4 looked half-faded.
+    // WinHub uses 0.75 to keep the on-screen pad readable by default.
+    public static final float DEFAULT_OVERLAY_OPACITY = 0.75f;
+    private static final int TOUCH_VIBRATION_DURATION_MS = 30;
     private boolean editMode = false;
     private boolean inGameEditor = false;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -56,6 +68,8 @@ public class InputControlsView extends View {
     private ControlElement selectedElement;
     private ControlsProfile profile;
     private float overlayOpacity = DEFAULT_OVERLAY_OPACITY;
+    private VisualStyle visualStyle = VisualStyle.GAMEHUB;
+    private ControlsIconStyle iconStyle = ControlsIconStyle.FUSION;
     private TouchpadView touchpadView;
     private XServer xServer;
     private final Bitmap[] icons = new Bitmap[18];
@@ -64,6 +78,7 @@ public class InputControlsView extends View {
     private final PointF mouseMoveOffset = new PointF();
     private boolean showTouchscreenControls = true;
     private boolean controllerHidden = false;
+    private Vibrator vibrator;
 
     public InputControlsView(Context context) {
         super(context);
@@ -72,6 +87,9 @@ public class InputControlsView extends View {
         setFocusableInTouchMode(true);
         setBackgroundColor(0x00000000);
         setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
+        iconStyle = ControlsIconStyle.fromKey(preferences.getString(ControlsIconStyle.PREF_KEY, null));
+        paint.setAntiAlias(true);
     }
 
     public void setEditMode(boolean editMode) {
@@ -97,10 +115,29 @@ public class InputControlsView extends View {
 
     public void setOverlayOpacity(float overlayOpacity) {
         this.overlayOpacity = overlayOpacity;
+        invalidate();
     }
 
     public float getOverlayOpacity() {
         return overlayOpacity;
+    }
+
+    public VisualStyle getVisualStyle() {
+        return visualStyle;
+    }
+
+    public void setVisualStyle(VisualStyle style) {
+        visualStyle = style != null ? style : VisualStyle.GAMEHUB;
+        invalidate();
+    }
+
+    public ControlsIconStyle getIconStyle() {
+        return iconStyle;
+    }
+
+    public void setIconStyle(ControlsIconStyle style) {
+        iconStyle = style != null ? style : ControlsIconStyle.FUSION;
+        invalidate();
     }
 
     public int getSnappingSize() {
@@ -302,6 +339,23 @@ public class InputControlsView extends View {
         createMouseMoveTimer();
     }
 
+    private Vibrator getVibrator() {
+        if (vibrator == null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                VibratorManager manager = (VibratorManager)getContext().getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                vibrator = manager != null ? manager.getDefaultVibrator() : null;
+            }
+            else vibrator = (Vibrator)getContext().getSystemService(Context.VIBRATOR_SERVICE);
+        }
+        return vibrator;
+    }
+
+    private void vibrateTouchFeedback() {
+        Vibrator vibrator = getVibrator();
+        if (vibrator == null || !vibrator.hasVibrator()) return;
+        vibrator.vibrate(VibrationEffect.createOneShot(TOUCH_VIBRATION_DURATION_MS, VibrationEffect.DEFAULT_AMPLITUDE));
+    }
+
     public int getMaxWidth() {
         return (int)Mathf.roundTo(getWidth(), snappingSize);
     }
@@ -433,6 +487,7 @@ public class InputControlsView extends View {
                             touchpadView.setPointerButtonLeftEnabled(false);
                         }
                     }
+                    if (handled && profile.isVibration()) vibrateTouchFeedback();
                     if (!handled) touchpadView.onTouchEvent(event);
                     break;
                 }

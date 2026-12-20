@@ -1,5 +1,6 @@
 package com.winlator.store;
 
+import com.winlator.ControllerActivity;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -23,7 +24,7 @@ import com.winlator.R;
  * Launched from the side menu (ID=10).
  * On resume (return from GogLoginActivity) refreshes the card visibility.
  */
-public class GogMainActivity extends Activity {
+public class GogMainActivity extends ControllerActivity {
 
     private LinearLayout loginCard;
     private LinearLayout loggedInCard;

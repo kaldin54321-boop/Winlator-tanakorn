@@ -513,7 +513,7 @@ public class ForumsFragment extends Fragment {
                 ctx.getString(com.winlator.R.string.socialhub_edit),
                 ctx.getString(com.winlator.R.string.socialhub_delete),
         };
-        new AlertDialog.Builder(ctx)
+        new com.winlator.widget.ControllerAlertDialogBuilder(ctx)
                 .setTitle(shorten(reply.body, 40))
                 .setItems(items, (d, which) -> {
                     if (which == 0) showEditReplyDialog(post, reply);
@@ -872,7 +872,7 @@ public class ForumsFragment extends Fragment {
         attachRow.addView(attachVideo, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         form.addView(attachRow);
 
-        new AlertDialog.Builder(ctx)
+        new com.winlator.widget.ControllerAlertDialogBuilder(ctx)
                 .setTitle(ctx.getString(com.winlator.R.string.socialhub_new_forum))
                 .setView(form)
                 .setPositiveButton(android.R.string.ok, (d, w) -> {
@@ -946,7 +946,7 @@ public class ForumsFragment extends Fragment {
         form.addView(etEmail);
         form.addView(etBody);
 
-        new AlertDialog.Builder(ctx)
+        new com.winlator.widget.ControllerAlertDialogBuilder(ctx)
                 .setTitle(ctx.getString(com.winlator.R.string.socialhub_reply_to, shorten(post.title, 30)))
                 .setView(form)
                 .setPositiveButton(android.R.string.ok, (d, w) -> {
@@ -1003,7 +1003,7 @@ public class ForumsFragment extends Fragment {
                 ctx.getString(com.winlator.R.string.socialhub_edit),
                 ctx.getString(com.winlator.R.string.socialhub_delete),
         };
-        new AlertDialog.Builder(ctx)
+        new com.winlator.widget.ControllerAlertDialogBuilder(ctx)
                 .setTitle(shorten(post.title, 40))
                 .setItems(items, (d, which) -> {
                     if (which == 1) showEditPostDialog(post);
@@ -1044,7 +1044,7 @@ public class ForumsFragment extends Fragment {
         form.addView(etBody);
         form.addView(etEmail);
 
-        new AlertDialog.Builder(ctx)
+        new com.winlator.widget.ControllerAlertDialogBuilder(ctx)
                 .setTitle(ctx.getString(com.winlator.R.string.socialhub_edit_forum))
                 .setView(form)
                 .setPositiveButton(android.R.string.ok, (d, w) -> {
@@ -1096,7 +1096,7 @@ public class ForumsFragment extends Fragment {
                     Toast.LENGTH_LONG).show();
             return;
         }
-        new AlertDialog.Builder(ctx)
+        new com.winlator.widget.ControllerAlertDialogBuilder(ctx)
                 .setTitle(ctx.getString(com.winlator.R.string.socialhub_delete))
                 .setMessage(ctx.getString(com.winlator.R.string.socialhub_delete_forum_confirm))
                 .setPositiveButton(android.R.string.ok, (d, w) -> askEmailAndDeletePost(post))
@@ -1115,7 +1115,7 @@ public class ForumsFragment extends Fragment {
             if (known != null && !known.isEmpty()) etEmail.setText(known);
         } catch (Exception ignored) {}
         form.addView(etEmail);
-        new AlertDialog.Builder(ctx)
+        new com.winlator.widget.ControllerAlertDialogBuilder(ctx)
                 .setTitle(ctx.getString(com.winlator.R.string.socialhub_delete))
                 .setView(form)
                 .setPositiveButton(android.R.string.ok, (d, w) -> {
@@ -1170,7 +1170,7 @@ public class ForumsFragment extends Fragment {
         form.addView(etBody);
         form.addView(etEmail);
 
-        new AlertDialog.Builder(ctx)
+        new com.winlator.widget.ControllerAlertDialogBuilder(ctx)
                 .setTitle(ctx.getString(com.winlator.R.string.socialhub_edit_reply))
                 .setView(form)
                 .setPositiveButton(android.R.string.ok, (d, w) -> {
@@ -1229,7 +1229,7 @@ public class ForumsFragment extends Fragment {
             if (known != null && !known.isEmpty()) etEmail.setText(known);
         } catch (Exception ignored) {}
         form.addView(etEmail);
-        new AlertDialog.Builder(ctx)
+        new com.winlator.widget.ControllerAlertDialogBuilder(ctx)
                 .setTitle(ctx.getString(com.winlator.R.string.socialhub_delete))
                 .setMessage(ctx.getString(com.winlator.R.string.socialhub_delete_reply_confirm))
                 .setView(form)

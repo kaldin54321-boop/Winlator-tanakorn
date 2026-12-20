@@ -1,5 +1,6 @@
 package com.winlator.store
 
+import com.winlator.ControllerActivity
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
@@ -26,7 +27,7 @@ import com.google.zxing.qrcode.QRCodeWriter
  *     → onSuccess()       → navigate to SteamGamesActivity
  *     → onFailure()       → show error + retry button
  */
-class QrLoginActivity : Activity(), SteamQrAuthManager.QrAuthListener {
+class QrLoginActivity : ControllerActivity(), SteamQrAuthManager.QrAuthListener {
 
     private lateinit var qrImage: ImageView
     private lateinit var tvStatus: TextView

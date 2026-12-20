@@ -15,7 +15,7 @@ import com.winlator.core.AppUtils;
 
 import java.io.File;
 
-public class CustomFilePickerActivity extends AppCompatActivity {
+public class CustomFilePickerActivity extends com.winlator.ControllerAppCompatActivity {
 
     private File currentDirectory;
     private RecyclerView recyclerView;

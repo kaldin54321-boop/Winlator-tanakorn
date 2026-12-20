@@ -3,6 +3,11 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:icon="@drawable/icon_social_hub"
+        android:id="@+id/menu_item_online_game_configs"
+        android:title="@string/socialhub_tab_game_configs"
+        app:showAsAction="ifRoom" />
+    <item
         android:icon="@drawable/icon_action_bar_list"
         android:id="@+id/menu_item_view_style"
         android:title="@string/view_style"

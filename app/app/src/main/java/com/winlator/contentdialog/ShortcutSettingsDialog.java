@@ -38,19 +38,34 @@ import com.winlator.core.WineUtils;
 import com.winlator.inputcontrols.ControlsProfile;
 import com.winlator.inputcontrols.InputControlsManager;
 import com.winlator.socialhub.NetUtils;
+import com.winlator.ui.ModernSpinnerHostView;
 import com.winlator.widget.EnvVarsView;
+import com.winlator.widget.TaggedSelectionBox;
 import com.winlator.win32.MSLink;
 import com.winlator.win32.PEParser;
 import com.winlator.winhandler.GamepadHandler;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.concurrent.Executors;
 
 public class ShortcutSettingsDialog extends ContentDialog {
     private final ShortcutsFragment fragment;
     private final Shortcut shortcut;
     private InputControlsManager inputControlsManager;
+    // Advanced/EnvVars tab contents load lazily on first show (or at
+    // confirm): their spinner loaders scan component/profile dirs and
+    // parse every controls profile, which used to block dialog opening.
+    private EnvVarsView envVarsView;
+    private boolean envVarsTabCreated;
+    private boolean advancedTabLoaded;
+    private Spinner sBox64Preset;
+    private Spinner sBox64Version;
+    private Spinner sRCFile;
+    private Spinner sControlsProfile;
+    private final int[] rcfileIds = {0};
+    private String containerBox64Version;
 
     public ShortcutSettingsDialog(ShortcutsFragment fragment, Shortcut shortcut) {
         super(fragment.getContext(), R.layout.shortcut_settings_dialog);
@@ -177,9 +192,27 @@ public class ShortcutSettingsDialog extends ContentDialog {
         final Spinner sAudioDriver = findViewById(R.id.SAudioDriver);
         AppUtils.setSpinnerSelectionFromIdentifier(sAudioDriver, shortcut.getExtra("audioDriver", shortcut.container.getAudioDriver()));
 
-        final View vAudioDriverConfig = findViewById(R.id.BTAudioDriverConfig);
+        // Modern dropdown matching the graphics/DX pickers in this dialog:
+        // a TaggedSelectionBox whose compact settings button opens the audio
+        // configuration. The hidden spinner above stays the data holder the
+        // confirm callback reads, and the detached holder view carries the
+        // audio config tag for the dialog (same contract as the ImageButton).
+        final View vAudioDriverConfig = new View(context);
         vAudioDriverConfig.setTag(shortcut.getExtra("audioDriverConfig", shortcut.container.getAudioDriverConfig()));
-        vAudioDriverConfig.setOnClickListener((v) -> (new AudioDriverConfigDialog(v)).show());
+        final String[] audioDriverItems = context.getResources().getStringArray(R.array.audio_driver_entries);
+        TaggedSelectionBox audioDriverBox = new TaggedSelectionBox(context);
+        // No internal label: the section TextView above already says
+        // "Audio Driver" (per-API boxes keep internal labels like container settings).
+        audioDriverBox.setButtonIcon(R.drawable.icon_audio_settings);
+        audioDriverBox.setItems(audioDriverItems);
+        audioDriverBox.setSelectedItem(String.valueOf(sAudioDriver.getSelectedItem()));
+        audioDriverBox.setButtonVisible(true);
+        audioDriverBox.setOnItemSelectedListener((item) -> {
+            int index = Arrays.asList(audioDriverItems).indexOf(item);
+            if (index >= 0) sAudioDriver.setSelection(index);
+        });
+        audioDriverBox.setOnButtonClickListener(() -> (new AudioDriverConfigDialog(vAudioDriverConfig)).show());
+        ((LinearLayout)findViewById(R.id.LLSoundDriver)).addView(audioDriverBox);
 
         final CheckBox cbForceFullscreen = findViewById(R.id.CBForceFullscreen);
         cbForceFullscreen.setChecked(shortcut.getExtra("forceFullscreen", "0").equals("1"));
@@ -187,25 +220,14 @@ public class ShortcutSettingsDialog extends ContentDialog {
         final CheckBox cbFullscreenStretched = findViewById(R.id.CBFullscreenStretched);
         cbFullscreenStretched.setChecked(shortcut.getExtra("fullscreenStretched", "0").equals("1"));
 
-        final Spinner sBox64Preset = findViewById(R.id.SBox64Preset);
-        Box64PresetManager.loadSpinner(sBox64Preset, shortcut.getExtra("box64Preset", shortcut.container.getBox64Preset()));
+        sBox64Preset = findViewById(R.id.SBox64Preset);
 
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
-        final String containerBox64Version = shortcut.container.getBox64Version() != null ? shortcut.container.getBox64Version() : preferences.getString("box64_version", DefaultVersion.BOX64);
-        final Spinner sBox64Version = findViewById(R.id.SBox64Version);
-        GeneralComponents.loadSpinner(GeneralComponents.Type.BOX64, sBox64Version,
-            shortcut.getExtra("box64Version", containerBox64Version), DefaultVersion.BOX64);
+        containerBox64Version = shortcut.container.getBox64Version() != null ? shortcut.container.getBox64Version() : preferences.getString("box64_version", DefaultVersion.BOX64);
+        sBox64Version = findViewById(R.id.SBox64Version);
 
-        final Spinner sRCFile = findViewById(R.id.SRCFile);
-        final int[] rcfileIds = {0};
-        RCManager rcManager = new RCManager(context);
-        String rcfileId = shortcut.getExtra("rcfileId", String.valueOf(shortcut.container.getRCFileId()));
-        RCManager.loadRCFileSpinner(rcManager, RCManager.parseRCFileId(rcfileId, shortcut.container.getRCFileId()), sRCFile, id -> {
-            rcfileIds[0] = id;
-        });
-
-        final Spinner sControlsProfile = findViewById(R.id.SControlsProfile);
-        loadControlsProfileSpinner(sControlsProfile, shortcut.getExtra("controlsProfile", "0"));
+        sRCFile = findViewById(R.id.SRCFile);
+        sControlsProfile = findViewById(R.id.SControlsProfile);
 
         final Spinner sDInputMapperType = findViewById(R.id.SDInputMapperType);
         sDInputMapperType.setSelection(Byte.parseByte(shortcut.getExtra("dinputMapperType", String.valueOf(GamepadHandler.DINPUT_MAPPER_TYPE_XINPUT))));
@@ -230,9 +252,11 @@ public class ShortcutSettingsDialog extends ContentDialog {
         }
 
         ContainerDetailFragment.createWinComponentsTab(getContentView(), shortcut.getExtra("wincomponents", shortcut.container.getWinComponents()));
-        final EnvVarsView envVarsView = createEnvVarsTab();
 
-        AppUtils.setupTabLayout(getContentView(), R.id.TabLayout, R.id.LLTabWinComponents, R.id.LLTabEnvVars, R.id.LLTabAdvanced);
+        AppUtils.setupTabLayout(getContentView(), R.id.TabLayout, tabResId -> {
+            if (tabResId == R.id.LLTabAdvanced) ensureAdvancedTabLoaded();
+            else if (tabResId == R.id.LLTabEnvVars) ensureEnvVarsTabCreated();
+        }, R.id.LLTabWinComponents, R.id.LLTabEnvVars, R.id.LLTabAdvanced);
 
         findViewById(R.id.BTNameMenu).setOnClickListener((v) -> {
             File peFile = null;
@@ -268,6 +292,8 @@ public class ShortcutSettingsDialog extends ContentDialog {
         });
 
         setOnConfirmCallback(() -> {
+            ensureAdvancedTabLoaded();
+            ensureEnvVarsTabCreated();
             String name = etName.getText().toString().trim();
             String graphicsDriver = graphicsDriverPicker.getGraphicsDriver();
             String dxwrapper = dxwrapperPicker.getDXWrapper();
@@ -354,13 +380,54 @@ public class ShortcutSettingsDialog extends ContentDialog {
         fragment.refreshContent();
     }
 
+    private void ensureAdvancedTabLoaded() {
+        if (advancedTabLoaded) return;
+        advancedTabLoaded = true;
+        final Context context = fragment.getContext();
+        Box64PresetManager.loadSpinner(sBox64Preset, shortcut.getExtra("box64Preset", shortcut.container.getBox64Preset()));
+        GeneralComponents.loadSpinner(GeneralComponents.Type.BOX64, sBox64Version,
+            shortcut.getExtra("box64Version", containerBox64Version), DefaultVersion.BOX64);
+        RCManager rcManager = new RCManager(context);
+        String rcfileId = shortcut.getExtra("rcfileId", String.valueOf(shortcut.container.getRCFileId()));
+        RCManager.loadRCFileSpinner(rcManager, RCManager.parseRCFileId(rcfileId, shortcut.container.getRCFileId()), sRCFile, id -> {
+            rcfileIds[0] = id;
+        });
+        loadControlsProfileSpinner(sControlsProfile, shortcut.getExtra("controlsProfile", "0"));
+        refreshSpinnerHosts(sBox64Preset, sBox64Version, sRCFile, sControlsProfile);
+    }
+
+    // The visible dropdowns are ModernSpinnerHostViews wrapping the hidden
+    // spinners above; a host re-reads its spinner's adapter on attach and
+    // on visibility changes. The tab layout makes this tab VISIBLE before
+    // onShowTab fires, so the hosts already refreshed from empty adapters
+    // by the time the loaders run — toggle each host to force the re-read
+    // (final visibility unchanged, same frame, no flicker).
+    private void refreshSpinnerHosts(Spinner... spinners) {
+        for (Spinner spinner : spinners) {
+            if (spinner != null && spinner.getParent() instanceof ModernSpinnerHostView) {
+                View host = (View)spinner.getParent();
+                if (host.getVisibility() == View.VISIBLE) {
+                    host.setVisibility(View.GONE);
+                    host.setVisibility(View.VISIBLE);
+                }
+            }
+        }
+    }
+
+    private void ensureEnvVarsTabCreated() {
+        if (envVarsTabCreated) return;
+        envVarsTabCreated = true;
+        envVarsView = createEnvVarsTab();
+    }
+
     private EnvVarsView createEnvVarsTab() {
         final View view = getContentView();
         final Context context = view.getContext();
         final EnvVarsView envVarsView = view.findViewById(R.id.EnvVarsView);
         EnvVars envVars = new EnvVars(shortcut.getExtra("envVars"));
-        // DXVK_HUD, TU_DEBUG, LC_ALL, TZ, and MESA_VK_WSI_PRESENT_MODE are managed by their configuration dialogs or settings.
+        // DXVK_HUD, DXVK_ASYNC, TU_DEBUG, LC_ALL, TZ, and MESA_VK_WSI_PRESENT_MODE are managed by their configuration dialogs or settings.
         envVars.remove("DXVK_HUD");
+        envVars.remove("DXVK_ASYNC");
         envVars.remove("TU_DEBUG");
         envVars.remove("LC_ALL");
         envVars.remove("TZ");

@@ -22,9 +22,11 @@ object AppDrawerHost {
     fun setup(view: ComposeView, activity: MainActivity) {
         view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         view.setContent {
-            WinlatorTheme {
+            // App main menu: no Christmas decoration in the drawer.
+            WinlatorTheme(christmasDecoration = false) {
                 val selectedMenuId by MainUiState.selectedMenuId.collectAsState()
                 val storage by MainUiState.storage.collectAsState()
+                val drawerFocusRequest by MainUiState.drawerFocusRequest.collectAsState()
                 val colors = MaterialTheme.colorScheme
 
                 // Keep the legacy AppCompat toolbar visually in sync with the
@@ -42,6 +44,7 @@ object AppDrawerHost {
                     storage = storage,
                     onSelect = { menuId -> activity.selectDrawerMenuItem(menuId) },
                     onAbout = { activity.showAboutDialog() },
+                    focusRequest = drawerFocusRequest,
                 )
             }
         }

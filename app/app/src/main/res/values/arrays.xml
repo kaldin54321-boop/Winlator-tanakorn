@@ -98,6 +98,10 @@
         <item>@string/builtin_wine</item>
         <item>@string/native_windows</item>
     </string-array>
+    <string-array name="xr_controllers">
+        <item>@string/left_controller</item>
+        <item>@string/right_controller</item>
+    </string-array>
     <string-array name="dinput_mapper_type_entries">
         <item>Standard</item>
         <item>XInput</item>

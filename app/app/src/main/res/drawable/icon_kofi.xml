@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ko-fi coffee cup glyph for the About dialog link buttons.
+     Tinted by the caller (white on the Ko-fi blue button). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M4,8h12v4.5C16,15.5 13.8,18 11,18H9C6.2,18 4,15.5 4,12.5V8zM16,9.5h1.2c1.9,0 3.3,1.4 3.3,3.2v0.6c0,1.8 -1.4,3.2 -3.3,3.2H16v-2h1.2c0.8,0 1.4,-0.6 1.4,-1.3v-0.5c0,-0.7 -0.6,-1.2 -1.4,-1.2H16V9.5zM3,20h17v1.5H3z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M8,4.2c0,0.9 1.1,1.1 1.1,2 0,0.6 -0.5,0.9 -1.1,0.9S6.9,6.8 6.9,6.2c0,-0.9 1.1,-1.1 1.1,-2zM11.5,4.2c0,0.9 1.1,1.1 1.1,2 0,0.6 -0.5,0.9 -1.1,0.9s-1.1,-0.3 -1.1,-0.9c0,-0.9 1.1,-1.1 1.1,-2z" />
+</vector>

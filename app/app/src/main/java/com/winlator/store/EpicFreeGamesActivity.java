@@ -7,6 +7,7 @@
  */
 package com.winlator.store;
 
+import com.winlator.ControllerActivity;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -47,7 +48,7 @@ import java.util.List;
  * Tapping any card opens the Epic Store page in the system browser.
  * No authentication required.
  */
-public class EpicFreeGamesActivity extends Activity {
+public class EpicFreeGamesActivity extends ControllerActivity {
 
     private static final String TAG = "BH_EPIC_FREE";
 

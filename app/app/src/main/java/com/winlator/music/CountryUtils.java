@@ -33,17 +33,30 @@ public final class CountryUtils {
 
     private CountryUtils() {}
 
+    // Building the display-name list walks every ISO country with a
+    // localized lookup; cache it per display locale (callers read-only).
+    private static List<Country> cachedCountries;
+    private static String cachedCountriesLocale;
+
     public static List<Country> getCountries() {
         Locale displayLocale = Locale.getDefault();
-        Collator collator = Collator.getInstance(displayLocale);
-        ArrayList<Country> countries = new ArrayList<>();
-        for (String code : Locale.getISOCountries()) {
-            String name = new Locale("", code).getDisplayCountry(displayLocale);
-            if (name.isEmpty() || name.equalsIgnoreCase(code)) continue;
-            countries.add(new Country(code, name));
+        String localeTag = displayLocale.toLanguageTag();
+        synchronized (CountryUtils.class) {
+            if (cachedCountries != null && localeTag.equals(cachedCountriesLocale)) {
+                return cachedCountries;
+            }
+            Collator collator = Collator.getInstance(displayLocale);
+            ArrayList<Country> countries = new ArrayList<>();
+            for (String code : Locale.getISOCountries()) {
+                String name = new Locale("", code).getDisplayCountry(displayLocale);
+                if (name.isEmpty() || name.equalsIgnoreCase(code)) continue;
+                countries.add(new Country(code, name));
+            }
+            Collections.sort(countries, (a, b) -> collator.compare(a.name, b.name));
+            cachedCountries = countries;
+            cachedCountriesLocale = localeTag;
+            return countries;
         }
-        Collections.sort(countries, (a, b) -> collator.compare(a.name, b.name));
-        return countries;
     }
 
     public static String getCountryName(String code) {

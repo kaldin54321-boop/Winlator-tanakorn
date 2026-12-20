@@ -1,5 +1,6 @@
 package com.winlator.store;
 
+import com.winlator.ControllerActivity;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -62,7 +63,7 @@ import java.util.concurrent.Future;
  *   4. Check builds?generation=2 → store gog_gen_{id}
  *   5. Build card views on main thread
  */
-public class GogGamesActivity extends Activity {
+public class GogGamesActivity extends ControllerActivity {
 
     private static final String TAG = "BH_GOG";
     private static final String CACHE_KEY = "gog_library_cache";
@@ -1087,7 +1088,7 @@ public class GogGamesActivity extends Activity {
         stLp.topMargin = dp(4);
         content.addView(statusTV, stLp);
 
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        AlertDialog.Builder b = new com.winlator.widget.ControllerAlertDialogBuilder(this);
         b.setTitle(game.title);
         b.setView(content);
 
@@ -1233,7 +1234,7 @@ public class GogGamesActivity extends Activity {
     // ── Dialogs (list view detail) ────────────────────────────────────────────
 
     private void showDetailDialog(GogGame game, View checkmark, Button actionBtn, Runnable onUninstalled) {
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        AlertDialog.Builder b = new com.winlator.widget.ControllerAlertDialogBuilder(this);
         b.setTitle(game.title);
 
         // Custom view: message text + optional Set .exe button
@@ -1427,7 +1428,7 @@ public class GogGamesActivity extends Activity {
         tvLp.topMargin = dp(6);
         content.addView(freeTV, tvLp);
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = new com.winlator.widget.ControllerAlertDialogBuilder(this)
                 .setTitle(getString(R.string.store_install_title, game.title))
                 .setView(content)
                 .setPositiveButton(getString(R.string.store_install), null)
@@ -1469,7 +1470,7 @@ public class GogGamesActivity extends Activity {
             labels[i] = (parent != null) ? parent.getName() + "/" + f.getName() : f.getName();
         }
         uiHandler.post(() ->
-            new AlertDialog.Builder(this)
+            new com.winlator.widget.ControllerAlertDialogBuilder(this)
                 .setTitle(getString(R.string.store_select_exe))
                 .setItems(labels, (d, which) ->
                     new Thread(() -> onSelected.accept(candidates.get(which))).start())

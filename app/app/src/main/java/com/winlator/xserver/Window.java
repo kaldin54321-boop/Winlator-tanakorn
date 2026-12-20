@@ -11,6 +11,7 @@ import com.winlator.xserver.events.PropertyNotify;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Stack;
 
 public class Window extends XResource {
@@ -173,7 +174,18 @@ public class Window extends XResource {
 
     public String getName() {
         Property property = getProperty(Atom.WM_NAME);
-        return property != null ? property.toString() : "";
+        String name = property != null ? property.toString() : "";
+        if (name == null || name.isEmpty()) {
+            int netWmName = Atom.getId("_NET_WM_NAME");
+            if (netWmName > 0) {
+                Property netProperty = getProperty(netWmName);
+                if (netProperty != null) {
+                    String value = netProperty.toString();
+                    if (value != null && !value.isEmpty()) return value;
+                }
+            }
+        }
+        return name != null ? name : "";
     }
 
     public String getClassName() {
@@ -531,5 +543,65 @@ public class Window extends XResource {
     public boolean isLayered() {
         final int WindowLayeredHint = 1<<16;
         return (getWMHintsValue(WMHints.FLAGS) & WindowLayeredHint) != 0;
+    }
+
+    /**
+     * True for transient desktop overlays such as Wine's right-click context
+     * menus, tooltips and combo drop-downs. They are drawn above the host
+     * taskbar (so the bar never hides them), are not listed as task buttons
+     * and are not constrained to the taskbar work area.
+     */
+    public boolean isPopupWindow() {
+        if (parent == null) return false; // X root window
+        boolean topLevel = parent.parent == null || parent.isDesktopWindow();
+        if (!topLevel) {
+            // X child windows (e.g., Wine's client_window under an app/popup
+            // whole_window) stay in the same compositing layer as their
+            // top-level owner; they don't carry WM hints themselves.
+            return parent.isPopupWindow();
+        }
+        // Explorer owns the desktop background and Wine's own taskbar; those
+        // must stay in the normal layer underneath the host taskbar.
+        if (isDesktopWindow()) return false;
+
+        Property typeProperty = getProperty(Atom._NET_WM_WINDOW_TYPE);
+        if (typeProperty != null) {
+            String type = typeProperty.toString();
+            if (type != null) {
+                String upper = type.toUpperCase(Locale.ROOT);
+                if (upper.contains("POPUP") || upper.contains("DROPDOWN") || upper.contains("MENU")
+                        || upper.contains("TOOLTIP") || upper.contains("COMBO")
+                        || upper.contains("NOTIFICATION")) {
+                    return true;
+                }
+            }
+        }
+
+        String className = getClassName();
+        if (className != null) {
+            String lower = className.toLowerCase(Locale.ROOT);
+            if (lower.equals("#32768") || lower.equals("tooltips_class32")
+                    || lower.equals("combo_lbox") || lower.contains("popupmenu")
+                    || lower.endsWith("menu")) {
+                return true;
+            }
+        }
+
+        // Full-size child surfaces (e.g., a desktop client window or a
+        // borderless maximized app) are normal windows, not popups.
+        if (parent != null && parent.getWidth() > 0 && parent.getHeight() > 0
+                && width >= parent.getWidth() * 0.90f && height >= parent.getHeight() * 0.90f) {
+            return false;
+        }
+
+        // Wine creates popup menus/dropdowns as untitled borderless windows
+        // without their own WM_HINTS window group (normal app windows carry a
+        // title and/or their own group and are kept in the taskbar layer).
+        int windowGroup = getWMHintsValue(WMHints.WINDOW_GROUP);
+        boolean ownGroup = windowGroup == id;
+        String name = getName();
+        boolean untitled = name == null || name.isEmpty();
+        return untitled && !ownGroup
+            && (hasNoDecorations() || attributes.isOverrideRedirect());
     }
 }
